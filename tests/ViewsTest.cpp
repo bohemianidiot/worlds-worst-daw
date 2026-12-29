@@ -63,6 +63,7 @@ public:
         clipClicks (t);
         arrangementTools (t);
         drawTool (t);
+        slipAndStretch (t);
         laneColours (t, lookAndFeel);
         tempoTags (t);
         pickedLast (t);
@@ -315,6 +316,11 @@ private:
         expectWithinAbsoluteError (upper->getClips()[0]->getPosition().getEnd().inSeconds(), at400, 0.001);
         wwd::undo (edit);
         expect (counts() == std::pair (2, 2), "one undo puts it back");
+        const auto shift = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
+        view.mouseDown (mouse (view, onUpper, onUpper, false, shift));
+        view.mouseUp (mouse (view, onUpper, onUpper, false, shift));
+        expect (counts() == std::pair (3, 3), "Shift cuts every track, by the click's own keys");
+        wwd::undo (edit);
         t.storage->set (wwd::settings::splitEveryTrack, true);
         press (onUpper, onUpper);
         expect (counts() == std::pair (3, 3), "every track");
@@ -355,6 +361,115 @@ private:
         std::set<juce::String> actionsUsed;
         for (const auto& [tool, action] : actionOf)
             expect (actionsUsed.insert (action).second, action + " is two tools");
+    }
+
+    void slipAndStretch (wwd::test::TestEngine& t)
+    {
+        beginTest ("Slip and Stretch in the arrangement: by their tools, Ctrl+Alt with the Pointer, one undo each; the Pointer's button holds them; the upper half selects time when set to");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Stretch").getChildFile ("Stretch.wwdsong"));
+        auto& edit = song.getEdit();
+        wwd::setGrid (edit, { .snap = false });
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        const auto tone = t.folder.getChildFile ("stretched.wav");
+        wwd::test::writeTone (tone);
+        auto& audio = *te::getAudioTracks (edit)[0];
+        auto clip = te::insertWaveClip (audio, "tone", tone, { te::TimeRange (seconds (2.0), seconds (2.5)), te::TimeDuration::fromSeconds (0.25) }, te::DeleteExistingClips::no);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        actions.onRun = [] {};
+        wwd::ClipClipboard clipboard;
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
+        view.setVisible (true);
+        view.setSize (1300, 600);
+        watcher.flush();
+        using Mods = juce::ModifierKeys;
+        const auto press = [&] (juce::Point<float> from, juce::Point<float> to, int keys = 0)
+        {
+            const Mods mods (Mods::leftButtonModifier | keys);
+            view.mouseDown (mouse (view, from, from, false, mods));
+            if (from != to)
+                view.mouseDrag (mouse (view, to, from, true, mods));
+            view.createComponentSnapshot (view.getLocalBounds());   // each paints what it's doing
+            view.mouseUp (mouse (view, to, from, from != to, mods));
+            watcher.flush();
+        };
+
+        // Where the clip is: Range's double-clicks and drags say.
+        view.getTools().set (wwd::Tool::range);
+        press ({ 400.0f, 200.0f }, { 500.0f, 200.0f });
+        const auto range = selection.getRange();
+        const auto pixels = range.has_value() ? 100.0 / range->time.getLength().inSeconds() : 1.0;
+        const auto xOf = [&] (double time) { return (float) (400.0 + (time - range->time.getStart().inSeconds()) * pixels); };
+        float top = 0.0f, bottom = 0.0f;
+        for (float y = 40.0f; y < 600.0f; y += 2.0f)
+        {
+            selection.selectClips ({});
+            view.getTools().set (wwd::Tool::pointer);
+            press ({ xOf (2.25), y }, { xOf (2.25), y });
+            if (selection.isSelected (*clip))
+            {
+                top = top == 0.0f ? y : top;
+                bottom = y;
+            }
+        }
+        expect (bottom - top > 30.0f);
+        const auto low = bottom - 6.0f;
+
+        const auto at = [&] { return clip->getPosition(); };
+        const auto was = at();
+        view.getTools().set (wwd::Tool::slip);
+        press ({ xOf (2.3), low }, { xOf (2.2), low });
+        expectWithinAbsoluteError (at().getOffset().inSeconds(), 0.35, 0.01);
+        expect (at().time == was.time && selection.isSelected (*clip), "its edges stay");
+        wwd::undo (edit);
+        expectWithinAbsoluteError (at().getOffset().inSeconds(), 0.25, 1e-6);
+        view.getTools().set (wwd::Tool::pointer);
+        press ({ xOf (2.3), low }, { xOf (2.4), low }, Mods::commandModifier | Mods::altModifier);
+        expectWithinAbsoluteError (at().getOffset().inSeconds(), 0.15, 0.01, "the same with the Pointer");
+        expect (at().time == was.time);
+        wwd::undo (edit);
+
+        view.getTools().set (wwd::Tool::stretch);
+        press ({ xOf (2.4), low }, { xOf (2.9), low });
+        expectWithinAbsoluteError (at().getEnd().inSeconds(), 3.0, 0.01);
+        expectWithinAbsoluteError (wwd::playSpeed (*clip), 0.5, 0.01);
+        wwd::undo (edit);
+        press ({ xOf (2.1), low }, { xOf (1.6), low });
+        expectWithinAbsoluteError (at().getStart().inSeconds(), 1.5, 0.01, "the end it's nearer");
+        expectWithinAbsoluteError (at().getEnd().inSeconds(), 2.5, 0.001);
+        wwd::undo (edit);
+        expect (at().time == was.time && ! wwd::followsTempo (*clip), "one step");
+        view.mouseDown (mouse (view, { xOf (2.4), low }, { xOf (2.4), low }, false));
+        for (const auto to : { 2.9, 2.4 })
+            view.mouseDrag (mouse (view, { xOf (to), low }, { xOf (2.4), low }, true));
+        view.mouseUp (mouse (view, { xOf (2.4), low }, { xOf (2.4), low }, true));
+        expect (at().time == was.time && ! wwd::followsTempo (*clip), "dragged there and back: untouched");
+
+        view.getTools().set (wwd::Tool::pointer);
+        const auto high = top + (bottom - top) * 0.42f;
+        t.storage->set (wwd::settings::upperHalfSelects, true);
+        press ({ xOf (2.15), high }, { xOf (2.35), high });
+        expect (at().time == was.time && selection.getRange().has_value() && ! selection.getRange()->isCursor(), "time, and the clip stays");
+        press ({ xOf (2.2), high }, { xOf (2.2), high });
+        expect (selection.isSelected (*clip), "a click still picks it");
+        press ({ xOf (2.2), low }, { xOf (2.3), low });
+        expectWithinAbsoluteError (at().getStart().inSeconds(), 2.1, 0.01, "its lower half moves it");
+        press ({ xOf (2.3), top + 4.0f }, { xOf (2.2), top + 4.0f });
+        expectWithinAbsoluteError (at().getStart().inSeconds(), 2.0, 0.01, "and its name");
+        t.storage->reset (wwd::settings::upperHalfSelects);
+
+        expectEquals ((int) view.getTools().row().size(), (int) view.getTools().items.size() - 2, "Slip and Stretch have no button");
+        const auto held = view.getTools().variantsOf (view.getTools().items.front());
+        juce::StringArray names;
+        for (juce::PopupMenu::MenuItemIterator i (held); i.next();)
+        {
+            names.add (i.getItem().text);
+            expect (i.getItem().image != nullptr, i.getItem().text + " has its icon");
+        }
+        expect (names == juce::StringArray { "Pointer tool", "Slip tool", "Stretch tool" }, names.joinIntoString (", "));
     }
 
     void drawTool (wwd::test::TestEngine& t)

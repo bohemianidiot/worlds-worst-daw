@@ -42,6 +42,8 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Tools sit in the corner over the track names. Tap a tool's key to switch, or hold it to borrow the tool until you let go; Esc goes back to the Pointer. The same key is the same tool in Notes.
 - {notes.pointerTool}: everything below. {tool.range}: drag anywhere, over clips too, to select a stretch of time; double-click a clip for exactly its length.
+- Hold the Pointer's button for two more. {tool.slip}: drag inside a clip to move what it plays while its edges stay; Ctrl+Alt-drag (Cmd+Option on a Mac) does the same with the Pointer. {tool.stretch}: drag either end of a clip to play it slower or faster at the same pitch; notes spread out.
+- In Properties, the Pointer can be set to select time in the upper half of a clip, and move the clip by its name and lower half.
 - {notes.splitTool}: a click cuts the clip where the line shows; Shift cuts every track, Alt goes off the grid. {tool.mute}: click or drag across clips to silence them; they stay, drawn faint, and the same again brings them back. {notes.eraseTool}: click or drag across clips to delete them, or across points in an automation lane.
 - {notes.drawTool}: drag on a MIDI or beat track to make an empty clip, or click for one a bar long. In an automation lane it draws the line; its shapes, such as Sine and Square, are in Properties ({view.properties}), and the wheel changes their step while you draw.
 - {notes.mute} silences the selected clips, or just a selected stretch of time, and brings them back. Slicing a clip mutes it: this is how to hear it again.

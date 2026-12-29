@@ -31,6 +31,15 @@ void moveClips (const std::vector<ClipFrom>&, te::TimeDuration delta, int trackO
     overwriteUnder on it when the drag ends. */
 void moveEnd (te::Clip&, te::TimePosition, te::TimeDuration shortest);
 
+/** Slip: moves what the clips play `by` later inside their ends, which stay. They go together, as far as all of them can: a
+    sound that doesn't repeat stops where it starts or ends, and notes before they'd all be out of the clip. Returns how
+    far they went. */
+te::TimeDuration slipClips (const juce::Array<te::Clip*>&, te::TimeDuration by);
+
+/** Stretch: moves a clip's end (or its start) to a time with all it plays spread to fit. A sound plays slower or faster at its
+    own pitch (stretchSound); notes, their lines and controllers move apart. Call overwriteUnder on it when the drag ends. */
+void stretchClip (te::Clip&, bool end, te::TimePosition);
+
 /** Splits each clip that `time` falls inside; returns the right-hand halves. */
 juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>&, te::TimePosition time);
 

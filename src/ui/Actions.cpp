@@ -119,6 +119,8 @@ std::vector<ActionInfo> makeList()
         // The tools (tools.md): one action a tool, run in the window you're in, so a letter means one thing everywhere. Tap the key to
         // switch, hold it to borrow the tool until you let go. The ids of those the Notes panel had first still say so.
         { "notes.pointerTool", "Pointer tool", "Tools", "Selects, moves and trims", { key ('v') } },
+        { "tool.slip", "Slip tool", "Tools", "Drag inside a clip to move what it plays; its edges stay", { key ('y') } },
+        { "tool.stretch", "Stretch tool", "Tools", "Drag a clip's edge to play it slower or faster at the same pitch; notes spread out", { key ('s') } },
         { "tool.range", "Range tool", "Tools", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross", { key ('a') } },
         { "notes.drawTool", "Draw tool", "Tools", "Draws notes, empty clips, and values in lanes", { key ('d') } },
         { "notes.splitTool", "Split tool", "Tools", "A line shows where a click cuts a clip or a note in two", { key ('c') } },
@@ -372,12 +374,14 @@ bool Actions::run (const juce::String& id, ActionScope* in)
     return true;
 }
 
-void Actions::addTo (juce::PopupMenu& menu, const juce::String& id, ActionScope* in, const juce::String& label)
+void Actions::addTo (juce::PopupMenu& menu, const juce::String& id, ActionScope* in, const juce::String& label, std::unique_ptr<juce::Drawable> icon)
 {
     juce::PopupMenu::Item item (label.isNotEmpty() ? label : nameOf (id, in));
     item.setEnabled (isEnabled (id, in)).setTicked (isTicked (id, in));
     if (shortcutOf != nullptr)
         item.shortcutKeyDescription = shortcutOf (id);
+    if (icon != nullptr)
+        item.setImage (std::move (icon));
     item.setAction ([this, id, in] { run (id, in); });
     menu.addItem (std::move (item));
 }

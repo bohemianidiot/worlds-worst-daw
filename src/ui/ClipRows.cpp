@@ -281,6 +281,12 @@ PortalRow ClipRows::transpose() const
     return ifAudio (row, subject);
 }
 
+PortalRow ClipRows::sound() const
+{
+    return ifAudio (eachAudio (subject).choice (prefix + ".sound", "Sound", "How it's stretched. Melodic keeps notes and voices smooth; Percussive keeps the snap of drums", { "Melodic", "Percussive" },
+                                                [] (const AudioClip& c) { return isPercussive (*c) ? 1 : 0; }, [] (const AudioClip& c, int i) { setPercussive (*c, i == 1); }), subject);
+}
+
 std::vector<PortalRow> ClipRows::fades() const
 {
     const auto all = eachAudio (subject);

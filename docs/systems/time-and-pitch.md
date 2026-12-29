@@ -22,6 +22,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Transpose** in semitones (−24 to 24) and **Fine** in cents, whether or not it follows the tempo. Its length doesn't change.
 - **Sound:** Melodic or Percussive (DRAFT default: Melodic).
 - These sit in the clip's right-click and the Audio panel (below), and apply to every selected clip.
+- **Stretch by hand** (tools.md, 22.2): dragging a clip's end with the Stretch tool sets its tempo to what makes the same sound fit (`stretchSound`, ClipTime.h).
 - **Session cells** (session.md) use the same settings, but always follow the tempo: the grid counts in beats. A sound whose tempo isn't known is taken as being at the song's when it's put in.
 - As named actions: Follow tempo, Half and Double its tempo, up and down a semitone or an octave, Percussive sound, Clear warp markers. One submenu, *Time and pitch*, holds them wherever an audio clip has a right-click (`addTimeAndPitch`, `handleTimeAndPitch`, src/ui/AudioView.h).
 
@@ -58,7 +59,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 clips.md, session.md, browser.md, song-parts.md (a brought clip keeps its settings), bounce.md, takes.md, editing.md (split, trim and fades on a stretched clip), timeline.md (tempo changes), help.md.
 
 ## Not covered
-Key detection, formant controls, slicing (17), repitch mode, stretching by dragging a clip's edge.
+Key detection, formant controls, slicing (17), repitch mode.
 
 ## Tests
 A tone in a clip that follows a doubled tempo keeps its pitch and halves its length; transpose moves its pitch and not its length; an onset pinned by a marker sounds on its beat; an untouched clip renders the same samples as before; save and reopen; undo; a cell stays in time.

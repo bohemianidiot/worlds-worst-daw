@@ -319,6 +319,8 @@ void ArrangementView::paint (juce::Graphics& g)
         g.setColour (t.roles.accent);
         g.drawRect (box, t.line);
     }
+    if (readout.isNotEmpty())
+        ThemeLookAndFeel::drawReadout (g, t, readout, readoutAt, lanes);
     g.restoreState();
 
     // Sounds dragged over: a ghost of their length where they'd land, and a line where a new track would go.

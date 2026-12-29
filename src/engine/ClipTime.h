@@ -27,6 +27,10 @@ void setFollowsTempo (te::AudioClipBase&, bool, bool stopsAtNext = true);
 double soundTempo (const te::AudioClipBase&);
 constexpr juce::Range<double> soundTempos { 20.0, 400.0 };
 void setSoundTempo (te::AudioClipBase&, double bpm);
+/** Moves a clip's end (or its start) to a time by playing the same sound slower or faster, at its own pitch: its tempo is set
+    to what fits, within `soundTempos`, and it follows the song's from then on. A loop stretches with it. It takes the room it
+    needs: call overwriteUnder on it when the drag ends. */
+void stretchSound (te::AudioClipBase&, bool end, te::TimePosition);
 
 /** Semitones up or down, cents after the point; the length stays. */
 double transposeOf (const te::AudioClipBase&);

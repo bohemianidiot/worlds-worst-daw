@@ -1,6 +1,8 @@
 #include "engine/Beat.h"
 #include "engine/Clips.h"
 #include "engine/Editing.h"
+#include "engine/NoteLayers.h"
+#include "engine/Notes.h"
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "TestEngine.h"
@@ -259,6 +261,90 @@ public:
             expect (! left->getAutoCrossfade());
             expectWithinAbsoluteError (left->getPosition().getEnd().inSeconds(), 0.5, 1e-9);
             expectWithinAbsoluteError (right->getPosition().getStart().inSeconds(), 0.5, 1e-9);
+        }
+
+        beginTest ("Slip: a clip's edges stay and what it plays moves, as far as there's any; a loop goes round; several go together");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Slip").getChildFile ("Slip.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* track = wwd::addAudioTrack (edit);
+            const auto s = [] (double v) { return te::TimeDuration::fromSeconds (v); };
+            const auto offset = [] (te::Clip& c) { return c.getPosition().getOffset().inSeconds(); };
+            auto sound = te::insertWaveClip (*track, "sound", tone, { at (1.0, 0.4).time, s (0.2) }, te::DeleteExistingClips::no);   // of a second
+            const auto edges = sound->getEditTimeRange();
+            edit.getUndoManager().beginNewTransaction();
+            expectWithinAbsoluteError (wwd::slipClips ({ sound.get() }, s (0.1)).inSeconds(), 0.1, 1e-9);
+            expectWithinAbsoluteError (offset (*sound), 0.1, 1e-9, "later: from nearer the file's start");
+            expectWithinAbsoluteError (wwd::slipClips ({ sound.get() }, s (5.0)).inSeconds(), 0.1, 1e-9);
+            expectWithinAbsoluteError (offset (*sound), 0.0, 1e-9, "the file starts there");
+            wwd::slipClips ({ sound.get() }, s (-5.0));
+            expectWithinAbsoluteError (offset (*sound), 0.6, 1e-6, "and ends there");
+            expect (sound->getEditTimeRange() == edges);
+            wwd::undo (edit);
+            expectWithinAbsoluteError (offset (*sound), 0.2, 1e-9, "one step");
+
+            auto second = te::insertWaveClip (*track, "second", tone, { at (2.0, 0.4).time, s (0.05) }, te::DeleteExistingClips::no);
+            expectWithinAbsoluteError (wwd::slipClips ({ sound.get(), second.get() }, s (0.15)).inSeconds(), 0.05, 1e-9);
+            expectWithinAbsoluteError (offset (*sound), 0.15, 1e-9, "both stop where the first of them does");
+
+            wwd::setLooping (*second, true);
+            wwd::slipClips ({ second.get() }, s (0.1));
+            expectWithinAbsoluteError (offset (*second), 0.3, 1e-6, "round the loop");
+
+            auto* midi = wwd::addMidiTrack (edit, nullptr);
+            auto* clip = wwd::addClip (*midi, at (4.0, 2.0).time);   // four beats at 120
+            clip->getSequence().addNote (60, te::BeatPosition::fromBeats (1.0), te::BeatDuration::fromBeats (1.0), 100, 0, nullptr);
+            const auto plays = [&] { const auto all = wwd::playedNotes (*clip); return all.empty() ? -1.0 : all[0].start - clip->getStartBeat().inBeats(); };
+            edit.getUndoManager().beginNewTransaction();
+            wwd::slipClips ({ clip }, s (0.5));
+            expectWithinAbsoluteError (plays(), 2.0, 1e-6, "notes go later than the clip's first beat allows");
+            wwd::slipClips ({ clip }, s (-0.75));
+            expectWithinAbsoluteError (plays(), 0.5, 1e-6);
+            expectWithinAbsoluteError (wwd::slipClips ({ clip }, s (-9.0)).inSeconds(), -0.75, 1e-6, "till they'd be gone");
+            expect (clip->getEditTimeRange() == at (4.0, 2.0).time);
+            wwd::undo (edit);
+            expectWithinAbsoluteError (plays(), 1.0, 1e-6);
+
+            auto* empty = wwd::addClip (*midi, at (8.0, 2.0).time);
+            wwd::addLayer (*clip, { .kind = "quantize", .values = { { "starts", 100.0 }, { "grid", 3.0 } } }, { wwd::ClipNotes (*clip).notes()[0].id });   // 1/4
+            wwd::slipClips ({ clip, empty }, s (0.55));   // 1.1 beats
+            expectWithinAbsoluteError (plays(), 2.0, 1e-6, "quantized where it is now; an empty clip holds nobody back");
+        }
+
+        beginTest ("Stretch: a MIDI clip's notes, pitch lines, controllers and loop spread with it, from either end; an adjustment works on what they become");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Spread").getChildFile ("Spread.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* clip = wwd::addClip (*wwd::addMidiTrack (edit, nullptr), at (4.0, 2.0).time);
+            const auto beat = [] (double v) { return te::BeatPosition::fromBeats (v); };
+            const auto seconds = [] (double v) { return te::TimePosition::fromSeconds (v); };
+            wwd::ClipNotes notes (*clip);
+            wwd::Note low, high;
+            low.start = 1.1; low.length = 0.5; low.pitch = 60;
+            high.start = 3.0; high.length = 0.5; high.pitch = 64; high.line = { { 0.0, 0.0f }, { 0.5, 2.0f } };
+            const auto lowId = notes.add (low), highId = notes.add (high);
+            clip->getSequence().addControllerEvent (beat (2.0), 1, 64 << 7, &edit.getUndoManager());
+            wwd::addLayer (*clip, { .kind = "quantize", .values = { { "starts", 100.0 }, { "grid", 3.0 } } }, { lowId });
+            const auto of = [&] (wwd::NoteId id) { for (const auto& n : notes.notes()) if (n.id == id) return n; return wwd::Note(); };
+            expect (std::abs (of (lowId).start - 1.1) > 0.01, "adjusted: " + juce::String (of (lowId).start));
+
+            edit.getUndoManager().beginNewTransaction();
+            for (const auto to : { 6.5, 9.0, 8.0 })   // as a drag gets there
+                wwd::stretchClip (*clip, true, seconds (to));
+            expectWithinAbsoluteError (of (highId).start, 6.0, 1e-6);
+            expectWithinAbsoluteError (of (highId).length, 1.0, 1e-6);
+            expect (of (highId).line.size() == 2 && std::abs (of (highId).line[1].time - 1.0) < 1e-6);
+            expectWithinAbsoluteError (clip->getSequence().getControllerEvents()[0]->getBeatPosition().inBeats(), 4.0, 1e-6);
+            for (const auto& stage : wwd::stagesOf (*clip, 0))
+                if (stage.layered)
+                    expectWithinAbsoluteError (stage.written.start, 2.2, 1e-6, "where it was written spreads too");
+            wwd::undo (edit);
+            expect (clip->getEditTimeRange() == at (4.0, 2.0).time && std::abs (of (highId).start - 3.0) < 1e-6, "one step");
+
+            wwd::setLooping (*clip, true);
+            wwd::stretchClip (*clip, false, seconds (5.0));
+            expectWithinAbsoluteError (wwd::loopBeats (*clip).getLength(), 2.0, 1e-6);
+            expect (clip->getEditTimeRange() == at (5.0, 1.0).time);
         }
     }
 };

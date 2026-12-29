@@ -350,6 +350,9 @@ te::Clip* ArrangementView::clipAt (juce::Point<int> p, Drag& mode) const
             if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip); audio != nullptr && mode == Drag::move
                 && std::abs ((float) p.y - gainY (r, audio->getGainDB())) <= (float) t.size.edgeGrab / 2)
                 mode = Drag::gain;
+            if (const juce::Range<int> upper (r.getY() + t.space.xxs + t.size.row - t.space.s, r.getCentreY());   // under its name
+                mode == Drag::move && upper.contains (p.y) && upper.getLength() >= t.size.row / 2 && storage.get (settings::upperHalfSelects))
+                mode = Drag::range;
             return clip;
         }
     }

@@ -148,6 +148,38 @@ public:
             expect (track->getClips().isEmpty());
         }
 
+        beginTest ("Stretch by an edge: twice as long at half the speed and the same pitch, from either end, a loop with it, as far as its tempo goes");
+        {
+            auto clip = te::insertWaveClip (*track, "tone", tone, { te::TimeRange (seconds (1.0), seconds (1.5)), te::TimeDuration::fromSeconds (0.25) }, te::DeleteExistingClips::no);
+            edit.getUndoManager().beginNewTransaction();
+            for (const auto to : { 1.7, 2.6, 2.0 })   // as a drag gets there
+                wwd::stretchSound (*clip, true, seconds (to));
+            expect (wwd::followsTempo (*clip));
+            expectWithinAbsoluteError (wwd::playSpeed (*clip), 0.5, 1e-6);
+            expect (clip->getEditTimeRange() == te::TimeRange (seconds (1.0), seconds (2.0)));
+            const auto played = wwd::playedPlaces (*clip);
+            expectWithinAbsoluteError (played.getStart(), 0.25, 1e-4);
+            expectWithinAbsoluteError (played.getEnd(), 0.75, 1e-4, "the same half second of it");
+            expectWithinAbsoluteError (pitchOf (play (edit, 2.5), 52800, 91200), pitch, 3.0);
+            wwd::undo (edit);
+            expect (! wwd::followsTempo (*clip) && clip->getEditTimeRange() == te::TimeRange (seconds (1.0), seconds (1.5)), "one step");
+
+            wwd::stretchSound (*clip, false, seconds (0.5));
+            expectWithinAbsoluteError (clip->getPosition().getStart().inSeconds(), 0.5, 1e-6);
+            expectWithinAbsoluteError (clip->getPosition().getEnd().inSeconds(), 1.5, 1e-6);
+            expectWithinAbsoluteError (wwd::playedPlaces (*clip).getStart(), 0.25, 1e-4);
+            wwd::stretchSound (*clip, true, seconds (60.0));
+            expectWithinAbsoluteError (wwd::soundTempo (*clip), wwd::soundTempos.getEnd(), 1e-6);
+            expectWithinAbsoluteError (length (*clip), 0.5 * wwd::soundTempos.getEnd() / 120.0, 1e-4);
+            wwd::undo (edit);
+
+            wwd::setLooping (*clip, true);
+            wwd::stretchSound (*clip, true, seconds (3.0));   // four times
+            expectWithinAbsoluteError (wwd::playSpeed (*clip), 0.3, 1e-6, "as far as its tempo goes");
+            expectWithinAbsoluteError (clip->getLoopLength().inSeconds(), 0.5 / 0.3, 1e-4);
+            clip->removeFromParent();
+        }
+
         beginTest ("The rate to offer is the first sound's that the interface has and isn't at");
         {
             const juce::Array<double> has { 44100.0, 48000.0 };   // the tone is 48 kHz

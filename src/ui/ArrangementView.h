@@ -189,7 +189,7 @@ private:
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area, juce::Colour on);
     /** A click or drag puts the playhead at `seconds`: on the grid, if clicks snap. */
     void placePlayhead (double seconds);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take, mute, erase, draw };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take, mute, erase, draw, slip, stretchStart, stretchEnd };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -214,7 +214,9 @@ private:
     juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
     void showGridMenu();
     ToolSet tools { *this, actions, {
-        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims clips; drag empty space to select a stretch of time" },
+        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims clips; drag empty space to select a stretch of time", { "tool.slip", "tool.stretch" } },
+        { Tool::slip, "tool.slip", "Drag inside a clip to move what it plays; its edges stay. With several selected, they go together; Alt moves off the grid" },
+        { Tool::stretch, "tool.stretch", "Drag either end of a clip: a sound plays slower or faster at its own pitch, and notes spread out. Alt goes off the grid" },
         { Tool::range, "tool.range", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross; double-click a clip for exactly its length" },
         { Tool::draw, "notes.drawTool", "Drag out an empty clip on a MIDI or beat track (a click makes one bar), or draw values on an automation lane" },
         { Tool::split, "notes.splitTool", "A line shows where a click cuts a clip in two; Alt cuts anywhere, off the grid; Shift cuts every track" },
@@ -231,6 +233,15 @@ private:
     /** Silences what the stroke crosses, or brings it back: whichever its first clip needed. */
     void muteAlong (juce::Point<int> from, juce::Point<int> to);
     std::optional<bool> muting;
+    /** Slip: a drag from here moves what the clip plays, and every selected clip's with it if it's one of them. */
+    void beginSlip (te::Clip&);
+    void slipTo (double delta);
+    juce::ReferenceCountedArray<te::Clip> slipping;
+    te::TimeDuration slipped;   // so far
+    /** What a drag has come to ("2.0.000  50% speed"), beside the mouse while it lasts. */
+    void showReadout (const juce::String&, juce::Point<int> mouse);
+    juce::String readout;
+    juce::Point<int> readoutAt;
     /** The empty space on `track` around `time`, which no clip covers: from the clip before to the one after. */
     te::TimeRange spaceAt (te::AudioTrack&, te::TimePosition time) const;
     te::EditItemID drawnOn;   // the track a Draw drag was pressed on, and the space there
@@ -243,7 +254,7 @@ private:
     void joinSelection();
     /** The clips a Split click there cuts: the one under it, or every track's at that time. Frozen tracks' are among
         them, to be told about, not cut. */
-    juce::Array<te::Clip*> splitTargets (juce::Point<int>, te::TimePosition) const;
+    juce::Array<te::Clip*> splitTargets (juce::Point<int>, te::TimePosition, juce::ModifierKeys) const;
     /** Where that click would cut: a line down each clip, while Split is in hand. Worked out each frame, as
         the view, the song and the keys held can all change under a still mouse. */
     std::vector<juce::Rectangle<float>> splitLines;
@@ -331,7 +342,7 @@ private:
     double gridStep() const;                                  // in beats
     const void* tempoShown = nullptr;                         // the tempo and metre marks Properties read, at the playhead
     bool recordingShown = false;
-    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic, &settings::markerLines, &settings::sectionShading, &settings::splitEveryTrack }, [this] { refreshProperties(); repaint(); } };
+    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic, &settings::markerLines, &settings::sectionShading, &settings::splitEveryTrack, &settings::upperHalfSelects }, [this] { refreshProperties(); repaint(); } };
     const void* metreShown = nullptr;
     /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
     void pasteClips();

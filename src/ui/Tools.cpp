@@ -12,6 +12,21 @@ juce::Path toolIcon (Tool tool)
             p.startNewSubPath (0.25f, 0.1f); p.lineTo (0.25f, 0.85f); p.lineTo (0.45f, 0.65f); p.lineTo (0.6f, 0.95f);
             p.lineTo (0.7f, 0.9f); p.lineTo (0.55f, 0.6f); p.lineTo (0.8f, 0.6f); p.closeSubPath();
             break;
+        case Tool::slip:      // arrows both ways, inside edges that stay
+            p.startNewSubPath (0.08f, 0.15f); p.lineTo (0.08f, 0.85f);
+            p.startNewSubPath (0.92f, 0.15f); p.lineTo (0.92f, 0.85f);
+            p.startNewSubPath (0.24f, 0.5f); p.lineTo (0.76f, 0.5f);
+            p.startNewSubPath (0.38f, 0.34f); p.lineTo (0.24f, 0.5f); p.lineTo (0.38f, 0.66f);
+            p.startNewSubPath (0.62f, 0.34f); p.lineTo (0.76f, 0.5f); p.lineTo (0.62f, 0.66f);
+            break;
+        case Tool::stretch:   // lines drawing apart, over an arrow the way they go
+            for (const auto x : { 0.1f, 0.24f, 0.46f, 0.78f })
+            {
+                p.startNewSubPath (x, 0.12f); p.lineTo (x, 0.56f);
+            }
+            p.startNewSubPath (0.1f, 0.78f); p.lineTo (0.9f, 0.78f);
+            p.startNewSubPath (0.75f, 0.64f); p.lineTo (0.9f, 0.78f); p.lineTo (0.75f, 0.92f);
+            break;
         case Tool::range:     // the text cursor's bar between two ends
             p.startNewSubPath (0.3f, 0.15f); p.lineTo (0.1f, 0.15f); p.lineTo (0.1f, 0.85f); p.lineTo (0.3f, 0.85f);
             p.startNewSubPath (0.7f, 0.15f); p.lineTo (0.9f, 0.15f); p.lineTo (0.9f, 0.85f); p.lineTo (0.7f, 0.85f);
@@ -167,13 +182,48 @@ juce::String ToolSet::tipFor (const Item& item) const
     return info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + item.does + ". Its options are in Properties.";
 }
 
+std::vector<const ToolSet::Item*> ToolSet::row() const
+{
+    const auto isVariant = [this] (const Item& item)
+    {
+        return std::any_of (items.begin(), items.end(), [&item] (const Item& other)
+                            { return std::any_of (other.variants.begin(), other.variants.end(), [&item] (auto* id) { return juce::String (id) == item.action; }); });
+    };
+    std::vector<const Item*> shown;
+    for (const auto& one : items)
+        if (! isVariant (one))
+            shown.push_back (&one);
+    return shown;
+}
+
+juce::PopupMenu ToolSet::variantsOf (const Item& head) const
+{
+    const auto& t = ThemeLookAndFeel::theme (component);
+    auto* scope = dynamic_cast<ActionScope*> (&component);
+    juce::PopupMenu menu;
+    const auto add = [&] (const char* id)
+    {
+        const auto same = std::find_if (items.begin(), items.end(), [id] (const Item& item) { return juce::String (item.action) == id; });
+        auto icon = std::make_unique<juce::DrawablePath>();
+        icon->setPath (toolIcon (same != items.end() ? same->tool : head.tool));
+        icon->setFill (juce::Colours::transparentBlack);
+        icon->setStrokeFill (actions.isTicked (id, scope) ? t.roles.accent : actions.isEnabled (id, scope) ? t.roles.textPrimary : t.roles.textDisabled);
+        icon->setStrokeType (juce::PathStrokeType (0.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));   // of the icon's own size
+        actions.addTo (menu, id, scope, {}, std::move (icon));
+    };
+    add (head.action);
+    for (const auto* id : head.variants)
+        add (id);
+    return menu;
+}
+
 //==============================================================================
 /** A tool's button. A tool with variants opens them on a press held 400 ms (Adobe's tool groups; DRAFT time) and shows
     a small mark in its corner that says so; one without has no mark. A right-click never opens variants. */
 class ToolRow::Button final : public juce::TextButton, private juce::Timer
 {
 public:
-    explicit Button (Tool t) : tool (t) { setWantsKeyboardFocus (false); }
+    explicit Button (const ToolSet::Item& i) : item (i), tool (i.tool) { setWantsKeyboardFocus (false); }
 
     std::function<void()> onVariants;
     /** True once, after a held press opened the menu: the click that ends it changes nothing. */
@@ -218,7 +268,8 @@ public:
         }
     }
 
-    const Tool tool;
+    const ToolSet::Item& item;
+    Tool tool;   // the one it shows: its own, or its variant in hand
 
 private:
     bool held = false;
@@ -237,10 +288,12 @@ private:
 ToolRow::ToolRow (ToolSet& t) : tools (t)
 {
     setInterceptsMouseClicks (false, true);
-    for (const auto& item : tools.items)
+    for (const auto* item : tools.row())
     {
-        auto* b = buttons.add (new Button (item.tool));
+        auto* b = buttons.add (new Button (*item));
         b->onClick = [this, b] { if (! b->takeHeld()) tools.set (b->tool); };
+        if (! item->variants.empty())
+            b->onVariants = [this, b] { tools.variantsOf (b->item).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (b)); };
         addAndMakeVisible (b);
     }
     refresh();
@@ -250,10 +303,14 @@ ToolRow::~ToolRow() = default;
 
 void ToolRow::refresh()
 {
-    for (int i = 0; i < buttons.size(); ++i)
+    const auto& inHand = tools.item();
+    for (auto* b : buttons)
     {
-        buttons[i]->setToggleState (tools.get() == buttons[i]->tool, juce::dontSendNotification);
-        buttons[i]->setTooltip (tools.tipFor (tools.items[(size_t) i]) + (buttons[i]->onVariants != nullptr ? " Hold for more tools." : juce::String()));
+        const auto& variants = b->item.variants;
+        const auto isIts = std::any_of (variants.begin(), variants.end(), [&inHand] (auto* id) { return juce::String (id) == inHand.action; });
+        b->tool = isIts ? inHand.tool : b->item.tool;
+        b->setToggleState (tools.get() == b->tool, juce::dontSendNotification);
+        b->setTooltip (tools.tipFor (isIts ? inHand : b->item) + (b->onVariants != nullptr ? " Hold for more tools." : juce::String()));
     }
     repaint();
 }

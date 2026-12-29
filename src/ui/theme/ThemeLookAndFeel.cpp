@@ -554,7 +554,7 @@ void ThemeLookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Gr
 void ThemeLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator,
                                           bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
                                           const juce::String& text, const juce::String& shortcutKeyText,
-                                          const juce::Drawable*, const juce::Colour* textColour)
+                                          const juce::Drawable* icon, const juce::Colour* textColour)
 {
     const auto& t = current;
     const PixelGrid grid (g, nullptr);
@@ -578,7 +578,9 @@ void ThemeLookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectang
     const auto gutter = content.removeFromLeft ((float) t.space.xl);
     content.removeFromLeft ((float) t.space.xs);
 
-    if (isTicked)
+    if (icon != nullptr)   // a tool's: the one in hand has it in the accent, in the tick's place
+        icon->drawWithin (g, gutter.withSizeKeepingCentre (gutter.getWidth(), gutter.getWidth()), juce::RectanglePlacement::centred, 1.0f);
+    else if (isTicked)
         drawTick (g, gutter.withSizeKeepingCentre (gutter.getWidth(), gutter.getWidth()), isActive ? t.roles.accent : t.roles.textDisabled);
 
     if (hasSubMenu)
@@ -679,6 +681,17 @@ juce::Rectangle<int> ThemeLookAndFeel::getTooltipBounds (const juce::String& tip
     const auto x = screenPos.x > parentArea.getCentreX() ? screenPos.x - (w + t.space.l) : screenPos.x + t.space.xxl;
     const auto y = screenPos.y > parentArea.getCentreY() ? screenPos.y - (h + t.space.s) : screenPos.y + t.space.s;
     return juce::Rectangle<int> (x, y, w, h).constrainedWithin (parentArea);
+}
+
+void ThemeLookAndFeel::drawReadout (juce::Graphics& g, const Theme& t, const juce::String& text, juce::Point<int> mouse, juce::Rectangle<int> within)
+{
+    const auto box = juce::Rectangle<int> (mouse.x + t.space.l, mouse.y - t.size.row - t.space.s, ThemeText::fitWidth (t, TextStyle::readout, text) + 2 * t.space.s, t.size.row)
+                         .constrainedWithin (within);
+    const juce::Graphics::ScopedSaveState keep (g);
+    g.setOrigin (box.getPosition());
+    plainBox (g, t, box.getWidth(), box.getHeight());
+    g.setColour (t.roles.textPrimary);
+    ThemeText::draw (g, t, TextStyle::readout, text, box.withZeroOrigin().toFloat(), juce::Justification::centred);
 }
 
 void ThemeLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height)

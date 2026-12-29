@@ -85,6 +85,9 @@ inline const AppSetting<SectionShading> sectionShading { { .id = "arrangement.se
 inline const AppSetting<bool> splitEveryTrack { { .id = "arrangement.splitEveryTrack", .group = arrangement, .name = "Split tool cuts every track",
     .help = "A click with the Split tool cuts the clips on every track at that time, not only the one under it. Holding Shift does this for one cut.",
     .words = "razor cut slice all tracks" }, false };
+inline const AppSetting<bool> upperHalfSelects { { .id = "arrangement.upperHalfSelects", .group = arrangement, .name = "Pointer selects time in the upper half of a clip",
+    .help = "Dragging with the Pointer between a clip's name and its middle selects a stretch of time, as the Range tool does. Its name and its lower half still move it. Only on tracks tall enough.",
+    .words = "smart tool range selector drag" }, false };
 
 // Notes
 inline const AppSetting<bool> notesOtherClips { { .id = "notes.otherClips", .group = notes, .name = "Show other clips' notes",

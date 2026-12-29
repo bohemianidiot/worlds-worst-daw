@@ -30,7 +30,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2, 6.3 and 6.5 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.4; section 6, "Start 6.4 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
-| 7 | Tools for every window that needs them | Opus | **steps 1 to 4 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes). Next, in a fresh chat: step 5, Slip and Stretch; section 7, "Start step 5 here" |
+| 7 | Tools for every window that needs them | Opus | **steps 1 to 5 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch). Next: step 6, Audio |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | not started |
@@ -240,13 +240,11 @@ Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a c
 
 - **Step 3, tried in the running app** (Graphite): Join's progress window, audio and MIDI joined together, one undo for both, and muted Session cells all work. **Cancel froze the app for good,** in Export, Freeze and Bounce too: the window's thread waited for a render that was waiting for it. Fixed in a commit of its own (its message says pillar 4; it's 8), and `--check-themes` now presses Cancel.
 - **Step 4:** drawing and wiping in lanes is `CurveLaneEditor`'s, for Notes and the Arrangement; `LaneStack`'s own is gone. The pen is one choice for every window (`ToolOptions`, its rows in `PenRows`). Drawing in an automation lane crashed the app until a screenshot in mid-drag showed it: **a test of a drag should paint before it lets go** (`drawTool` in ViewsTest.cpp does).
-- **Seen once, not explained:** "a clicked clip's halves are both selected" (ViewsTest.cpp) failed in one full run and in none since. Split reads the real keyboard for Shift and Alt, so a key held during the run is possible.
+- **The clip-halves test that failed once:** Shift was held on the real keyboard. The Split tool read the keyboard instead of the click; it now goes by the click, and tests see no keys held.
+- **Step 5:** Slip, Stretch, the variants on the Pointer's held button, and time in a clip's upper half. Ctrl+Alt was free on clips, so the Pointer slips with it. The drag's readout is a tooltip's box, solid on every theme.
+- **Recording round a loop could start without its count-in** (found through the flaky Takes test; a fault in the app, not the test): fixed in `Recorder::rollInToLoop`, in a commit of its own.
 
-**Start step 5 here** (nothing of it is written yet)
-- **A new tool** needs: `Tool` and its icon (Tools), its action (Actions.cpp), a line in the window's list (ArrangementView.h), then `pressTool`, a `Drag`, and its pointer (`mouseMove`; `ToolSet::refusal()` where it does nothing).
-- **Variants:** Slip and Stretch are the Pointer's, on a hold. `ToolRow`'s button opens them already (`onVariants`), but nothing sets it, and the button is private to Tools.cpp: give a tool in the list its variants and let `ToolRow` set it.
-- **Ctrl+Alt-drag for Slip:** `DragFeel.h` first; Ctrl adds and copies there, Alt copies. If it isn't clean, leave Slip to its tool and say so.
-- **Not built, and in no step's list:** the setting *Pointer selects time in the upper half of a clip* (off). It's small; it fits step 5.
+**Step 6**
 - **Step 6:** Marker's B is already Notes' Pitch line, and one letter is one tool in every window. Pick another letter, or make them one tool.
 - **Pictures:** `--screens=arrangement-tools` shows Split, Draw and Mute in hand.
 - **At the end:** the reviewer's full pass on all the tools together. No step has been built or tested on a Mac since step 1: check CI.
@@ -358,6 +356,10 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **Clips wear their track's colour in Graphite** too; they used to be coloured by type, audio or notes. Better?
   3. **Lava is magenta** all over with orange only in Devices, and **Signal is one lime**, instead of a colour for each panel. Too plain?
   4. **Console 70's tracks** are orange, teal, mustard, brown and olive; **Terminal** writes dark green on its grey case.
+- **Slip and Stretch (tools.md step 5, 29 December).** DRAFT:
+  1. **To try:** hold the Pointer's button and pick Slip, then drag inside a clip; pick Stretch and drag near a clip's end. Ctrl+Alt-drag slips with the Pointer.
+  2. **The letters:** Y is Slip and S is Stretch. Right?
+  3. **Stretch covers a clip it's drawn over,** as trimming does. Or should it stop there?
 - **Tools in the Arrangement (29 December).** Top left, beside the grid button. DRAFT, yours to call:
   1. **To try:** press C and click a clip, with Shift for every track; hold E and drag across clips, then let go; press A and drag over clips.
   2. **The letters:** V Pointer, A Range, C Split, E Erase, the same in Notes. A key you change in Settings changes for both.

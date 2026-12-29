@@ -55,6 +55,10 @@ void makeAllPermanent (te::MidiClip&, int pass = 0);
     as much. ClipNotes calls it after each of its edits. A layer whose notes are all gone goes too. */
 void updateNotes (te::MidiClip&);
 
+/** Everything written in a clip, spread to `k` times its distance from the content's start and then put `later` beats on:
+    notes with their pitch lines, what they were under their adjustments, and controllers. The adjustments aren't run again. */
+void spreadContent (te::MidiClip&, double k, double later);
+
 /** A clip's note three ways: as it was written, as its adjustments leave it (what the clip holds), and as it plays in a pass of
     the loop, moved by sources and the groove too. In the clip's content beats, all three. */
 struct NoteStages

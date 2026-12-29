@@ -192,6 +192,25 @@ void setSoundTempo (te::AudioClipBase& clip, double bpm)
     clip.state.setProperty (soundTempoID, bpm, clip.getUndoManager());
 }
 
+void stretchSound (te::AudioClipBase& clip, bool end, te::TimePosition to)
+{
+    auto* um = clip.getUndoManager();
+    for (const auto& id : { wantedID, gotID, cutAtID })   // what it plays now, not what a neighbour cut off
+        clip.state.removeProperty (id, um);
+    const auto part = partOf (clip);
+    if (clip.getSourceLength().inSeconds() <= 0.0 || part.length <= 0.0)
+        return;
+    const auto& song = clip.edit.tempoSequence;
+    const auto was = clip.getEditTimeRange();
+    const auto wanted = song.toBeats (end ? te::TimeRange (was.getStart(), std::max (was.getStart(), to)) : te::TimeRange (std::min (to, was.getEnd()), was.getEnd())).getLength();
+    const auto tempo = soundTempos.clipValue (wanted.inBeats() * 60.0 / part.length);
+    if (! end)
+        clip.setStart (std::max (te::TimePosition(), song.toTime (song.toBeats (was.getEnd()) - te::BeatDuration::fromBeats (part.length * tempo / 60.0))), false, true);
+    layOut (clip, part, tempo, false, false);
+    clip.state.setProperty (soundTempoID, tempo, um);
+    settleStretch (clip);
+}
+
 double transposeOf (const te::AudioClipBase& clip) { return clip.getPitchChange(); }
 
 void setTranspose (te::AudioClipBase& clip, double semitones)

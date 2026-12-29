@@ -33,6 +33,8 @@ struct ClipRows
     PortalRow muted() const;
     PortalRow gain() const;
     PortalRow transpose() const;
+    /** Melodic or Percussive: how it's stretched. */
+    PortalRow sound() const;
     /** Fade in and out, each with its shape while there is one. */
     std::vector<PortalRow> fades() const;
 };

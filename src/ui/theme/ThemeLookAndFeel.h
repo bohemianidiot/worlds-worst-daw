@@ -80,6 +80,9 @@ public:
     juce::Label* createSliderTextBox (juce::Slider&) override;
     void drawLevelMeter (juce::Graphics&, int width, int height, float level) override;
 
+    /** What a drag has come to ("2.0.000  50% speed"), beside the mouse and inside `within`: a tooltip's box, solid over anything. */
+    static void drawReadout (juce::Graphics&, const Theme&, const juce::String&, juce::Point<int> mouse, juce::Rectangle<int> within);
+
     // Menus
     void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
     void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics&, const juce::Path&, juce::Image&) override;

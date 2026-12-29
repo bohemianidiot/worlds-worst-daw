@@ -7,7 +7,7 @@ namespace wwd
 struct Theme;
 
 /** Every window's tools (tools.md), with their icons and pointers. A tool two windows have is one tool: same icon, same key. */
-enum class Tool { pointer, range, draw, split, mute, erase, line };
+enum class Tool { pointer, slip, stretch, range, draw, split, mute, erase, line };
 
 /** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
 juce::Path toolIcon (Tool);
@@ -28,8 +28,9 @@ ToolPointer refusingPointer (const Theme&, float scale);
 class ToolSet
 {
 public:
-    /** A tool, its action (every window's, so its key is one key) and what it does in this window. */
-    struct Item { Tool tool; const char* action; juce::String does; };
+    /** A tool, its action (every window's, so its key is one key), what it does in this window, and the actions its button opens
+        when it's held. A tool among another's `variants` has no button of its own: it shows on that one while it's in hand. */
+    struct Item { Tool tool; const char* action; juce::String does; std::vector<const char*> variants {}; };
 
     ToolSet (juce::Component& window, Actions& a, std::vector<Item> list) : items (std::move (list)), component (window), actions (a) {}
 
@@ -55,6 +56,10 @@ public:
     const Item& item() const;
     /** What its button says: name, key, what it does. */
     juce::String tipFor (const Item&) const;
+    /** The tools with a button. */
+    std::vector<const Item*> row() const;
+    /** What holding a tool's button opens: it and its variants, each with its icon. */
+    juce::PopupMenu variantsOf (const Item&) const;
 
     const std::vector<Item> items;
 

@@ -603,8 +603,6 @@ PortalDescription AudioView::describe()
                                [] (const Audio& c) { return (transposeOf (*c) - std::round (transposeOf (*c))) * 100.0; },
                                [] (const Audio& c, double v) { setTranspose (*c, std::round (transposeOf (*c)) + juce::jlimit (-49.0, 49.0, v) / 100.0); });
     cents.text = [] (double v) { return (v > 0.0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " ct"; };
-    auto sound = every.choice ("audio.sound", "Sound", "How it's stretched. Melodic keeps notes and voices smooth; Percussive keeps the snap of drums", { "Melodic", "Percussive" },
-                               [] (const Audio& c) { return isPercussive (*c) ? 1 : 0; }, [] (const Audio& c, int i) { setPercussive (*c, i == 1); });
     auto clear = rowOf (PortalRow::Kind::buttons, "audio.clearMarkers", {}, "Takes every warp marker off: the sound is as it was");
     clear.buttons = { actionButton (actions, this, "clip.clearMarkers", {}, "Clear markers") };
 
@@ -618,7 +616,7 @@ PortalDescription AudioView::describe()
     };
     PortalDescription d;
     d.key = "audio";
-    d.now = { block ("time", "Time", { follow, tempo, scale, clear }), block ("pitch", "Pitch", { asSlider (shared.transpose()), asSlider (cents), sound }) };
+    d.now = { block ("time", "Time", { follow, tempo, scale, clear }), block ("pitch", "Pitch", { asSlider (shared.transpose()), asSlider (cents), shared.sound() }) };
     d.settings = { block ("clip", "Clip", { shared.name(), shared.colour(), shared.repeat(), shared.muted(), asSlider (shared.gain()) }) };
     return d;
 }

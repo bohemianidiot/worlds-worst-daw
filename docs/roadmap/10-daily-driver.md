@@ -146,6 +146,8 @@ New (playtest fixes, 29 December): whether turning Loop on takes the selection o
 
 New (tools.md step 4, 29 December): how long a clip a click with Draw makes (a bar), and whether it opens as a double-click's does; whether the pen and its step are one choice for every window (they are) or each window's own.
 
+New (tools.md step 5, 29 December): whether Stretch takes a neighbour's room (it does) or stops at it, and moves the nearer end (it does) or only one you grab; whether a sound's fades stretch with it (no); whether the Pointer's button remembers the last of Slip and Stretch (no). Built as a setting: time in a clip's upper half.
+
 New (push 2, session J's reviews): whether the pass shown in the Notes panel follows the playhead or stays on the first; how many marks show at once before only the selected notes' do (300); how soon a turned source is heard (ten times a second); how far a new connection goes at first (+25%); whether a cell copied to the arrangement goes on in its own time, as a jam's does.
 
 New (graphics.md 6.1's review): one dark or light for every theme, instead of each theme's own; which accents *Adjust* offers. 6.2's: whether a right-click offers *Style…* at all; whether *Only in* a panel starts on; whether finer settings stay open between visits (to remember, not to set). 6.3's: suggestions as you type or only on Ctrl+Space; the code's text size; how long after the last key it's worn, and how long a written line stays lit.

@@ -1095,6 +1095,36 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     {
         shoot ("arrangement-muted", *getTopLevelComponent());
         actions.run ("edit.undo", nullptr);
+        actions.run ("tool.stretch", &session->arrangement);
+        // The end of the first sound under the middle of the view, on its way to the right.
+        auto& view = session->arrangement;
+        const auto send = [&view] (juce::Point<int> at, juce::Point<int> down, void (juce::Component::*what) (const juce::MouseEvent&))
+        {
+            const auto now = juce::Time::getCurrentTime();
+            (view.*what) ({ juce::Desktop::getInstance().getMainMouseSource(), at.toFloat(), juce::ModifierKeys::leftButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &view, &view, now, down.toFloat(), now, 1, at != down });
+        };
+        session->selection.selectClips ({});
+        for (juce::Point<int> at (view.getWidth() / 3, 60); at.y < view.getHeight(); at.y += 12)
+        {
+            send (at, at, &juce::Component::mouseDown);
+            if (const auto clips = session->selection.getClips(); ! clips.isEmpty() && dynamic_cast<wwd::te::WaveAudioClip*> (clips.getFirst()) != nullptr)
+                return send (at.translated (120, 0), at, &juce::Component::mouseDrag);
+            send (at, at, &juce::Component::mouseUp);
+        }
+    });
+    add ([this, shoot]
+    {
+        shoot ("arrangement-stretch", *getTopLevelComponent());
+        const auto now = juce::Time::getCurrentTime();
+        session->arrangement.mouseUp ({ juce::Desktop::getInstance().getMainMouseSource(), {}, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &session->arrangement, &session->arrangement, now, {}, now, 1, true });
+        actions.run ("edit.undo", nullptr);
+        const auto& tools = session->arrangement.getTools();
+        tools.variantsOf (tools.items.front()).showMenuAsync ({});
+        if (auto* open = juce::ModalComponentManager::getInstance()->getModalComponent (0))   // what holding the Pointer opens
+        {
+            shoot ("arrangement-held", *open);
+            juce::PopupMenu::dismissAllActiveMenus();
+        }
         actions.run ("notes.pointerTool", &session->arrangement);
         dockHost.toggleMaximised ("arrangement");
     });

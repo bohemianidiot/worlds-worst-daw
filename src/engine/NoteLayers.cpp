@@ -1,4 +1,5 @@
 #include "NoteLayers.h"
+#include "NoteLines.h"
 #include "Session.h"
 #include <locale>
 #include <sstream>
@@ -434,6 +435,32 @@ void updateNotes (te::MidiClip& clip)
 {
     if (clip.state.getChildWithName (layersID).isValid())
         Work (clip).finish();
+}
+
+void spreadContent (te::MidiClip& clip, double k, double later)
+{
+    auto* undo = undoOf (clip);
+    const auto spread = [k, later] (Note n)
+    {
+        n.start = std::max (0.0, n.start * k + later);
+        n.length *= k;
+        return n;
+    };
+    for (auto* note : clip.getSequence().getNotes())
+    {
+        const auto n = spread (noteOf (*note));
+        note->setStartAndLength (te::BeatPosition::fromBeats (n.start), te::BeatDuration::fromBeats (n.length), undo);
+        if (! n.line.empty())
+            setLine (*note, lineStretched (n.line, k), undo);
+        for (const auto& id : { wasID, nowID })
+            if (auto kept = n; note->state.hasProperty (id) && readRecord (note->state[id], kept))
+                note->state.setProperty (id, recordOf (spread (kept)), undo);
+    }
+    const auto at = [k, later] (te::BeatPosition beat) { return te::BeatPosition::fromBeats (std::max (0.0, beat.inBeats() * k + later)); };
+    for (auto* event : clip.getSequence().getControllerEvents())
+        event->setBeatPosition (at (event->getBeatPosition()), undo);
+    for (auto* event : clip.getSequence().getSysexEvents())
+        event->setBeatPosition (at (event->getBeatPosition()), undo);
 }
 
 juce::String layerRecordOf (const te::MidiNote& note)

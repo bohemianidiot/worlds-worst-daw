@@ -79,7 +79,25 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
         return pressTool (e);
 
     Drag mode = Drag::none;
-    if (auto* clip = clipAt (e.getPosition(), mode))
+    auto* pressed = clipAt (e.getPosition(), mode);
+    if (mode == Drag::range && (e.mods.isPopupMenu() || addsToSelection (e.mods)))
+        mode = Drag::move;
+    if (pressed != nullptr && ! e.mods.isPopupMenu() && e.mods.isCommandDown() && e.mods.isAltDown())
+    {
+        edit.getUndoManager().beginNewTransaction();
+        dragMouseFrom = xToTime ((float) e.x);
+        return isFrozen (*pressed->getTrack()) ? sayFrozen() : beginSlip (*pressed);
+    }
+    if (pressed != nullptr && mode == Drag::range)   // its upper half, as the Range tool; a click still picks the clip (mouseUp)
+    {
+        dragClip = pressed->itemID;
+        drag = Drag::range;
+        dragMouseFrom = xToTime ((float) e.x);
+        rangeFromY = e.y;
+        selection.selectTrack (pressed->getTrack());
+        return selectRangeTo (e.getPosition());
+    }
+    if (auto* clip = pressed)
     {
         takesOut = {};
         const auto adds = addsToSelection (e.mods) && ! e.mods.isPopupMenu() && mode != Drag::gain;   // Ctrl on the gain line: a fine drag
@@ -198,6 +216,20 @@ void ArrangementView::pressTool (const juce::MouseEvent& e)
         selection.selectClips ({});
         selection.selectTrack (track);
     }
+    else if (tools.get() == Tool::slip || tools.get() == Tool::stretch)
+    {
+        const auto under = clipsAlong (e.getPosition(), e.getPosition());
+        if (under.isEmpty())
+            return;
+        auto& hit = *under.getFirst();
+        if (tools.get() == Tool::slip)
+            return beginSlip (hit);
+        selection.selectClips ({ &hit });
+        dragClip = hit.itemID;
+        dragFrom = hit.getPosition();
+        const auto middle = (dragFrom.getStart().inSeconds() + dragFrom.getEnd().inSeconds()) / 2.0;
+        drag = dragMouseFrom < middle ? Drag::stretchStart : Drag::stretchEnd;   // the end it's nearer
+    }
     else if (tools.get() == Tool::mute)
     {
         drag = Drag::mute;
@@ -214,7 +246,7 @@ void ArrangementView::pressTool (const juce::MouseEvent& e)
     else if (tools.get() == Tool::split)
     {
         const auto time = snapped (te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)));
-        for (auto* clip : splitTargets (e.getPosition(), time))
+        for (auto* clip : splitTargets (e.getPosition(), time, e.mods))
         {
             if (isFrozen (*clip->getTrack()))
             {
@@ -230,10 +262,10 @@ void ArrangementView::pressTool (const juce::MouseEvent& e)
     }
 }
 
-juce::Array<te::Clip*> ArrangementView::splitTargets (juce::Point<int> p, te::TimePosition time) const
+juce::Array<te::Clip*> ArrangementView::splitTargets (juce::Point<int> p, te::TimePosition time, juce::ModifierKeys keys) const
 {
     juce::Array<te::Clip*> found;
-    const auto every = juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown() || storage.get (settings::splitEveryTrack);
+    const auto every = keys.isShiftDown() || storage.get (settings::splitEveryTrack);
     auto* under = trackAt (p.y);
     if (under == nullptr)
         return found;
@@ -254,7 +286,7 @@ void ArrangementView::updateSplitHover()
     {
         const auto time = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) p.x))));
         const auto all = te::getAudioTracks (edit);
-        for (auto* clip : splitTargets (p, time))
+        for (auto* clip : splitTargets (p, time, juce::ModifierKeys::getCurrentModifiersRealtime()))
         {
             if (isFrozen (*clip->getTrack()))
                 continue;
@@ -288,6 +320,38 @@ void ArrangementView::muteAlong (juce::Point<int> from, juce::Point<int> to)
         clip->setMuted (*muting);
     }
     repaint();
+}
+
+void ArrangementView::beginSlip (te::Clip& clip)
+{
+    if (! selection.isSelected (clip) || selection.getRange().has_value())
+        selection.selectClips ({ &clip });
+    drag = Drag::slip;
+    dragClip = clip.itemID;
+    dragFrom = clip.getPosition();
+    slipped = {};
+    slipping.clear();
+    for (auto* one : timelineClips())
+        if (! isFrozen (*one->getTrack()))
+            slipping.add (one);
+}
+
+void ArrangementView::slipTo (double delta)
+{
+    // By whole steps of the grid, counted from the clip's start.
+    const auto from = snapped (dragFrom.getStart());
+    const auto by = snapped (dragFrom.getStart() + te::TimeDuration::fromSeconds (std::abs (delta))) - from;
+    juce::Array<te::Clip*> clips;
+    for (auto* one : slipping)
+        if (one->getTrack() != nullptr)   // not deleted meanwhile
+            clips.add (one);
+    slipped = slipped + slipClips (clips, (delta < 0.0 ? -by : by) - slipped);
+}
+
+void ArrangementView::showReadout (const juce::String& text, juce::Point<int> mouse)
+{
+    readout = text;
+    readoutAt = mouse;
 }
 
 bool ArrangementView::onClip (juce::Point<int> p) const
@@ -567,6 +631,29 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         case Drag::trimEnd:
             moveEnd (*clip, snap (at (end + delta)), te::TimeDuration::fromSeconds (minLength));
             break;
+        case Drag::slip:
+        {
+            slipTo (delta);
+            const auto beats = edit.tempoSequence.toBeats (te::TimeRange (dragFrom.getStart(), te::TimeDuration::fromSeconds (std::abs (slipped.inSeconds())))).getLength().inBeats();
+            const auto amount = lengthText (edit, clip->getStartBeat().inBeats(), beats);
+            showReadout (beats < 0.0005 ? amount : amount + (slipped < te::TimeDuration() ? " earlier" : " later"), e.getPosition());
+            break;
+        }
+        case Drag::stretchStart:
+        case Drag::stretchEnd:
+        {
+            const auto isEnd = drag == Drag::stretchEnd;
+            const auto to = isEnd ? at (std::max (snap (at (end + delta)).inSeconds(), start + minLength)) : at (std::min (snap (at (start + delta)).inSeconds(), end - minLength));
+            if (to == (isEnd ? dragFrom.getEnd() : dragFrom.getStart()) || std::abs (delta) * pixelsPerSecond < dragSlop)
+                edit.getUndoManager().undoCurrentTransactionOnly();   // back where it was: untouched, not "stretched to the same length"
+            else
+                stretchClip (*clip, isEnd, to);
+            auto text = lengthText (edit, clip->getStartBeat().inBeats(), clip->getLengthInBeats().inBeats());
+            if (const auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+                text << "  " << juce::roundToInt (playSpeed (*audio) * 100.0) << "% speed";
+            showReadout (text, e.getPosition());
+            break;
+        }
         case Drag::fadeIn:
         case Drag::fadeOut:
             if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
@@ -614,7 +701,7 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
     if (const auto id = std::exchange (narrowsTo, {}); id.isValid() && ! e.mouseWasDraggedSinceMouseDown())
         if (auto* clip = te::findClipForID (edit, id))
             selection.selectClips ({ clip });
-    if (drag == Drag::move && ! e.mouseWasDraggedSinceMouseDown() && ! addsToSelection (e.mods))
+    if ((drag == Drag::move || (drag == Drag::range && dragClip.isValid())) && ! e.mouseWasDraggedSinceMouseDown() && ! addsToSelection (e.mods))
         if (auto* clip = te::findClipForID (edit, dragClip))   // a plain click puts the edit cursor there too
             selection.selectRange (te::TimeRange::emptyRange (snapped (te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)))), { clip->getTrack() }, { clip });
     if (drag == Drag::move && outside.drop (timelineClips()))
@@ -627,7 +714,8 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
             if (isBeatTrack (*moved.clip->getTrack()))
                 addRowsForNotes (*moved.clip->getTrack());   // as a paste does (Editing.cpp)
         }
-    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip || drag == Drag::draw))
+    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip || drag == Drag::draw
+                                               || drag == Drag::stretchStart || drag == Drag::stretchEnd))
         if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);
 
@@ -656,7 +744,10 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
     }
     drag = Drag::none;
     movedFrom.clear();
+    slipping.clear();
     boxKeeps.clear();
+    if (std::exchange (readout, {}).isNotEmpty())
+        repaint();
 }
 
 void ArrangementView::mouseMove (const juce::MouseEvent& e)
@@ -683,7 +774,8 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
         if (std::exchange (hovered, te::EditItemID()).isValid())   // no fade handles: this tool doesn't take them
             repaint();
         auto* track = tools.get() == Tool::draw ? trackAt (e.y) : nullptr;
-        const auto refuses = tools.get() == Tool::draw && (track == nullptr || ! takesNewClips (*track) || onClip (e.getPosition()));
+        const auto needsClip = tools.get() == Tool::slip || tools.get() == Tool::stretch;
+        const auto refuses = needsClip ? ! onClip (e.getPosition()) : tools.get() == Tool::draw && (track == nullptr || ! takesNewClips (*track) || onClip (e.getPosition()));
         setMouseCursor (refuses ? tools.refusal() : tools.pointer());
         setTooltip (tools.item().does + ". Esc goes back to the Pointer.");
         return;
@@ -699,7 +791,9 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
         hovered = id;
         repaint();
     }
-    setMouseCursor (mode == Drag::trimStart || mode == Drag::trimEnd || mode == Drag::loopStart || mode == Drag::loopEnd
+    setMouseCursor (clip != nullptr && e.mods.isCommandDown() && e.mods.isAltDown() ? tools.pointerOf (Tool::slip)
+                    : mode == Drag::range ? tools.pointerOf (Tool::range)
+                    : mode == Drag::trimStart || mode == Drag::trimEnd || mode == Drag::loopStart || mode == Drag::loopEnd
                     || mode == Drag::fadeIn || mode == Drag::fadeOut || mode == Drag::crossfade
                         ? juce::MouseCursor::LeftRightResizeCursor
                         : mode == Drag::gain ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
@@ -707,7 +801,8 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
               : mode == Drag::gain ? "Clip gain: drag up or down (" + commandKey() + " for fine), double-click for 0 dB."
               : mode == Drag::fadeIn || mode == Drag::fadeOut ? "Fade: drag in or out for its length, up or down for its shape. Double-click to remove it."
               : mode == Drag::crossfade ? "Crossfade: drag sideways to set its length. Double-click to remove it."
-              : mode == Drag::move ? "Click to select, Shift-click to add or remove, drag to move every selected clip. Drag on empty space to select a stretch of time, Shift-drag to box whole clips."
+              : mode == Drag::range ? "Drag to select a stretch of time. The clip's name and its lower half move it."
+              : mode == Drag::move ? "Click to select, Shift-click to add or remove, drag to move every selected clip; " + commandKey() + "+Alt-drag slips what it plays. Drag on empty space to select a stretch of time, Shift-drag to box whole clips."
                                    : juce::String());
 }
 

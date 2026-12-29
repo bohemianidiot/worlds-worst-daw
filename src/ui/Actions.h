@@ -73,7 +73,7 @@ public:
 
     /** A menu item for `id` as run from `in`: its name (or `label`, where a submenu says the rest), shortcut, tick and
         greying. */
-    void addTo (juce::PopupMenu&, const juce::String& id, ActionScope* in, const juce::String& label = {});
+    void addTo (juce::PopupMenu&, const juce::String& id, ActionScope* in, const juce::String& label = {}, std::unique_ptr<juce::Drawable> icon = nullptr);
 
     /** Most recently run first (the palette's order), at most `recentCount`. */
     juce::StringArray recent;

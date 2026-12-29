@@ -2,6 +2,7 @@
 #include "ClipTime.h"
 #include "Clips.h"
 #include "NoteDrives.h"
+#include "NoteLayers.h"
 #include "Session.h"
 #include "Beat.h"
 #include "Bounce.h"
@@ -81,6 +82,88 @@ void moveEnd (te::Clip& clip, te::TimePosition end, te::TimeDuration shortest)
     if (auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip); wave != nullptr && ! loops (clip))   // a loop repeats
         sourceLength = wholeLength (*wave).inSeconds();
     clip.setEnd (te::TimePosition::fromSeconds (trimmedEnd (end.inSeconds(), clip.getPosition(), sourceLength, shortest.inSeconds())), true);
+}
+
+namespace
+{
+te::BeatDuration beatsFrom (te::Clip& clip, te::TimeDuration time)
+{
+    const auto& tempo = clip.edit.tempoSequence;
+    const auto start = clip.getPosition().getStart();
+    return time < te::TimeDuration() ? -tempo.toBeats (te::TimeRange (start, -time)).getLength() : tempo.toBeats (te::TimeRange (start, time)).getLength();
+}
+
+/** How far earlier (below 0) and later a clip's content can slip. */
+juce::Range<double> slipRoom (te::Clip& clip)
+{
+    constexpr auto free = std::numeric_limits<double>::max() / 4;
+    const auto position = clip.getPosition();
+    if (loops (clip))
+        return { -free, free };
+    if (auto* audio = dynamic_cast<te::AudioClipBase*> (&clip))
+        return { -std::max (0.0, (wholeLength (*audio) - position.getLength() - position.getOffset()).inSeconds()), position.getOffset().inSeconds() };
+    auto* midi = dynamic_cast<te::MidiClip*> (&clip);
+    if (midi == nullptr)
+        return {};
+    auto first = free, last = -free;
+    for (auto* note : midi->getSequence().getNotes())
+    {
+        first = std::min (first, note->getStartBeat().inBeats());
+        last = std::max (last, note->getEndBeat().inBeats());
+    }
+    if (last < first)   // nothing in it to lose
+        return { -free, free };
+    const auto shown = extentBeats (*midi);
+    const auto perBeat = 1.0 / clip.edit.tempoSequence.getBeatsPerSecondAt (position.getStart());
+    return { std::min (0.0, shown.getStart() - last) * perBeat, std::max (0.0, shown.getEnd() - first) * perBeat };
+}
+
+void slip (te::Clip& clip, te::TimeDuration by)
+{
+    const auto round = [] (double at, double length) { return length > 0.0 ? at - length * std::floor (at / length) : at; };
+    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
+    {
+        auto from = (midi->getOffsetInBeats() - beatsFrom (clip, by)).inBeats();
+        if (loops (clip))
+            from = round (from, midi->getLoopLengthBeats().inBeats());
+        else if (from < 0.0)   // nothing can be written before a clip's first beat: the notes move on instead
+            spreadContent (*midi, 1.0, -std::exchange (from, 0.0));
+        midi->setOffset (midi->getTimeOfRelativeBeat (te::BeatDuration::fromBeats (from)) - midi->getPosition().getStart());
+        return updateNotes (*midi);
+    }
+    const auto from = (clip.getPosition().getOffset() - by).inSeconds();
+    clip.setOffset (te::TimeDuration::fromSeconds (loops (clip) ? round (from, clip.getLoopLength().inSeconds()) : from));
+}
+} // namespace
+
+te::TimeDuration slipClips (const juce::Array<te::Clip*>& clips, te::TimeDuration by)
+{
+    auto seconds = by.inSeconds();
+    for (auto* clip : clips)
+        seconds = slipRoom (*clip).clipValue (seconds);
+    if (seconds != 0.0)
+        for (auto* clip : clips)
+            slip (*clip, te::TimeDuration::fromSeconds (seconds));
+    return te::TimeDuration::fromSeconds (seconds);
+}
+
+void stretchClip (te::Clip& clip, bool end, te::TimePosition to)
+{
+    if (auto* audio = dynamic_cast<te::AudioClipBase*> (&clip))
+        return stretchSound (*audio, end, to);
+    auto* midi = dynamic_cast<te::MidiClip*> (&clip);
+    const auto was = clip.getEditTimeRange();
+    const te::TimeRange now (end ? was.getStart() : std::min (to, was.getEnd()), end ? std::max (to, was.getStart()) : was.getEnd());
+    if (midi == nullptr || was.isEmpty() || now.isEmpty() || now == was)
+        return;
+    const auto& tempo = clip.edit.tempoSequence;
+    const auto k = tempo.toBeats (now).getLength() / tempo.toBeats (was).getLength();
+    const auto offset = midi->getOffsetInBeats() * k;
+    spreadContent (*midi, k, 0.0);
+    if (loops (clip))
+        midi->setLoopRangeBeats ({ te::BeatPosition::fromBeats (midi->getLoopStartBeats().inBeats() * k), midi->getLoopLengthBeats() * k });
+    clip.setPosition ({ now, tempo.toTime (tempo.toBeats (now.getStart()) + offset) - now.getStart() });
+    updateNotes (*midi);
 }
 
 juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>& clips, te::TimePosition time)

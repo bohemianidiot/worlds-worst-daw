@@ -53,6 +53,15 @@ PortalDescription ArrangementView::describe()
 
     const auto action = [this] (const char* id, std::function<bool()> shown, const juce::String& name = {}) { return actionButton (actions, this, id, std::move (shown), name); };
     const auto hasEither = [hasTime, hasClips] { return hasTime() || hasClips(); };
+    const PortalBlock pointer { .id = "pointer", .heading = [] { return juce::String ("Pointer tool"); },
+                                .rows = { settingRow (&storage, settings::upperHalfSelects, "arrangement.tool.upperHalfSelects") },
+                                .shown = [this] { return tools.get() == Tool::pointer; } };
+    const PortalBlock stretch { .id = "stretch", .heading = [] { return juce::String ("Stretch tool"); }, .rows = { clip.sound() },
+                                .shown = [this, hasClips]
+                                {
+                                    const auto all = timelineClips();
+                                    return tools.get() == Tool::stretch && hasClips() && std::any_of (all.begin(), all.end(), [] (te::Clip* c) { return dynamic_cast<te::AudioClipBase*> (c) != nullptr; });
+                                } };
     const PortalBlock split { .id = "split", .heading = [] { return juce::String ("Split tool"); },
                               .rows = { settingRow (&storage, settings::splitEveryTrack, "arrangement.tool.splitEveryTrack") },
                               .shown = [this] { return tools.get() == Tool::split; } };
@@ -63,7 +72,7 @@ PortalDescription ArrangementView::describe()
     const PortalBlock draw { .id = "draw", .heading = [] { return juce::String ("Draw tool"); },
                              .rows = penRows ("arrangement.tool", toolOptions, actions, *this, scale),
                              .shown = [this] { return tools.get() == Tool::draw; } };
-    d.now = { draw, split, clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
+    d.now = { pointer, stretch, draw, split, clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
               quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither), action ("notes.mute", hasEither), action ("notes.glue", hasEither, "Join"),
                                            action ("edit.quantize", [this, hasClips]
                                            {

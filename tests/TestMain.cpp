@@ -13,6 +13,12 @@ class ConsoleRunner final : public juce::UnitTestRunner
 {
     void logMessage (const juce::String& message) override { std::cout << message << std::endl; }
 };
+
+/** The app reads some keys as they are now, held or not (Alt while something is dragged): in a test nobody holds any. */
+struct NoKeysHeld final : juce::ComponentPeer
+{
+    static void apply() { getNativeRealtimeModifiers = [] { return juce::ModifierKeys(); }; }
+};
 } // namespace
 
 // Runs our juce::UnitTests (category "WorldsWorstDAW"). Exits non-zero if any check fails.
@@ -25,6 +31,7 @@ int main (int argc, char* argv[])
         return checkPluginFile (juce::File (plugin));
     if (const auto song = juce::ArgumentList (argc, argv).getValueForOption ("--jam"); song.isNotEmpty())
         return playJamUntilKilled (juce::File (song));
+    NoKeysHeld::apply();
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
     juce::SystemStats::setApplicationCrashHandler ([] (void*)   // or a crash says nothing about where
