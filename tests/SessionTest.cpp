@@ -1,6 +1,6 @@
 #include "engine/Beat.h"
 #include "engine/Clips.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/MidiFiles.h"
 #include "engine/Notes.h"
 #include "engine/Session.h"
@@ -239,7 +239,7 @@ public:
             expect (problem.isEmpty() && notes.size() == 1 && wwd::cellClip (*keys, 5) == notes.getFirst());
             expect (keys->getClips().size() == 1 && te::getAudioTracks (edit).size() == tracks);
 
-            wwd::ClipClipboard board;
+            wwd::SongPiece board;
             board.copy (juce::Array<te::Clip*> { notes.getFirst() });
             const auto pasted = wwd::moveIntoCells (board.paste (edit, *keys, wwd::spareTime (edit)), 6);
             expect (pasted.size() == 1 && wwd::cellClip (*keys, 6) != nullptr && keys->getClips().size() == 1);
@@ -361,7 +361,7 @@ public:
             const auto note = row->getRowNote();
             wwd::setValue (*row->getAutomatableParameters()[0], row->getAutomatableParameters()[0]->getValueRange().getEnd());
             wwd::setStepOn (*cell, note, 2, true);
-            wwd::ClipClipboard board;
+            wwd::SongPiece board;
             board.copy ({ cell });
             std::vector<int> scenes;
             const auto made = wwd::moveIntoCells (board.paste (edit, *to, seconds (100.0), &scenes), 1, scenes);

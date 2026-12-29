@@ -7,7 +7,7 @@
 #include "engine/Beat.h"
 #include "engine/Bounce.h"
 #include "engine/Clips.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/AppSettings.h"
 #include "engine/FollowActions.h"
 #include "engine/MidiFiles.h"
@@ -57,7 +57,7 @@ void drawSign (juce::Graphics& g, juce::Rectangle<int> area, bool stop, juce::Co
 }
 } // namespace
 
-SessionView::SessionView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWatcher& w, Actions& a, ClipClipboard& c)
+SessionView::SessionView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWatcher& w, Actions& a, SongPiece& c)
     : edit (e), storage (s), selection (sel), watcher (w), actions (a), clipboard (c)
 {
     setWantsKeyboardFocus (true);

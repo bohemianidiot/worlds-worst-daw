@@ -43,10 +43,6 @@ void stretchClip (te::Clip&, bool end, te::TimePosition);
 /** Splits each clip that `time` falls inside; returns the right-hand halves. */
 juce::Array<te::Clip*> splitClips (const juce::Array<te::Clip*>&, te::TimePosition time);
 
-/** Copies the clips to right after the last one ends, keeping their layout, replacing what they cover. Returns the
-    copies. */
-juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>&);
-
 /** Removes what the tracks play inside a range, cutting clips at its ends. */
 void clearRange (const juce::Array<te::Track*>&, te::TimeRange);
 /** Splits every clip on the tracks at both ends of a range. */
@@ -71,52 +67,4 @@ te::TimePosition joinOf (te::AudioClipBase& left, te::AudioClipBase& right);
     it, the clips meeting at `join` again. */
 void crossfade (te::AudioClipBase& left, te::AudioClipBase& right, te::TimePosition join, te::TimeDuration length);
 
-/** Copied clips, app-wide, so they paste into any song (docs/systems/editing.md, 7.3). */
-class ClipClipboard
-{
-public:
-    /** A beat row a copied clip plays: its settings and its sample, so the clip sounds the same on another beat track. */
-    struct RowSound
-    {
-        int note = 0;
-        std::map<juce::String, float> values;
-        juce::File sample;
-        juce::String name;
-    };
-
-    void copy (const juce::Array<te::Clip*>&);
-    /** What the tracks play inside a range: clips are cut at its ends. Pasted, it takes the range's length, silence
-        included. */
-    void copy (const juce::Array<te::Track*>&, te::TimeRange);
-    /** How long what's copied is: where the next paste would follow on. */
-    te::TimeDuration getLength() const { return length; }
-    bool isEmpty() const { return entries.empty(); }
-
-    /** Copied automation points share it, so Paste means whatever was copied last (editing.md). */
-    void copyPoints (const CurveClipboard& copied) { points = copied; entries.clear(); }
-    const CurveClipboard& getPoints() const { return points; }
-
-    /** Adds the copied clips with their first one on `firstTrack` at `time`, the rest in the same layout on the tracks
-        below, replacing what they cover; a clip with no track that takes it is left out. Audio is copied into the
-        song's assets/. Returns the new clips, and in `scenes` how far below the first each one's scene was (-1: not a
-        cell). Cells copied from several scenes go one scene after another. */
-    juce::Array<te::Clip*> paste (te::Edit&, te::Track& firstTrack, te::TimePosition time, std::vector<int>* scenes = nullptr) const;
-
-private:
-    struct Entry
-    {
-        juce::ValueTree state;
-        int trackOffset = 0;
-        te::TimeDuration startOffset;
-        te::BeatDuration beats;   // its length, where it was copied
-        int scene = -1;     // a cell's, counted from the first copied
-        juce::File audio;   // an audio clip's source file
-        std::vector<RowSound> rows;   // a beat clip's
-        std::map<juce::String, juce::String> sources;   // what drives its notes, and which it really is (lastingIdOf)
-    };
-    CurveClipboard points;
-    std::vector<Entry> entries;
-    te::TimeDuration length;
-    void add (te::Clip&, int trackOffset, te::TimeRange part, te::TimePosition from);
-};
 } // namespace wwd

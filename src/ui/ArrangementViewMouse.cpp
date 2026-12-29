@@ -37,7 +37,14 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     auto& transport = edit.getTransport();
 
     // Right-click on the ruler or empty lane space: the grid menu, where the grid is (editing.md, 9.0).
-    const auto showGridHere = [this] { styleMenu::show (gridMenu (edit)); };
+    const auto showGridHere = [this]
+    {
+        auto menu = gridMenu (edit);
+        menu.addSeparator();
+        for (const auto* id : { "time.insert", "time.delete" })
+            actions.addTo (menu, id, this);
+        styleMenu::show (std::move (menu));
+    };
     if (e.mods.isPopupMenu() && rulerArea().contains (e.getPosition()))
         return showGridHere();
 
@@ -712,12 +719,16 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
         drag = Drag::none;
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).
     if (e.mouseWasDraggedSinceMouseDown() && drag == Drag::move)
+    {
+        if (storage.get (settings::automationFollowsClips))
+            bringAutomation (movedFrom);
         for (const auto& moved : movedFrom)
         {
             overwriteUnder (*moved.clip);
             if (isBeatTrack (*moved.clip->getTrack()))
-                addRowsForNotes (*moved.clip->getTrack());   // as a paste does (Editing.cpp)
+                addRowsForNotes (*moved.clip->getTrack());   // as a paste does (SongPiece.cpp)
         }
+    }
     if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip || drag == Drag::draw
                                                || drag == Drag::stretchStart || drag == Drag::stretchEnd))
         if (auto* clip = te::findClipForID (edit, dragClip))

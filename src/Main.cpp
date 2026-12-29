@@ -8,7 +8,7 @@
 #include "engine/Automation.h"
 #include "engine/Bounce.h"
 #include "engine/Devices.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Export.h"
 #include "engine/Groove.h"
 #include "engine/Browser.h"
@@ -545,7 +545,7 @@ public:
             menu.addSeparator();
             add ({ "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete", "edit.selectAll", "edit.rename" });
             menu.addSeparator();
-            add ({ "edit.split", "edit.quantize", "clip.loopPlayback", "clip.loop", "clip.edit" });
+            add ({ "edit.split", "time.insert", "time.delete", "edit.quantize", "clip.loopPlayback", "clip.loop", "clip.edit" });
             juce::PopupMenu timeline;   // timeline.md: markers, sections, tempo
             for (const auto* id : { "marker.add", "marker.previous", "marker.next", "timeline.rename", "section.add", "section.loop", "section.previous", "section.next",
                                     "section.movesMusic",
@@ -842,6 +842,17 @@ private:
         const auto anyPicked = [picked] { return ! picked().isEmpty(); };
         const auto onePicked = [this, picked] { return session != nullptr && picked().contains (session->selection.getTrack()) ? session->selection.getTrack() : nullptr; };
         const auto step = [edit] { edit().getUndoManager().beginNewTransaction(); };
+        for (const auto clips : { true, false })
+            a.handle (clips ? "track.duplicate" : "track.duplicateEmpty", [this, edit, picked, step, clips]
+            {
+                step();
+                const auto made = wwd::duplicateTracks (edit(), picked(), clips);
+                if (made.isEmpty())
+                    return;
+                session->selection.selectTrack (made.getFirst());
+                for (int i = 1; i < made.size(); ++i)
+                    session->selection.toggleTrack (*made[i]);
+            }, [anyPicked, notMidTake] { return anyPicked() && notMidTake(); });
         a.handle ("track.delete", [edit, picked, step] { step(); wwd::deleteTracks (edit(), picked()); }, [anyPicked, notMidTake] { return anyPicked() && notMidTake(); });
         a.handle ("track.group", [this, edit, picked, step]
         {
@@ -1253,7 +1264,7 @@ private:
     juce::TooltipWindow tooltips { this };
     wwd::Places places;
     wwd::Preview preview;     // survives song changes
-    wwd::ClipClipboard clipboard;   // app-wide, so clips paste into another song
+    wwd::SongPiece clipboard;   // app-wide, so clips paste into another song
     wwd::BrowserPanel browser;
     wwd::Workspaces workspaces;
     wwd::WorkspaceBar workspaceBar { workspaces };

@@ -1,9 +1,11 @@
 #include "ClipRows.h"
 #include "PaletteField.h"
 #include "SeveralRows.h"
+#include "engine/Settings.h"
+#include "engine/AppSettings.h"
 #include "engine/Clips.h"
 #include "engine/ClipTime.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Notes.h"
 #include "engine/Session.h"
 #include "engine/Song.h"
@@ -186,8 +188,10 @@ PortalRow ClipRows::start() const
             moveClips (*from, timeOf (std::max (0.0, beat)) - timeOf (*at), 0);
         changed();
     };
-    const auto end = [from, changed = subject.changed]   // they replace what they landed on, as a drag's do
+    const auto end = [&edit, from, changed = subject.changed]   // they replace what they landed on, as a drag's do
     {
+        if (settingOf (edit.engine, settings::automationFollowsClips))
+            bringAutomation (*from);
         for (const auto& c : *from)
             if (c.clip->getParent() != nullptr)
                 overwriteUnder (*c.clip);

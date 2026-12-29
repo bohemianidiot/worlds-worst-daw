@@ -70,6 +70,9 @@ inline const AppSetting<bool> keepWorkspaces { { .id = "keepWorkspaces", .group 
 inline const AppSetting<bool> sectionsMoveMusic { { .id = "sections.moveMusic", .group = arrangement, .name = "Moving a section moves its music",
     .help = "Dragging, copying or duplicating a section takes the clips, automation and markers under it. Off, only the section's label moves and the music stays.",
     .words = "arranger reorder song parts timeline drag" }, true };
+inline const AppSetting<bool> automationFollowsClips { { .id = "clips.automationFollows", .group = arrangement, .name = "Automation follows clips",
+    .help = "Moving, copying or duplicating a clip takes what its track's automation lanes do under it. Off, the automation stays where it is. A selected stretch of time always takes it.",
+    .words = "volume pan lane envelope move copy paste lock envelopes" }, true };
 inline const AppSetting<int> newSectionBars { { .id = "sections.newBars", .group = arrangement, .name = "Length of a new section",
     .help = "Add section makes one this many bars long, shortened at the next section. A section you drag out is as long as you drag.",
     .words = "arranger default bars song part", .min = 1, .max = 32, .suffix = " bars" }, 8 };

@@ -3,7 +3,7 @@
 #include "engine/Clips.h"
 #include "engine/Mixer.h"
 #include "engine/Devices.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Effects.h"
 #include "engine/Instruments.h"
 #include "engine/MixDevices.h"
@@ -164,7 +164,7 @@ private:
         wwd::Selection selection (edit, watcher);
         NoScope scope;
         wwd::Actions actions (scope);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);   // else nothing is under the mouse
@@ -215,7 +215,7 @@ private:
         wwd::Selection selection (edit, watcher);
         NoScope scope;
         wwd::Actions actions (scope);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);
@@ -267,7 +267,7 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         actions.onRun = [] {};
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);
@@ -408,7 +408,7 @@ private:
         press (0.75, 0.75);
         expect (! selection.getRange().has_value() && selection.isSelected (*clip), "a click lets it go");
 
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         expect (! actions.isEnabled ("edit.delete", &view), "no marker, no stretch");
@@ -457,7 +457,7 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         actions.onRun = [] {};
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);
@@ -569,7 +569,7 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         actions.onRun = [] {};
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);
@@ -675,7 +675,7 @@ private:
         wwd::Selection selection (edit, watcher);
         NoScope scope;
         wwd::Actions actions (scope);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         wwd::Panel panel (wwd::Zone::arrangement, "Arrangement", view);
@@ -715,7 +715,7 @@ private:
         wwd::Selection selection (edit, watcher);
         NoScope scope;
         wwd::Actions actions (scope);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setSize (900, 420);
@@ -758,7 +758,7 @@ private:
         int tracksDeleted = 0;
         app.handle ("track.delete", [&] { ++tracksDeleted; });
         wwd::Actions actions (app);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         wwd::SessionView session (edit, *t.storage, selection, watcher, actions, clipboard);

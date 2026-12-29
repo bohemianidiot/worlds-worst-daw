@@ -120,6 +120,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/Song.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Session.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/SongParts.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/SongPiece.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/TakeJournal.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Takes.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Tracks.cpp

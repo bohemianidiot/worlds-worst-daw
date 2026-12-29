@@ -34,6 +34,8 @@ std::vector<ActionInfo> makeList()
         { "edit.paste", "Paste", "Edit", "Pastes where you last clicked in the arrangement, else at the playhead", { key ('v', ctrl) } },
         { "edit.duplicate", "Duplicate", "Edit", "Copies what's selected to right after it", { key ('d', ctrl) } },
         { "edit.rename", "Rename", "Edit", "Edits the name of what's selected: a clip, track, marker, section, cell, scene, beat row, rack, source or take", { key (juce::KeyPress::F2Key) } },
+        { "time.insert", "Insert time", "Edit", "Puts empty time as long as the selected stretch in at its start: everything after moves later, on every track", {} },
+        { "time.delete", "Delete time", "Edit", "Takes the selected stretch out of the whole song: everything after closes up, on every track", {} },
         { "edit.split", "Split", "Edit", "Splits the selected clips (or the selected track's) at the playhead, or a selected stretch of time at both its ends", { key ('e', ctrl) } },
         { "edit.quantize", "Quantize", "Edit", "Moves note starts to the grid, as the Quantize adjustment in Properties is set: the selected notes, or the selected MIDI clips' notes", { key ('q') } },
 
@@ -65,6 +67,8 @@ std::vector<ActionInfo> makeList()
         { "track.rename", "Rename track", "Track", "Edits the selected track's name", {} },
         { "track.savePreset", "Save devices as preset...", "Track", "Saves all the selected track's devices, or a beat track's kit, as one preset", {} },
         { "track.rack", "Put effects in a rack", "Track", "Holds all the selected track's effects together in one rack, with macros of its own", {} },
+        { "track.duplicate", "Duplicate track", "Track", "Copies the selected tracks to below them, with their devices, automation, sends and clips", {} },
+        { "track.duplicateEmpty", "Duplicate track without clips", "Track", "Copies the selected tracks to below them, with their devices, sends and mixer settings only", {} },
         { "track.delete", "Delete track", "Track", "Deletes the selected track", {} },
         { "track.group", "Group tracks", "Track", "Puts the selected tracks in a group: one fader, devices and folding for all of them", { key ('g', ctrl) } },
         { "track.ungroup", "Ungroup", "Track", "Takes the group apart; its tracks stay", { key ('g', ctrl | shift) } },

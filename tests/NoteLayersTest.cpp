@@ -1,6 +1,6 @@
 #include "engine/Beat.h"
 #include "engine/Clips.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/NoteLayers.h"
 #include "engine/Song.h"
 #include "TestEngine.h"

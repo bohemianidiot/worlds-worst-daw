@@ -29,7 +29,7 @@
 
 namespace wwd
 {
-ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c, ToolOptions& options)
+ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Selection& s, SongWatcher& w, Actions& a, SongPiece& c, ToolOptions& options)
     : curves (*this, a, *this), edit (e), storage (store), selection (s), watcher (w), actions (a), clipboard (c),
       timeline (e, s, w, a, *this, { [this] (double seconds) { return timeToX (seconds); },
                                      [this] (float x) { return xToTime (x); },

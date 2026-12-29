@@ -120,7 +120,7 @@ void ArrangementView::addActions()
         else if (const auto range = stretch())
             clipboard.copy (range->tracks, range->time);
         else
-            clipboard.copy (timelineClips());
+            clipboard.copy (timelineClips(), storage.get (settings::automationFollowsClips));
     };
     // A selected marker or section comes first (timeline.md "Focus and selection"): picking one clears clips and points.
     const auto timelineItem = [this] { return selection.getTimelineItem(); };
@@ -185,11 +185,21 @@ void ArrangementView::addActions()
         selection.selectClips (clips);
     }, [this, timelineItem] { return timelineItem() == nullptr && ! selection.getTempoMark(); });   // the timeline's own: not for it (timeline.md)
     handle ("edit.copy", copy, anySelected);
-    handle ("edit.cut", [this, copy, hasPoints]
+    handle ("edit.cut", [this, copy, hasPoints, stretch]
     {
         const auto points = hasPoints();
         copy();
-        points ? curves.deleteSelected (*selectedLane()) : deleteSelection();
+        if (points)
+            return curves.deleteSelected (*selectedLane());
+        const auto range = stretch();
+        const auto clips = timelineClips();
+        edit.getUndoManager().beginNewTransaction();
+        if (range)   // the lanes go with it; Delete leaves them
+            clearAutomation (range->tracks, range->time);
+        else if (storage.get (settings::automationFollowsClips))
+            for (auto* clip : clips)
+                clearAutomation ({ clip->getTrack() }, clip->getEditTimeRange());
+        deleteSelection (false);
     }, anySelected);
     handle ("edit.paste", [this]
     {
@@ -217,18 +227,33 @@ void ArrangementView::addActions()
             return curves.duplicateSelected (*selectedLane());
         if (const auto range = stretch())   // right after it, silence included; the copy is the range now
         {
-            ClipClipboard once;
+            SongPiece once;
             once.copy (range->tracks, range->time);
             const auto pasted = once.paste (edit, *range->tracks.getFirst(), range->time.getEnd());
             return selection.selectRange ({ range->time.getEnd(), range->time.getLength() }, range->tracks, pasted);
         }
-        if (const auto copies = duplicateClips (timelineClips()); ! copies.isEmpty())
+        if (const auto copies = duplicateClips (timelineClips(), storage.get (settings::automationFollowsClips)); ! copies.isEmpty())
             selection.selectClips (copies);
     }, [this, anySelected]
     {
         return anySelected() || (! selection.getSections().empty() && ! isAnythingRecording (edit));
     });
 
+    const auto wholeSong = [this, stretch] { return stretch().has_value() && ! isAnythingRecording (edit); };
+    handle ("time.insert", [this, stretch]
+    {
+        const auto range = *stretch();
+        edit.getUndoManager().beginNewTransaction();
+        insertTime (edit, range.time);
+        selection.selectRange (range.time, range.tracks, {});
+    }, wholeSong);
+    handle ("time.delete", [this, stretch]
+    {
+        const auto range = *stretch();
+        edit.getUndoManager().beginNewTransaction();
+        deleteTime (edit, range.time);
+        selection.selectRange (te::TimeRange::emptyRange (range.time.getStart()), range.tracks, {});
+    }, wholeSong);
     const auto anyClips = [this, hasPoints, stretch] { return stretch().has_value() || (! hasPoints() && ! timelineClips().isEmpty()); };
     handlePens (*this, toolOptions, [] { return true; });
     handle ("notes.mute", [this] { muteSelection(); }, anyClips).name = [this] { const auto clips = timelineClips(); return clipMuteName (clips); };
@@ -329,11 +354,12 @@ void ArrangementView::joinSelection()
     finish ({});
 }
 
-void ArrangementView::deleteSelection()
+void ArrangementView::deleteSelection (bool newStep)
 {
     if (const auto range = selection.getRange(); range.has_value() && ! range->isCursor())
     {
-        edit.getUndoManager().beginNewTransaction();
+        if (newStep)
+            edit.getUndoManager().beginNewTransaction();
         clearRange (range->tracks, range->time);
         return selection.selectRange (te::TimeRange::emptyRange (range->time.getStart()), range->tracks, {});
     }
@@ -341,7 +367,8 @@ void ArrangementView::deleteSelection()
     if (clips.isEmpty())
         return;
 
-    edit.getUndoManager().beginNewTransaction();
+    if (newStep)
+        edit.getUndoManager().beginNewTransaction();
     for (auto* clip : clips)
         clip->removeFromParent();
     selection.selectClips ({});

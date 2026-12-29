@@ -14,7 +14,7 @@
 
 namespace wwd
 {
-class ClipClipboard;
+class SongPiece;
 
 /** The Session grid (docs/systems/session.md): a column per track that has cells (and per group), a row per scene, the
     scenes' own buttons down the right and a stop square under each column. Cells are launched, filled, moved and edited
@@ -31,7 +31,7 @@ class SessionView final : public juce::Component,
                           private juce::ChangeListener
 {
 public:
-    SessionView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&, ClipClipboard&);
+    SessionView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&, SongPiece&);
     ~SessionView() override;
 
     /** As the arrangement's: a MIDI clip is to be edited; and a problem, in plain words. */
@@ -83,7 +83,7 @@ private:
     Selection& selection;
     SongWatcher& watcher;
     Actions& actions;
-    ClipClipboard& clipboard;
+    SongPiece& clipboard;
     juce::TextButton jamButton { "Rec jam" }, backButton { "Back to arrangement" };
     juce::ComboBox launch;
     juce::ScrollBar across { false }, down { true };

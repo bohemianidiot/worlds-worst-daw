@@ -1,5 +1,5 @@
 #include "TestEngine.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Presets.h"
 #include "engine/Racks.h"
 #include "engine/Session.h"
@@ -269,7 +269,7 @@ private:
         auto* cell = wwd::addCell (track, 0);
         wwd::SongWatcher watcher { edit };
         wwd::Selection selection { edit, watcher };
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         NoScope app;
         wwd::Actions actions { app };
         wwd::SessionView view (edit, *t.storage, selection, watcher, actions, clipboard);

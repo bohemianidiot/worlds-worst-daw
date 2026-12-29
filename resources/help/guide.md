@@ -55,7 +55,10 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. A frozen track also plays on a computer that doesn't have its plugins. {track.bounce} makes an audio copy on a new track. Nothing new goes on a frozen track until you bring it back.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
 - Properties, folded down the side at first ({view.properties} opens it), has the exact numbers for what's selected: a clip's start, length, repeat, level, pitch and fades, or a track's name, colour, input and output. With several selected, a typed value goes to all of them and a drag moves each by the same amount. Its Settings tab has the grid, the tempo at the playhead, what shows over the bar numbers, how tall the tracks are and whether the view follows the playhead.
-- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. {clip.loop} makes a clip repeat its content to its end.
+- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. Copies and moves take the track's automation along; Settings, *Automation follows clips*, turns that off for clips. A selected stretch of time always takes it.
+- With a stretch of time selected, {time.insert} puts that much empty time in and {time.delete} takes it out of the whole song: everything after moves, on every track.
+- {track.duplicate} copies a track with everything on it; {track.duplicateEmpty} copies only its devices and mixer settings. Both are in a track's right-click.
+- {clip.loop} makes a clip repeat its content to its end.
 - The mouse wheel scrolls the tracks, Shift+wheel scrolls in time, and {ctrl}+wheel zooms.
 - The ruler's top rows hold song sections, markers and tempo changes. Right-click them to add one. A faint line runs down the tracks at each marker, and sections can shade the tracks behind them (both in Properties, under View).
 

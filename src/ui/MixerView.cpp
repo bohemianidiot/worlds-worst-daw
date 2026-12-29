@@ -633,6 +633,8 @@ private:
         addOrganiseItems (menu, view.actions, nullptr, view.selection, *track, ThemeLookAndFeel::theme (*this));
         if (isGroup (*track))
             view.actions.addTo (menu, "track.fold", nullptr);
+        view.actions.addTo (menu, "track.duplicate", nullptr);
+        view.actions.addTo (menu, "track.duplicateEmpty", nullptr);
         view.actions.addTo (menu, "track.delete", nullptr);
         styleMenu::show (std::move (menu));
     }

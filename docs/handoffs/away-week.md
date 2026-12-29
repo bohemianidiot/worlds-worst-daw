@@ -33,7 +33,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
-| 10 | One piece of song, and the major windows revisited | Opus | not started |
+| 10 | One piece of song, and the major windows revisited | Opus | item 1 built 2026-12-29 **except copying devices**; next: that, then item 2 (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
@@ -261,6 +261,12 @@ Roadmap 22.3 and 22.4: [22-first-song.md](../roadmap/22-first-song.md) has the f
 Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch.md, each with the prior art from 22.4's table and what you add. Session, Settings, Routing and the Guide panel are left alone, and why is in the table.
 **Done:** for each window, screenshots before and after at 150% in the three themes; tests for what moves sound or data; the Guide.
 
+**How it went**
+- **Item 1, all but devices** (29 December): `src/engine/SongPiece.h` is what the clipboard, Duplicate, copied sections and moved clips go through; tracks, from this song or another, go through `addTracks` there. New: automation goes along, *Duplicate track* (with and without clips), *Insert time*, *Delete time*. The rules are in editing.md, "One piece of song". Places are kept in beats now, so a paste at another tempo keeps its bars.
+- **Left of item 1: copy, cut and paste devices** in the Devices panel, to another track too. `SongPiece` should hold their states (`flushPluginStateToValueTree`, then `NewIDs`), without their points (`dropAutomation`), with racks and sources by `describeLinks` / `applyLinks` (Racks.h), and place them through `insertDevice`. Item 3's drag between strips needs it.
+- **Not looked at on screen:** the new commands were built and tested in code only; nothing new is drawn, but nobody has pressed them in the running app.
+- **Item 2, the room rule, isn't started.** The chat was full.
+
 ## 11. Workspaces
 Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
 - The layouts are data in `shippedPresets()` (src/ui/Workspace.cpp); a preset now holds two.
@@ -365,3 +371,8 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **The letters:** V Pointer, A Range, C Split, E Erase, the same in Notes. A key you change in Settings changes for both.
   3. **Range's icon** (a bar between two brackets) and the others: clear at that size?
   4. ***Split tool cuts every track*** is off; Shift does it for one cut. Right?
+- **One piece of song (29 December).** DRAFT:
+  1. **To try:** draw a volume line under a chorus, select the chorus as a stretch of time, press Ctrl+D and listen to both. Then drag a clip and see its line go along.
+  2. **Delete leaves the automation** in a stretch; only Cut takes it. Right?
+  3. **Insert time and Delete time act on every track,** and have no keys yet. Which keys?
+  4. **A copied track** is called *Vox copy*. Or *Vox 2*?

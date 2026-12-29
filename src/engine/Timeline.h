@@ -103,6 +103,13 @@ te::ArrangerClip* moveSection (te::ArrangerClip&, te::TimePosition to, bool copy
     Returns the sections moved, or the copies (the ones given when nothing happened). */
 std::vector<te::ArrangerClip*> moveSections (te::Edit&, std::vector<te::ArrangerClip*>, te::TimePosition to, bool copy, bool withMusic = true);
 
+/** Puts empty time, as long as a range, in at its start: everything from there on moves later, on every track, with the
+    automation, takes, markers, sections, tempo and signature changes. A section it falls inside grows. */
+void insertTime (te::Edit&, te::TimeRange);
+/** Takes a range out of the whole song, and all in it: everything after it closes up. The tempo and the metre after it
+    stay as they were there. */
+void deleteTime (te::Edit&, te::TimeRange);
+
 /** Where a section dropped at `time` goes in: the nearest bar line, or, if that's inside another section, that
     section's nearer edge, so sections never overlap. */
 te::TimePosition sectionDropAt (te::Edit&, const std::vector<te::ArrangerClip*>& moving, te::TimePosition);

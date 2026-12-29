@@ -9,7 +9,7 @@
 #include "engine/Automation.h"
 #include "engine/Bounce.h"
 #include "engine/Devices.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Export.h"
 #include "engine/Groove.h"
 #include "engine/Browser.h"
@@ -59,7 +59,7 @@
 struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file, wwd::Actions& actions,
-             wwd::ClipClipboard& clipboard)
+             wwd::SongPiece& clipboard)
         : song (engine, file), toolOptions (&storage), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
           arrangement (song.getEdit(), storage, selection, watcher, actions, clipboard, toolOptions),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),

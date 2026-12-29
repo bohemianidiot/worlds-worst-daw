@@ -1,8 +1,10 @@
 #include "engine/Beat.h"
 #include "engine/Clips.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/NoteLayers.h"
 #include "engine/Notes.h"
+#include "engine/Devices.h"
+#include "engine/Mixer.h"
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "TestEngine.h"
@@ -15,6 +17,8 @@ te::ClipPosition at (double start, double length)
 {
     return { te::TimeRange (te::TimePosition::fromSeconds (start), te::TimeDuration::fromSeconds (length)) };
 }
+
+te::TimePosition seconds (double s) { return te::TimePosition::fromSeconds (s); }
 
 class EditingTest final : public juce::UnitTest
 {
@@ -61,7 +65,7 @@ public:
             wwd::addTempoChange (edit, te::TimePosition::fromSeconds (2.0)).setBpm (60.0);   // 120 before, 60 from bar 2
             auto* clip = wwd::addClip (*notes, { te::TimePosition(), te::TimePosition::fromSeconds (2.0) });
             auto sound = te::insertWaveClip (*audio, "a", tone, at (0.0, 0.5), te::DeleteExistingClips::no);
-            wwd::ClipClipboard board;
+            wwd::SongPiece board;
             board.copy (juce::Array<te::Clip*> { clip });
             const auto pasted = board.paste (edit, *notes, te::TimePosition::fromSeconds (20.0));
             expect (pasted.size() == 1);
@@ -104,7 +108,7 @@ public:
             wwd::addRow (*first);   // a fifth row, on 40: the second track has rows 36-39 only
             wwd::setStepOn (*clip, 40, 0, true);
             wwd::setValue (*wwd::rowFor (*first, 40)->tune, 5.0f);
-            wwd::ClipClipboard clipboard;
+            wwd::SongPiece clipboard;
             wwd::CurveClipboard points;
             points.points.push_back ({});
             clipboard.copyPoints (points);
@@ -143,7 +147,7 @@ public:
             te::insertWaveClip (*tracks[0], "a", tone, at (1.0, 1.0), te::DeleteExistingClips::no);
             const juce::Array<te::Track*> both { tracks[0], tracks[1] };
             const te::TimeRange range (te::TimePosition::fromSeconds (1.25), te::TimePosition::fromSeconds (1.75));
-            wwd::ClipClipboard clipboard;
+            wwd::SongPiece clipboard;
             clipboard.copy (both, range);
             expectWithinAbsoluteError (clipboard.getLength().inSeconds(), 0.5, 1e-9);
             const auto pasted = clipboard.paste (*edit, *tracks[1], te::TimePosition::fromSeconds (5.0));
@@ -177,7 +181,7 @@ public:
         {
             const auto fromFile = t.folder.getChildFile ("From").getChildFile ("From.wwdsong");
             const auto toFile = t.folder.getChildFile ("To").getChildFile ("To.wwdsong");
-            wwd::ClipClipboard clipboard;
+            wwd::SongPiece clipboard;
             {
                 wwd::Song from (t.engine, fromFile);
                 auto& edit = from.getEdit();
@@ -317,7 +321,6 @@ public:
             auto& edit = song.getEdit();
             auto* clip = wwd::addClip (*wwd::addMidiTrack (edit, nullptr), at (4.0, 2.0).time);
             const auto beat = [] (double v) { return te::BeatPosition::fromBeats (v); };
-            const auto seconds = [] (double v) { return te::TimePosition::fromSeconds (v); };
             wwd::ClipNotes notes (*clip);
             wwd::Note low, high;
             low.start = 1.1; low.length = 0.5; low.pitch = 60;
@@ -345,6 +348,162 @@ public:
             wwd::stretchClip (*clip, false, seconds (5.0));
             expectWithinAbsoluteError (wwd::loopBeats (*clip).getLength(), 2.0, 1e-6);
             expect (clip->getEditTimeRange() == at (5.0, 1.0).time);
+        }
+
+        beginTest ("A copied automated chorus sounds as the first did, and the lane outside it stays");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Chorus").getChildFile ("Chorus.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* track = wwd::addAudioTrack (edit);
+            te::insertWaveClip (*track, "vox", tone, at (2.0, 1.0), te::DeleteExistingClips::no);
+            auto& gain = *track->getVolumePlugin()->volParam;
+            auto& curve = gain.getCurve();
+            const auto low = te::decibelsToVolumeFaderPosition (-30.0f), high = te::decibelsToVolumeFaderPosition (0.0f);
+            curve.addPoint (seconds (1.0), high, 0.0f);
+            curve.addPoint (seconds (2.2), low, 0.0f);
+            curve.addPoint (seconds (2.8), high, 0.3f);
+            curve.addPoint (seconds (6.0), low, 0.0f);
+            const auto sameAs = [&] (double from, double to)
+            {
+                for (double x = 0.0; x < 0.99; x += 0.05)
+                    if (std::abs (curve.getValueAt (seconds (from + x)) - curve.getValueAt (seconds (to + x))) > 0.01f)
+                        return false;
+                return true;
+            };
+            const auto after = curve.getValueAt (seconds (9.5));
+
+            edit.getUndoManager().beginNewTransaction();
+            wwd::SongPiece piece;
+            piece.copy ({ track }, te::TimeRange (seconds (2.0), seconds (3.0)));
+            const auto pasted = piece.paste (edit, *track, seconds (8.0));
+            expectEquals (pasted.size(), 1);
+            expect (sameAs (2.0, 8.0));
+            expectWithinAbsoluteError (curve.getValueAt (seconds (9.5)), after, 0.001f);
+            expectWithinAbsoluteError (curve.getValueAt (seconds (7.9)), low, 0.001f);
+            gain.updateStream();   // Tracktion's 10 ms timer does it in the app
+            const auto sound = wwd::test::renderSeconds (edit, 9);
+            const auto levels = [&sound] (int from)
+            {
+                std::vector<float> found;
+                for (int i = 0; i < 10; ++i)
+                    found.push_back (sound.getRMSLevel (0, from * 48000 + i * 4800, 4800));
+                return found;
+            };
+            const auto first = levels (2), second = levels (8);
+            expect (first.size() > 5 && first.size() == second.size());
+            for (size_t i = 0; i < std::min (first.size(), second.size()); ++i)
+                expectWithinAbsoluteError (second[i], first[i], 0.01f);
+            expect (first.size() > 5 && *std::max_element (first.begin(), first.end()) > 3.0f * *std::min_element (first.begin(), first.end()), "the lane is heard");
+
+            wwd::undo (edit);
+            expect (curve.getNumPoints() == 4 && track->getClips().size() == 1, "one undo step");
+
+            edit.getUndoManager().beginNewTransaction();
+            auto* clip = track->getClips()[0];
+            expect (wwd::duplicateClips ({ clip }).size() == 1 && curve.getNumPoints() == 4, "clips alone leave it");
+            wwd::undo (edit);
+            clip = track->getClips()[0];
+            const auto was = curve.getValueAt (seconds (2.2));
+            const auto from = wwd::clipsFrom ({ clip });
+            wwd::moveClips (from, te::TimeDuration::fromSeconds (6.0), 0);
+            wwd::bringAutomation (from);
+            expectWithinAbsoluteError (curve.getValueAt (seconds (8.2)), was, 0.001f, "a moved clip takes its lane");
+            expect (curve.getValueAt (seconds (2.2)) > was + 0.1f, "which leaves where it was");
+        }
+
+        beginTest ("A lane pasted on another track goes to the same control, whose setting stays outside it");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            const auto tracks = threeTracks (*edit);
+            tracks[0]->getVolumePlugin()->panParam->getCurve().addPoint (seconds (0.5), -1.0f, 0.0f);
+            wwd::setValue (*tracks[1]->getVolumePlugin()->panParam, 0.5f);
+            wwd::SongPiece piece;
+            piece.copy ({ tracks[0] }, te::TimeRange (seconds (0.0), seconds (1.0)));
+            piece.paste (*edit, *tracks[1], seconds (4.0));
+            auto& pan = tracks[1]->getVolumePlugin()->panParam->getCurve();
+            expectWithinAbsoluteError (pan.getValueAt (seconds (4.5)), -1.0f, 0.001f);
+            expectWithinAbsoluteError (pan.getValueAt (seconds (3.0)), 0.5f, 0.001f);
+            expectWithinAbsoluteError (pan.getValueAt (seconds (6.0)), 0.5f, 0.001f);
+
+            auto* midi = wwd::addMidiTrack (*edit, nullptr);
+            auto clip = te::insertWaveClip (*tracks[0], "a", tone, at (0.0, 1.0), te::DeleteExistingClips::no);
+            piece.copy ({ clip.get() }, true);
+            expect (piece.paste (*edit, *midi, seconds (4.0)).isEmpty());
+            expectEquals (midi->getVolumePlugin()->panParam->getCurve().getNumPoints(), 0, "no clip, no lane");
+        }
+
+        beginTest ("Duplicate track brings clips, lanes, sends, output and colour; without clips, neither clips nor lanes");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Twice").getChildFile ("Twice.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* track = wwd::addAudioTrack (edit);
+            track->setName ("Vox");
+            auto* bus = wwd::addBus (edit);
+            wwd::addSend (*track, *bus);
+            wwd::routeTo (*track, bus);
+            te::insertWaveClip (*track, "vox", tone, at (0.0, 1.0), te::DeleteExistingClips::no);
+            track->getVolumePlugin()->volParam->getCurve().addPoint (seconds (0.5), 0.3f, 0.0f);
+            edit.getUndoManager().beginNewTransaction();
+            const auto made = wwd::duplicateTracks (edit, { track }, true);
+            expect (made.size() == 1 && te::getAudioTracks (edit).indexOf (dynamic_cast<te::AudioTrack*> (made[0])) == te::getAudioTracks (edit).indexOf (track) + 1, "just below");
+            auto* copy = dynamic_cast<te::AudioTrack*> (made[0]);
+            expect (copy->getName() == "Vox copy" && copy->itemID != track->itemID && copy->getClips().size() == 1);
+            expect (copy->getClips()[0]->itemID != track->getClips()[0]->itemID);
+            expectEquals (copy->getVolumePlugin()->volParam->getCurve().getNumPoints(), 1);
+            expect (wwd::outputOf (*copy) == bus && wwd::sendsOf (*copy).size() == 1 && wwd::busOf (*wwd::sendsOf (*copy)[0]) == bus);
+            const auto empty = wwd::duplicateTracks (edit, { track }, false);
+            auto* plain = dynamic_cast<te::AudioTrack*> (empty[0]);
+            expect (plain->getClips().isEmpty() && plain->getVolumePlugin()->volParam->getCurve().getNumPoints() == 0 && wwd::sendsOf (*plain).size() == 1);
+
+            edit.getUndoManager().beginNewTransaction();
+            const auto before = te::getAudioTracks (edit).size();
+            const auto both = wwd::duplicateTracks (edit, { track, bus }, true);   // the copy plays into the bus's copy
+            expect (both.size() == 2);
+            for (auto* one : both)
+                if (auto* audio = dynamic_cast<te::AudioTrack*> (one); wwd::sendsOf (*audio).size() == 1)
+                    expect (both.contains (wwd::busOf (*wwd::sendsOf (*audio)[0])) && both.contains (wwd::outputOf (*audio)));
+            wwd::undo (edit);
+            expectEquals (te::getAudioTracks (edit).size(), before, "one undo step for both");
+        }
+
+        beginTest ("Insert time moves everything after it later, tempo too; Delete time puts it all back");
+        {
+            auto edit = te::createEmptyEdit (t.engine, {});
+            auto* track = wwd::addMidiTrack (*edit, nullptr);
+            auto* clip = wwd::addClip (*track, at (0.0, 4.0).time);   // bars 1 and 2
+            auto* later = wwd::addClip (*track, at (6.0, 2.0).time);
+            juce::ignoreUnused (clip);
+            wwd::addTempoChange (*edit, seconds (4.0)).setBpm (60.0);
+            wwd::addMarker (*edit, seconds (8.0));
+            wwd::addSection (*edit, seconds (0.0), 2);
+            auto& curve = track->getVolumePlugin()->volParam->getCurve();
+            curve.addPoint (seconds (4.0), 0.2f, 0.0f);
+            const auto beat = [&] (te::TimePosition time) { return edit->tempoSequence.toBeats (time).inBeats(); };
+            const auto laterBeat = beat (later->getPosition().getStart()), markerBeat = beat (wwd::markers (*edit)[0]->getPosition().getStart());
+            const te::TimeRange bar (seconds (2.0), seconds (4.0));
+
+            wwd::insertTime (*edit, bar);
+            expectEquals (track->getClips().size(), 3, "cut where the time went in");
+            expectWithinAbsoluteError (beat (later->getPosition().getStart()), laterBeat + 4.0, 1e-4);
+            expectWithinAbsoluteError (beat (wwd::markers (*edit)[0]->getPosition().getStart()), markerBeat + 4.0, 1e-4);
+            expectWithinAbsoluteError (edit->tempoSequence.getTempo (1)->startBeatNumber.get().inBeats(), 12.0, 1e-6);
+            expectWithinAbsoluteError (beat (wwd::sections (*edit)[0]->getPosition().getEnd()), 12.0, 1e-4);
+
+            wwd::deleteTime (*edit, bar);
+            expectEquals (track->getClips().size(), 3);
+            expectWithinAbsoluteError (beat (later->getPosition().getStart()), laterBeat, 1e-4);
+            expectWithinAbsoluteError (beat (wwd::markers (*edit)[0]->getPosition().getStart()), markerBeat, 1e-4);
+            expectWithinAbsoluteError (edit->tempoSequence.getTempo (1)->startBeatNumber.get().inBeats(), 8.0, 1e-6);
+            expectWithinAbsoluteError (beat (wwd::sections (*edit)[0]->getPosition().getEnd()), 8.0, 1e-4);
+
+            wwd::deleteTime (*edit, te::TimeRange (seconds (2.0), seconds (6.0)));   // the tempo change inside it holds from there on
+            expectWithinAbsoluteError (edit->tempoSequence.getTempo (1)->startBeatNumber.get().inBeats(), 4.0, 1e-6);
+            expectWithinAbsoluteError (edit->tempoSequence.getBpmAt (seconds (3.0)), 60.0, 1e-6);
+            expectWithinAbsoluteError (beat (wwd::sections (*edit)[0]->getPosition().getEnd()), 4.0, 1e-4);
+
+            wwd::deleteTime (*edit, te::TimeRange (seconds (0.0), seconds (2.0)));   // up to the change: the song starts with it
+            expectEquals (edit->tempoSequence.getNumTempos(), 1);
+            expectWithinAbsoluteError (edit->tempoSequence.getBpmAt (seconds (0.0)), 60.0, 1e-6);
         }
     }
 };

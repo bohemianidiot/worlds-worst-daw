@@ -1,6 +1,6 @@
 #include "engine/Beat.h"
 #include "engine/Bounce.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Devices.h"
 #include "engine/FollowActions.h"
 #include "engine/Instruments.h"
@@ -484,7 +484,7 @@ public:
             expect (its.size() == 2 && its[1].source == onMain.id(), "and Main's");
 
             // A clip on another track keeps its source, until that source's track is deleted.
-            wwd::ClipClipboard clipboard;
+            wwd::SongPiece clipboard;
             clipboard.copy (juce::Array<te::Clip*> { s.clip.get() });
             auto& other = *wwd::addMidiTrack (*s.edit, nullptr);
             auto* pasted = dynamic_cast<te::MidiClip*> (clipboard.paste (*s.edit, other, te::TimePosition())[0]);
@@ -544,7 +544,7 @@ public:
         beginTest ("A driven clip pasted from another saved song lets go of its sources; in its own song, closed and opened again, it keeps those still there");
         {
             const auto fileOf = [&] (const char* name) { return t.folder.getChildFile (name).getChildFile (juce::String (name) + ".wwdsong"); };
-            wwd::ClipClipboard clipboard;
+            wwd::SongPiece clipboard;
             const auto make = [&] (const juce::File& file, bool copy)
             {
                 wwd::Song song (t.engine, file);

@@ -10,7 +10,7 @@
 #include "PropertiesBeside.h"
 #include "SoundDrop.h"
 #include "Selection.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Join.h"
 #include "engine/Automation.h"
 #include "engine/Takes.h"
@@ -45,7 +45,7 @@ public:
     const char* elementAt (juce::Point<int>) const override;
 
     /** Clicking a header selects its track, adding a track selects it, clicking a clip selects it (all in `selection`). */
-    ArrangementView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&, ClipClipboard&, ToolOptions&);
+    ArrangementView (te::Edit&, AppPropertyStorage&, Selection&, SongWatcher&, Actions&, SongPiece&, ToolOptions&);
     ~ArrangementView() override;
 
     /** The headers read their tracks again (arming one can disarm the others: Arm track). */
@@ -58,7 +58,7 @@ public:
     te::Clip* chosenClip() const;
 
     /** Removes the selected clips, if any, as one undo step. */
-    void deleteSelection();
+    void deleteSelection (bool newStep = true);
 
     /** `time` on the song's grid at the current zoom (docs/systems/editing.md, 7.5); unchanged while Alt is held. */
     te::TimePosition snapped (te::TimePosition time) const;
@@ -202,7 +202,7 @@ private:
     Selection& selection;
     SongWatcher& watcher;
     Actions& actions;
-    ClipClipboard& clipboard;
+    SongPiece& clipboard;
     TimelineRuler timeline;         // the rows over the bar numbers, across the top
     void addActions();
     juce::Component headerColumn, mainColumn;   // clip the headers below the ruler: the tracks', and Main's while it's pinned

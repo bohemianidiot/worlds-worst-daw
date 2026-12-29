@@ -60,25 +60,28 @@ inline void writeTone (const juce::File& file)
     writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
 }
 
-/** One second of the song's output (left channel) at 48 kHz, from the start. Tracktion reads clip files on a
+/** Seconds of the song's output (left channel) at 48 kHz, from the start. Tracktion reads clip files on a
     background thread, so the first pass over a file can come back partly silent on a slow machine (the macOS CI
     runners); the first pass is thrown away to load them, and the second is the one returned. */
-inline juce::AudioBuffer<float> renderSecond (te::Edit& edit)
+inline juce::AudioBuffer<float> renderSeconds (te::Edit& edit, int seconds)
 {
-    juce::AudioBuffer<float> copy (1, 48000);
+    const auto length = seconds * 48000;
+    juce::AudioBuffer<float> copy (1, length);
     for (int pass = 0; pass < 2; ++pass)
     {
         te::HostedAudioDeviceInterface::Parameters params;
         params.sampleRate = 48000.0;
         params.blockSize = 256;
         auto player = te::test_utilities::createEnginePlayer (edit, params);
-        player->process (48000);
+        player->process (length);
         auto out = player->getOutput();
-        copy.copyFrom (0, 0, out.getChannel (0).data.data, 48000);
+        copy.copyFrom (0, 0, out.getChannel (0).data.data, length);
         edit.getTransport().stop (false, false);
     }
     return copy;
 }
+
+inline juce::AudioBuffer<float> renderSecond (te::Edit& edit) { return renderSeconds (edit, 1); }
 
 /** Waits up to 5 s for a Sampler's load to finish (a stalled load fails the test rather than hanging it). */
 inline void waitForLoad (SamplerPlugin& sampler)

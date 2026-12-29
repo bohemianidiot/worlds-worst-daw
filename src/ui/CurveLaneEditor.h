@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Automation.h"
 #include "Actions.h"
 #include "DragFeel.h"
@@ -105,7 +105,7 @@ public:
     void showLaneMenu (std::shared_ptr<const CurveLane> on) { showMenu (std::move (on), -1, -1); }
     bool canPaste() const { return ! copied().isEmpty(); }
     /** Copies to and pastes from this instead of a clipboard of its own. */
-    ClipClipboard* shared = nullptr;
+    SongPiece* shared = nullptr;
     /** A bend's readout while dragging: `Bend 40%` of the most a line bends, `Straight` at none. */
     static juce::String bendText (float curve);
 

@@ -296,6 +296,8 @@ public:
         view.actions.addTo (menu, "track.rename", &view);
         view.actions.addTo (menu, "track.savePreset", &view);
         view.actions.addTo (menu, "track.rack", &view);
+        view.actions.addTo (menu, "track.duplicate", &view);
+        view.actions.addTo (menu, "track.duplicateEmpty", &view);
         view.actions.addTo (menu, "track.delete", &view);   // destroys this header via the edit change
         styleMenu::show (std::move (menu));
     }

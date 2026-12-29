@@ -7,7 +7,7 @@
 #include "engine/Tracks.h"
 #include "engine/AppSettings.h"
 #include "engine/Beat.h"
-#include "engine/Editing.h"
+#include "engine/SongPiece.h"
 #include "engine/Sampler.h"
 #include "engine/Session.h"
 #include "ui/ArrangementView.h"
@@ -222,7 +222,7 @@ private:
         wwd::Selection selection (edit, watcher);
         NoScope scope;
         wwd::Actions actions (scope);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         wwd::Panel panel (wwd::Zone::arrangement, "Arrangement", view);
@@ -333,7 +333,7 @@ private:
         wwd::Selection selection (edit, watcher);
         NoScope scope;
         wwd::Actions actions (scope);
-        wwd::ClipClipboard clipboard;
+        wwd::SongPiece clipboard;
         wwd::SessionView view (edit, *t.storage, selection, watcher, actions, clipboard);
         wwd::Panel panel (wwd::Zone::arrangement, "Session", view);
         panel.setSize (1100, 500);

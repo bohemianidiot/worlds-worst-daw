@@ -71,6 +71,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Session.cpp
     engine/Song.cpp
     engine/SongParts.cpp
+    engine/SongPiece.cpp
     engine/TakeJournal.cpp
     engine/Takes.cpp
     engine/Tracks.cpp

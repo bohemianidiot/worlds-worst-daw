@@ -3,7 +3,7 @@
 #include "Beat.h"
 #include "Bounce.h"
 #include "Devices.h"
-#include "Editing.h"
+#include "SongPiece.h"
 #include "Mixer.h"
 #include "Modulation.h"
 #include "NoteDrives.h"
@@ -14,61 +14,7 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier outputID ("outputBus"), groupID ("group"), soloedID ("soloed"), lanesID ("wwdLanes"), takesID ("WWDTAKES"),
-                       sampleID ("sample"), shownSourceID ("wwdShownSource");
-
-struct IDs
-{
-    std::map<juce::String, te::EditItemID> items;
-    std::set<juce::String> macros;   // whose id is also their control's name; a plugin's control may be called by any number
-
-    juce::String newOne (const juce::String& old) const { const auto found = items.find (old); return found != items.end() ? found->second.toString() : old; }
-};
-
-bool isNumber (const juce::String& text) { return text.isNotEmpty() && text.containsOnly ("0123456789"); }
-
-void collectIDs (const juce::ValueTree& state, te::Edit& edit, IDs& ids)
-{
-    // Tracktion's items only: a rack's or a take's id is a word of ours, and only means something on its own track.
-    for (const auto& name : { te::IDs::id, te::IDs::groupID })
-        if (const auto old = state[name].toString(); isNumber (old) && ids.items.count (old) == 0)
-            ids.items[old] = edit.createNewItemID();
-    if (state.hasType (te::IDs::MACROPARAMETER))
-        ids.macros.insert (state[te::IDs::id].toString());
-    for (const auto& child : state)
-        collectIDs (child, edit, ids);
-}
-
-void renumber (juce::ValueTree state, const IDs& ids)
-{
-    static const std::set<juce::Identifier> references { te::IDs::id, te::IDs::groupID, te::IDs::pluginID, te::IDs::source,
-                                                         te::IDs::currentAutoParamPluginID, te::IDs::sidechainSourceID, groupID, outputID, shownSourceID };
-    for (int i = 0; i < state.getNumProperties(); ++i)
-    {
-        const auto name = state.getPropertyName (i);
-        if (name == lanesID)   // "device:control|macro:its id|..."
-        {
-            juce::StringArray lanes;
-            for (const auto& lane : juce::StringArray::fromTokens (state[name].toString(), "|", {}))
-            {
-                const auto device = lane.upToFirstOccurrenceOf (":", false, false), control = lane.fromFirstOccurrenceOf (":", false, false);
-                if (device == "macro")
-                    lanes.add (device + ":" + ids.newOne (control));
-                else if (ids.items.count (device) > 0)   // else it stayed behind (a send)
-                    lanes.add (ids.newOne (device) + ":" + control);
-            }
-            state.setProperty (name, lanes.joinIntoString ("|"), nullptr);
-        }
-        else if (references.count (name) > 0 || (name == te::IDs::paramID && ids.macros.count (state[name].toString()) > 0))
-        {
-            const auto old = state[name].toString();
-            if (const auto found = ids.newOne (old); found != old)
-                state.setProperty (name, found, nullptr);
-        }
-    }
-    for (auto child : state)
-        renumber (child, ids);
-}
+const juce::Identifier groupID ("group"), soloedID ("soloed"), takesID ("WWDTAKES"), sampleID ("sample");
 
 /** From one song's bars to the same bars in another: clips and automation points, which are kept in seconds. */
 void retime (juce::ValueTree state, const te::TempoSequence& from, const te::TempoSequence& to)
@@ -165,17 +111,8 @@ te::Clip* clipOf (te::AudioTrack& track, const SongPart& part, juce::String& pro
     return nullptr;
 }
 
-void dropAutomation (juce::ValueTree state)
-{
-    for (int i = state.getNumChildren(); --i >= 0;)
-        if (auto child = state.getChild (i); child.hasType (te::IDs::AUTOMATIONCURVE))
-            state.removeChild (i, nullptr);
-        else
-            dropAutomation (child);
-}
-
 /** The other song's Main moves things on these tracks: its sources that do, and those that move them, come to this one's. */
-void bringSongSources (te::Edit& from, const juce::Array<te::AudioTrack*>& wanted, te::Edit& to, bool withAutomation, IDs& ids)
+void bringSongSources (te::Edit& from, const juce::Array<te::AudioTrack*>& wanted, te::Edit& to, bool withAutomation, NewIDs& ids)
 {
     if (&from == &to)
         return;
@@ -214,12 +151,12 @@ void bringSongSources (te::Edit& from, const juce::Array<te::AudioTrack*>& wante
             if (! withAutomation)
                 dropAutomation (state);
             retime (state, from.tempoSequence, to.tempoSequence);
-            collectIDs (state, to, ids);
+            ids.collect (state, to);
             states.push_back (state);
         }
     for (const auto& state : states)
     {
-        renumber (state, ids);
+        ids.renumber (state);
         mainTrack (to).getModifierList()->state.addChild (state, -1, &to.getUndoManager());
     }
     if (! states.empty())
@@ -231,7 +168,6 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
                                          juce::String& problem)
 {
     // Nothing brought may point at something that stayed behind.
-    std::vector<std::pair<te::AuxSendPlugin*, te::AudioTrack*>> sends;
     for (auto* track : wanted)
     {
         if (auto* out = outputOf (*track); out != nullptr && ! wanted.contains (out))
@@ -242,9 +178,7 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
         track->state.removeProperty (soloedID, nullptr);   // or it would silence the song it lands in
         for (auto* send : sendsOf (*track))
         {
-            if (auto* bus = busOf (*send); bus != nullptr && wanted.contains (bus))
-                sends.push_back ({ send, bus });
-            else
+            if (auto* bus = busOf (*send); bus == nullptr || ! wanted.contains (bus))
                 send->deleteFromParent();
         }
         for (auto* plugin : track->pluginList)
@@ -252,28 +186,9 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
                 plugin->state.removeProperty (te::IDs::sidechainSourceID, nullptr);
     }
 
-    // Buses are known to their sends by number: ones no bus here has.
-    std::set<int> used;
-    for (auto* track : te::getAudioTracks (to))
-        for (auto* ret : track->pluginList.getPluginsOfType<te::AuxReturnPlugin>())
-            used.insert (ret->busNumber.get());
-    std::map<te::AudioTrack*, int> numbers;
-    for (auto* track : wanted)
-        for (auto* ret : track->pluginList.getPluginsOfType<te::AuxReturnPlugin>())
-        {
-            int number = 0;
-            while (used.count (number) > 0)
-                ++number;
-            used.insert (number);
-            numbers[track] = number;
-            ret->state.setProperty (te::IDs::busNum, number, nullptr);
-        }
-    for (const auto& [send, bus] : sends)
-        send->state.setProperty (te::IDs::busNum, numbers[bus], nullptr);
-
     Files files { from, to, problem, {} };
     std::vector<juce::ValueTree> states;
-    IDs ids;
+    NewIDs ids;
     bringSongSources (from, wanted, to, withAutomation, ids);
     for (auto* track : wanted)
     {
@@ -283,24 +198,15 @@ juce::Array<te::AudioTrack*> copyTracks (te::Edit& from, const juce::Array<te::A
             dropAutomation (state);
         retime (state, from.tempoSequence, to.tempoSequence);
         files.bringAll (state);
-        collectIDs (state, to, ids);
+        ids.collect (state, to);
         states.push_back (state);
     }
 
-    juce::Array<te::AudioTrack*> made;
     for (auto& state : states)
-    {
         dropDrives (state, [&ids] (const juce::String& source) { return ids.items.count (source) > 0; });
-        renumber (state, ids);
-        const auto tracks = te::getAudioTracks (to);
-        if (auto track = to.insertTrack (state, to.state, tracks.isEmpty() ? juce::ValueTree() : tracks.getLast()->state, nullptr))
-            if (auto* audio = dynamic_cast<te::AudioTrack*> (track.get()))
-                made.add (audio);
-    }
+    const auto made = addTracks (to, states, ids, te::getAudioTracks (to).getLast());
     if (made.size() < (int) states.size() && problem.isEmpty())
         problem = "This song has no room for more tracks.";
-    restoreOutputs (to);   // Tracktion says which track by its place among them, which is another one here
-    updateAudibility (to);
     return made;
 }
 } // namespace
@@ -459,9 +365,9 @@ te::Clip* bringClip (te::Edit& edit, const SongPart& part, te::AudioTrack* track
     retime (state, from->tempoSequence, edit.tempoSequence);
     Files { *from, edit, problem, {} }.bringAll (state);
     dropDrives (state);   // its sources stay behind
-    IDs ids;
-    collectIDs (state, edit, ids);
-    renumber (state, ids);
+    NewIDs ids;
+    ids.collect (state, edit);
+    ids.renumber (state);
     auto* made = te::insertClipWithState (*track, state);
     if (made == nullptr)
     {
