@@ -17,6 +17,7 @@
 #include "CurveLaneEditor.h"
 #include "GridMenu.h"
 #include "TimelineRuler.h"
+#include "Tools.h"
 #include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
@@ -95,6 +96,12 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool) override { tools.keysChanged(); return false; }
+    void focusLost (FocusChangeType) override { tools.stopBorrowing(); }
+
+    /** Its tools (tools.md): the Pointer does what the gestures here always did, the others act on the tracks' clips. */
+    ToolSet& getTools() { return tools; }
 
 private:
     class TrackHeader;
@@ -179,7 +186,7 @@ private:
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area, juce::Colour on);
     /** A click or drag puts the playhead at `seconds`: on the grid, if clicks snap. */
     void placePlayhead (double seconds);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take, erase };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -203,6 +210,25 @@ private:
     juce::TextButton addTrack { "+ Track" };
     juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
     void showGridMenu();
+    ToolSet tools { *this, actions, {
+        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims clips; drag empty space to select a stretch of time" },
+        { Tool::range, "tool.range", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross; double-click a clip for exactly its length" },
+        { Tool::split, "notes.splitTool", "A line shows where a click cuts a clip in two; Alt cuts anywhere, off the grid; Shift cuts every track" },
+        { Tool::erase, "notes.eraseTool", "Click or drag across clips to delete them" } } };
+    ToolRow toolRow { tools };   // beside the grid button
+    /** A press with a tool other than the Pointer, on the tracks. */
+    void pressTool (const juce::MouseEvent&);
+    /** Erase, dragged from one point to another: the clips on the way go. */
+    void eraseAlong (juce::Point<int> from, juce::Point<int> to);
+    /** The clips a Split click there cuts: the one under it, or every track's at that time. Frozen tracks' are among
+        them, to be told about, not cut. */
+    juce::Array<te::Clip*> splitTargets (juce::Point<int>, te::TimePosition) const;
+    /** Where that click would cut: a line down each clip, while Split is in hand. Worked out each frame, as
+        the view, the song and the keys held can all change under a still mouse. */
+    std::vector<juce::Rectangle<float>> splitLines;
+    void updateSplitHover();
+    juce::Point<int> erasedTo;
+    void sayFrozen() { if (onNotice != nullptr) onNotice ("This track is frozen: unfreeze it to change its clips."); }
     std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
     std::map<juce::String, std::unique_ptr<te::SmartThumbnail>> takeThumbnails;   // by file: passes of one recording share it
 
@@ -283,7 +309,7 @@ private:
     double gridStep() const;                                  // in beats
     const void* tempoShown = nullptr;                         // the tempo and metre marks Properties read, at the playhead
     bool recordingShown = false;
-    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic, &settings::markerLines, &settings::sectionShading }, [this] { refreshProperties(); repaint(); } };
+    SettingsWatcher settingsWatcher { storage, { &settings::arrangementFollow, &settings::sectionsMoveMusic, &settings::markerLines, &settings::sectionShading, &settings::splitEveryTrack }, [this] { refreshProperties(); repaint(); } };
     const void* metreShown = nullptr;
     /** Paste, and what follows it: at the edit cursor or range if there is one, else at the playhead. */
     void pasteClips();
@@ -314,7 +340,7 @@ private:
     void updatePlayhead();
 
     void songChanged() override;
-    void frame() override { if (isShowing()) updatePlayhead(); }
+    void frame() override { if (isShowing()) { updatePlayhead(); updateSplitHover(); } }
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ArrangementView)

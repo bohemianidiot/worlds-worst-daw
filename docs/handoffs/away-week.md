@@ -30,7 +30,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2, 6.3 and 6.5 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.4; section 6, "Start 6.4 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
-| 7 | Tools for every window that needs them | Opus | **step 1 of 6 done** 2026-12-29 (the shared tool row). Next, in a fresh chat: step 2, the Arrangement; section 7, "Start step 2 here" |
+| 7 | Tools for every window that needs them | Opus | **steps 1 and 2 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement). Next, in a fresh chat: step 3, Mute and Join; section 7, "Start step 3 here" |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | not started |
@@ -236,13 +236,16 @@ Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a c
 - **First, the slowdown filed on the 29th: there isn't one.** Old builds run again beside new ones draw the same; 14-look.md, "After 6.5", has the numbers and why it looked so.
 - **Step 1:** `src/ui/Tools.h` holds `Tool` (every window's tools, with icon and pointer), `ToolSet` (a window's list, the tool in hand, tap and hold, Esc, the pointer) and `ToolRow` (the buttons). The Notes panel's grip and fold are its own, in `NotesToolStrip.h`. Nothing changed on screen: 23 Notes screens in Graphite and Porcelain, old build against new, differ no more than the old build from itself.
 
-**Start step 2 here** (nothing of it is written yet)
-- A window makes a `ToolSet` with its list, gives each item's action to `choose`, passes on `keyStateChanged`, a lost focus and Esc, and sets `onChange` (NotesView.h and .cpp are the example). New tools go in `Tool`, `toolIcon` and, if the working point isn't the middle, `toolPointer`.
-- **The corner** is `gridButton`'s, in `ArrangementView::resized`: `size.trackHeader` wide, `size.ruler` high, for the row and the grid button. `ToolRow` makes its buttons a little wider than high; look at the fit first.
-- **The mouse:** `ArrangementView::mouseDown`, `mouseDrag`, `mouseUp` and `mouseMove` (ArrangementViewMouse.cpp), with `clipAt` (ArrangementView.cpp) saying what's under it. *Range* is today's `Drag::range` and `selectRangeTo`, started over clips too.
-- **Variants:** `ToolRow`'s button opens them on a hold already (`onVariants`), but nothing sets it, as before; the button is private to Tools.cpp, so step 5 gives a tool in the list its variants and `ToolRow` sets it.
-- **The same letter for the same tool in every window** needs its test in step 2, when there are two lists to walk.
-- **Side by side pictures of two builds:** `--settings=<temp folder> --snapshot=<folder> --screens=notes*`, several apps at once. For timings one at a time.
+- **Step 2:** the row is in the Arrangement's corner beside the grid button, with room for the two tools still to come. **One action a tool** for every window (`notes.splitTool` is Split everywhere), because a key runs one action only: two actions on C would have taken it from each other. What a tool does in a window is said in that window's list.
+
+**Start step 3 here** (nothing of it is written yet)
+- **Muting a clip needs nothing new in the song:** Tracktion's `Clip::setMuted` is saved with the clip (`IDs::mute`), and slicing already uses it on the clip it cuts (Slicing.cpp), which nothing in the app can undo today. Not checked yet: that playback, export, freeze, takes and Session cells all keep a muted clip silent, MIDI clips too, and whether the Arrangement draws one any differently. Test before building on it.
+- **Keys:** Mute and Join are `notes.mute` (0) and `notes.glue` (Ctrl+J), handled by the Arrangement too, with names of their own there (`ActionHandler::name`). The Mute *tool* is a new `tool.mute`, T.
+- **The Mute tool** goes the way of Erase: `pressTool` and `eraseAlong` (ArrangementViewMouse.cpp), frozen tracks left alone. One drag either mutes or brings back, whichever the first clip needed, and touches each clip once.
+- **Join, for audio,** renders with `RenderBatch` (Export.h) through no devices; `TrackRender` (Bounce.h) is the nearest thing there is, but goes through them. MIDI joins need `playbackSequence`'s rules in mind: loops, offsets, a groove or adjustments per clip.
+- **Lanes** still take only the Pointer: Erase on a lane comes with step 4. The drawing and wiping there are `LaneStack`'s, the Notes panel's own, and have to move to `CurveLaneEditor` to be shared.
+- **Variants** (step 5): `ToolRow`'s button opens them on a hold already (`onVariants`), but nothing sets it, and the button is private to Tools.cpp: give a tool in the list its variants and let `ToolRow` set it.
+- **Pictures:** `--screens=arrangement-tools` shows a tool in hand with its options.
 
 ## 8 and 9. Devices
 Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: decisions.md 2026-12-23 "How devices look", `prototypes/device-looks/`, and 14-look.md: "Each control's form fits its job", "Devices rearrange when their panel is tall", Porcelain's colours. Write the spec first (`stock-devices.md` or a page of its own), with what well-loved plugins do for each kind of device. Session 8 builds the kit (pictures you drag, switches, steppers, type pickers, faders with meters, dials) and one device of each kind; session 9 does every other one. All controls stay reachable, automatable, mappable and modulated; songs open unchanged; pictures cost nothing when nothing moves and never touch the audio thread.
@@ -341,3 +344,8 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   3. **Lava is magenta** all over with orange only in Devices, and **Signal is one lime**, instead of a colour for each panel. Too plain?
   4. **Console 70's tracks** are orange, teal, mustard, brown and olive; **Terminal** writes dark green on its grey case.
   5. **May the project rules (CLAUDE.md) be updated?** One line there still points new work at the old Style tab. It would say: every new visual gets a row in the Look panel's table, and graphics.md is the spec.
+- **Tools in the Arrangement (29 December).** Top left, beside the grid button. DRAFT, yours to call:
+  1. **To try:** press C and click a clip, with Shift for every track; hold E and drag across clips, then let go; press A and drag over clips.
+  2. **The letters:** V Pointer, A Range, C Split, E Erase, the same in Notes. A key you change in Settings changes for both.
+  3. **Range's icon** (a bar between two brackets) and the others: clear at that size?
+  4. ***Split tool cuts every track*** is off; Shift does it for one cut. Right?

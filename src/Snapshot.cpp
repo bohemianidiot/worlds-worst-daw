@@ -1065,6 +1065,20 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
                     return session->selection.selectClips ({ sound });
                 }
     });
+    group = "arrangement-tools";   // a tool in hand, its options in Properties (tools.md)
+    add ([this]
+    {
+        dockHost.showPanel ("arrangement");
+        dockHost.toggleMaximised ("arrangement");
+        session->arrangement.showProperties (true);
+        actions.run ("notes.splitTool", &session->arrangement);
+    });
+    add ([this, shoot]
+    {
+        shoot ("arrangement-tools", *getTopLevelComponent());
+        actions.run ("notes.pointerTool", &session->arrangement);
+        dockHost.toggleMaximised ("arrangement");
+    });
     properties ("beat", session->beat, [this, editFirst] { editFirst (true); });
     properties ("session", session->grid, [this]
     {

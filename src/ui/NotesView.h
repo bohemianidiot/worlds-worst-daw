@@ -71,6 +71,7 @@ public:
 
     using Tool = wwd::Tool;
     void setTool (Tool t) { toolSet.set (t); }
+    const ToolSet& getTools() const { return toolSet; }
     /** A time selection (a ruler drag): the notes it catches become the selection, and the span is pinned. */
     void selectTime (NoteSpan);
 
@@ -155,8 +156,12 @@ private:
     /** The written note that plays this value in a stalk lane, or as near it as 1 to 127 written gets. */
     static Note playingAt (const NoteStages&, int kind, int value);
     static int stalkDefault (int kind);
-    ToolSet toolSet { *this, actions, { { Tool::pointer, "notes.pointerTool" }, { Tool::draw, "notes.drawTool" }, { Tool::split, "notes.splitTool" },
-                                        { Tool::erase, "notes.eraseTool" }, { Tool::line, "notes.lineTool" } } };
+    ToolSet toolSet { *this, actions, {
+        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims notes; drag the ruler to select bars" },
+        { Tool::draw, "notes.drawTool", "A click places a note; " + commandKey() + "-drag paints a run of them" },
+        { Tool::split, "notes.splitTool", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; a click cuts the note nearest the pointer, no need to hit it" },
+        { Tool::erase, "notes.eraseTool", "Click or drag across notes to delete them" },
+        { Tool::line, "notes.lineTool", "Press on a note and drag to bend its pitch along a line; double-click adds a point to the line; Alt goes between semitones and off the grid" } } };
     std::unique_ptr<ToolStrip> toolStrip;
     /** The lanes under (or over) the notes: Velocity, Release and the clip's controllers. */
     std::unique_ptr<LaneStack> laneStack;

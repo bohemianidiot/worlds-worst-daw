@@ -53,7 +53,10 @@ PortalDescription ArrangementView::describe()
 
     const auto action = [this] (const char* id, std::function<bool()> shown, const juce::String& name = {}) { return actionButton (actions, this, id, std::move (shown), name); };
     const auto hasEither = [hasTime, hasClips] { return hasTime() || hasClips(); };
-    d.now = { clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
+    const PortalBlock split { .id = "split", .heading = [] { return juce::String ("Split tool"); },
+                              .rows = { settingRow (&storage, settings::splitEveryTrack, "arrangement.tool.splitEveryTrack") },
+                              .shown = [this] { return tools.get() == Tool::split; } };
+    d.now = { split, clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
               quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither),
                                            action ("edit.quantize", [this, hasClips]
                                            {

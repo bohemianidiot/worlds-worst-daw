@@ -165,7 +165,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     {
         // Each tool's own pointer, drawn from the theme (9.10 f).
         setMouseCursor (toolSet.pointer());
-        setTooltip (toolSet.action().description + (toolSet.get() == Tool::draw ? " (drag to set its length)" : "") + ". Esc goes back to the Pointer.");
+        setTooltip (toolSet.item().does + (toolSet.get() == Tool::draw ? " (drag to set its length)" : "") + ". Esc goes back to the Pointer.");
         return;
     }
     if (const auto* n = gridArea().contains (e.getPosition()) ? noteAt (e.getPosition(), mode) : nullptr)

@@ -75,6 +75,8 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
         swiped = {};
         return;
     }
+    if (tools.get() != Tool::pointer && ! e.mods.isPopupMenu() && tracksArea().contains (e.getPosition()))
+        return pressTool (e);
 
     Drag mode = Drag::none;
     if (auto* clip = clipAt (e.getPosition(), mode))
@@ -168,6 +170,107 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
 }
 
+void ArrangementView::pressTool (const juce::MouseEvent& e)
+{
+    dragMouseFrom = xToTime ((float) e.x);
+    dragClip = {};
+    auto* track = trackAt (e.y);
+    if (tools.get() == Tool::range)
+    {
+        drag = Drag::range;
+        rangeFromY = e.y;
+        if (track != nullptr)
+            selection.selectTrack (track);
+        return selectRangeTo (e.getPosition());
+    }
+    edit.getUndoManager().beginNewTransaction();
+    if (tools.get() == Tool::erase)
+    {
+        drag = Drag::erase;
+        erasedTo = e.getPosition();
+        eraseAlong (erasedTo, erasedTo);
+    }
+    else if (tools.get() == Tool::split)
+    {
+        const auto time = snapped (te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)));
+        for (auto* clip : splitTargets (e.getPosition(), time))
+        {
+            if (isFrozen (*clip->getTrack()))
+            {
+                sayFrozen();
+                continue;
+            }
+            const auto both = selection.isSelected (*clip) && ! selectedTime().has_value();   // the edit cursor alone doesn't count
+            for (auto* half : splitClips (juce::Array<te::Clip*> { clip }, time))
+                if (both)   // a selected clip's halves are both selected
+                    selection.toggleClip (*half);
+        }
+        repaint();
+    }
+}
+
+juce::Array<te::Clip*> ArrangementView::splitTargets (juce::Point<int> p, te::TimePosition time) const
+{
+    juce::Array<te::Clip*> found;
+    const auto every = juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown() || storage.get (settings::splitEveryTrack);
+    auto* under = trackAt (p.y);
+    if (under == nullptr)
+        return found;
+    const auto all = te::getAudioTracks (edit);
+    for (int i = 0; i < all.size(); ++i)
+        if (trackPixels (i) > 0 && (every || all[i] == under))   // not what a folded group hides
+            for (auto* clip : all[i]->getClips())
+                if (const auto range = clip->getEditTimeRange(); time > range.getStart() && time < range.getEnd()
+                    && (every || clipBounds (*clip, i).contains (p)))
+                    found.add (clip);
+    return found;
+}
+
+void ArrangementView::updateSplitHover()
+{
+    std::vector<juce::Rectangle<float>> lines;
+    if (const auto p = getMouseXYRelative(); tools.get() == Tool::split && drag == Drag::none && isMouseOver() && tracksArea().contains (p))
+    {
+        const auto time = snapped (te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) p.x))));
+        const auto all = te::getAudioTracks (edit);
+        for (auto* clip : splitTargets (p, time))
+        {
+            if (isFrozen (*clip->getTrack()))
+                continue;
+            const auto r = clipBounds (*clip, all.indexOf (dynamic_cast<te::AudioTrack*> (clip->getTrack()))).getIntersection (tracksArea()).toFloat();
+            lines.push_back (r.withX (timeToX (time.inSeconds())).withWidth ((float) ThemeLookAndFeel::theme (*this).line));
+        }
+    }
+    if (std::exchange (splitLines, lines) != lines)
+        repaint();
+}
+
+void ArrangementView::eraseAlong (juce::Point<int> from, juce::Point<int> to)
+{
+    juce::ReferenceCountedArray<te::Clip> gone;
+    const auto all = te::getAudioTracks (edit);
+    const auto seen = tracksArea();
+    const juce::Line<float> way (from.toFloat(), to.toFloat());
+    for (int i = 0; i < all.size(); ++i)
+        for (auto* clip : all[i]->getClips())
+            if (const auto r = clipBounds (*clip, i).getIntersection (seen); ! r.isEmpty() && (r.contains (to) || r.toFloat().intersects (way)))
+                isFrozen (*all[i]) ? sayFrozen() : (void) gone.add (clip);
+    for (auto* clip : gone)
+        clip->removeFromParent();
+    if (! gone.isEmpty())
+        repaint();
+}
+
+bool ArrangementView::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::escapeKey)
+        return false;
+    if (auto* learn = ControlLearn::of (edit); learn != nullptr && learn->cancelMapping())
+        return true;
+    tools.stopBorrowing();
+    return tools.putDown();
+}
+
 void ArrangementView::selectRangeTo (juce::Point<int> to)
 {
     const auto at = [this] (double s) { return snapped (te::TimePosition::fromSeconds (std::max (0.0, s))); };
@@ -243,6 +346,16 @@ void ArrangementView::mouseDoubleClick (const juce::MouseEvent& e)
         return;
 
     Drag mode = Drag::none;
+    if (tools.get() != Tool::pointer && tracksArea().contains (e.getPosition()))
+    {
+        // Range: exactly the clip's length. The rest act on the press.
+        if (auto* clip = tools.get() == Tool::range && trackAt (e.y) != nullptr ? clipAt (e.getPosition(), mode) : nullptr)
+        {
+            drag = Drag::none;
+            selectTime (clip->getEditTimeRange(), { clip->getTrack() });
+        }
+        return;
+    }
     if (auto* clip = clipAt (e.getPosition(), mode))
     {
         if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip); audio != nullptr
@@ -305,6 +418,9 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 
     if (drag == Drag::range)
         return selectRangeTo (e.getPosition());
+
+    if (drag == Drag::erase)
+        return eraseAlong (std::exchange (erasedTo, e.getPosition()), e.getPosition());
 
     if (drag == Drag::box)
     {
@@ -387,6 +503,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
                                te::TimeDuration::fromSeconds (2.0 * std::abs (xToTime ((float) e.x) - joinFrom)));
             break;
         case Drag::take:
+        case Drag::erase:
         case Drag::box:
         case Drag::range:
         case Drag::ruler:
@@ -466,6 +583,15 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
     {
         setMouseCursor (juce::MouseCursor::IBeamCursor);
         setTooltip ("Drag across the part to play from this take; double-click for all of it. Snaps to the grid; hold Alt for free.");
+        return;
+    }
+
+    if (tools.get() != Tool::pointer && tracksArea().contains (e.getPosition()) && backAt (e.getPosition()) == nullptr)
+    {
+        if (std::exchange (hovered, te::EditItemID()).isValid())   // no fade handles: this tool doesn't take them
+            repaint();
+        setMouseCursor (tools.pointer());
+        setTooltip (tools.item().does + ". Esc goes back to the Pointer.");
         return;
     }
 

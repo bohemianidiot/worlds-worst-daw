@@ -100,6 +100,8 @@ void ArrangementView::showClipMenu (te::Clip& clip)
 
 void ArrangementView::addActions()
 {
+    for (const auto& item : tools.items)
+        handle (item.action, [this, &item] { tools.choose (item); }, nullptr, [this, &item] { return tools.get() == item.tool; });
     // Selected points first, else clips (automation.md): the arrangement has one selection at a time.
     const auto hasPoints = [this] { return selection.getLane() != nullptr && ! selection.getPoints().isEmpty(); };
     const auto stretch = [this]   // a time range, not just the cursor

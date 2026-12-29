@@ -117,6 +117,13 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
     gridButton.setWantsKeyboardFocus (false);
     gridButton.setTooltip ("Grid: what moves, trims, the loop and drops snap to. Hold Alt for free.");
     gridButton.onClick = [this] { showGridMenu(); };
+    addAndMakeVisible (toolRow);
+    tools.onChange = [this]
+    {
+        toolRow.refresh();
+        refreshProperties();   // Tool shows this one's options
+    };
+    setWantsKeyboardFocus (true);   // a tool's key let go comes here
 
     watcher.add (*this);
     selection.addChangeListener (this);
@@ -389,7 +396,10 @@ void ArrangementView::resized()
     clampScroll();
     timeline.setBounds (0, 0, getWidth(), timeline.preferredHeight());
     const auto top = timeline.getHeight() + t.size.ruler;   // the rows, then the bar numbers
-    gridButton.setBounds (juce::Rectangle<int> (0, timeline.getHeight(), t.size.trackHeader, t.size.ruler).reduced (t.space.xs));
+    // The corner: the tools, then the grid, as wide as its name needs.
+    auto corner = juce::Rectangle<int> (0, timeline.getHeight(), t.size.trackHeader, t.size.ruler).reduced (t.space.xs, t.space.xxs);
+    gridButton.setBounds (corner.removeFromRight (std::min (ThemeText::fitWidth (t, TextStyle::button, gridButton.getButtonText()), corner.getWidth() / 2)));
+    toolRow.setBounds (corner.withTrimmedRight (t.space.xs));
     headerColumn.setBounds (0, top, t.size.trackHeader, tracksArea().getHeight());
     mainColumn.setBounds (0, tracksArea().getBottom(), t.size.trackHeader, lanesArea().getBottom() - tracksArea().getBottom());
 

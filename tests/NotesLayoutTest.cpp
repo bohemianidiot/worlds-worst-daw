@@ -302,12 +302,12 @@ public:
             wwd::Actions actions (app);
             actions.onRun = [] {};
             juce::Component window;
-            wwd::ToolSet tools { window, actions, { { wwd::Tool::pointer, "notes.pointerTool" }, { wwd::Tool::split, "notes.splitTool" } } };
+            wwd::ToolSet tools { window, actions, { { wwd::Tool::pointer, "notes.pointerTool", {} }, { wwd::Tool::split, "notes.splitTool", {} } } };
             int changes = 0;
             tools.onChange = [&] { ++changes; };
             expect (! tools.putDown(), "the Pointer is in hand already");
             tools.choose (tools.items[1]);
-            expect (tools.get() == wwd::Tool::split && tools.action().id == juce::String ("notes.splitTool"));
+            expect (tools.get() == wwd::Tool::split && juce::String (tools.item().action) == "notes.splitTool");
             tools.keysChanged();
             expect (tools.get() == wwd::Tool::split, "no key was held, so nothing was borrowed");
             wwd::ToolRow row (tools);

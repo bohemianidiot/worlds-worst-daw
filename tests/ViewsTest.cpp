@@ -15,6 +15,7 @@
 #include "ui/ArrangementView.h"
 #include "ui/DeviceFace.h"
 #include "ui/MixerView.h"
+#include "ui/NotesView.h"
 #include "ui/Panel.h"
 #include "ui/Selection.h"
 #include "ui/SessionView.h"
@@ -60,6 +61,7 @@ public:
         devicePictures (t);
         pinnedMain (t);
         clipClicks (t);
+        arrangementTools (t);
         laneColours (t, lookAndFeel);
         tempoTags (t);
         pickedLast (t);
@@ -241,6 +243,99 @@ private:
         click (onSecond, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
         expectEquals (selection.getClips().size(), 2);
         expect (! selection.getRange().has_value());
+    }
+
+    void arrangementTools (wwd::test::TestEngine& t)
+    {
+        beginTest ("The arrangement's tools: Range selects over clips, Split cuts one clip or every track, Erase deletes what it crosses");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Tools").getChildFile ("Tools.wwdsong"));
+        auto& edit = song.getEdit();
+        wwd::setGrid (edit, { .snap = false });
+        auto *upper = wwd::addMidiTrack (edit, nullptr), *lower = wwd::addMidiTrack (edit, nullptr);
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        for (auto* track : { upper, lower })
+            for (const auto from : { 0.0, 4.0 })
+                wwd::addClip (*track, { seconds (from), seconds (from + 4.0) });
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        actions.onRun = [] {};
+        wwd::ClipClipboard clipboard;
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        view.setVisible (true);
+        view.setSize (900, 600);
+        watcher.flush();
+        const auto press = [&] (juce::Point<float> from, juce::Point<float> to)
+        {
+            view.mouseDown (mouse (view, from, from, false));
+            if (from != to)
+                view.mouseDrag (mouse (view, to, from, true));
+            view.mouseUp (mouse (view, to, from, from != to));
+        };
+        const auto counts = [&] { return std::pair (upper->getClips().size(), lower->getClips().size()); };
+
+        // Where the tracks are: the Range tool's click says.
+        view.getTools().set (wwd::Tool::range);
+        std::map<te::Track*, float> rowOf;
+        double at400 = 0.0, at440 = 0.0;
+        for (float y = 40.0f; y < 600.0f; y += 6.0f)
+        {
+            press ({ 400.0f, y }, { 400.0f, y });
+            if (const auto range = selection.getRange(); range.has_value() && ! rowOf.contains (range->tracks.getFirst()))
+            {
+                rowOf[range->tracks.getFirst()] = y + 24.0f;
+                at400 = range->time.getStart().inSeconds();
+            }
+        }
+        expect (rowOf.contains (upper) && rowOf.contains (lower) && at400 > 0.5 && at400 < 3.5, juce::String (at400));
+        const juce::Point<float> onUpper (400.0f, rowOf[upper]), onLower (400.0f, rowOf[lower]);
+
+        press (onUpper, onLower.translated (40.0f, 0.0f));
+        auto range = selection.getRange();
+        expect (range.has_value() && ! range->isCursor() && range->tracks == juce::Array<te::Track*> { upper, lower }, "from inside a clip, over both tracks");
+        at440 = range->time.getEnd().inSeconds();
+        expect (at440 > at400 && counts() == std::pair (2, 2), "and moves nothing");
+        view.mouseDoubleClick (mouse (view, onUpper, onUpper, false));
+        range = selection.getRange();
+        expect (range.has_value() && range->time == upper->getClips()[0]->getEditTimeRange() && range->tracks == juce::Array<te::Track*> { upper });
+
+        view.getTools().set (wwd::Tool::pointer);
+        press (onUpper, onUpper);
+        view.getTools().set (wwd::Tool::split);
+        press (onUpper, onUpper);
+        expectEquals (selection.getClips().size(), 2, "a clicked clip's halves are both selected");
+        for (auto* clip : selection.getClips())
+            expect (clip->getPosition().getStart().inSeconds() < 3.9, "and not the clip after them");
+        expect (counts() == std::pair (3, 2));
+        expectWithinAbsoluteError (upper->getClips()[0]->getPosition().getEnd().inSeconds(), at400, 0.001);
+        wwd::undo (edit);
+        expect (counts() == std::pair (2, 2), "one undo puts it back");
+        t.storage->set (wwd::settings::splitEveryTrack, true);
+        press (onUpper, onUpper);
+        expect (counts() == std::pair (3, 3), "every track");
+        t.storage->set (wwd::settings::splitEveryTrack, false);
+
+        view.getTools().set (wwd::Tool::erase);
+        press (onUpper.translated (-20.0f, 0.0f), onUpper.translated (20.0f, 0.0f));
+        expect (counts() == std::pair (1, 3), "a drag over the cut takes both halves");
+        wwd::undo (edit);
+        expect (counts() == std::pair (3, 3), "in one step");
+        expect (view.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && view.getTools().get() == wwd::Tool::pointer);
+        expect (! view.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)), "Esc is the window's again");
+
+        beginTest ("A tool two windows have is one action, so one key");
+        std::map<wwd::Tool, juce::String> actionOf;
+        wwd::NotesView notes (edit, selection, watcher, actions);
+        for (const wwd::ToolSet* window : { &std::as_const (view.getTools()), &notes.getTools() })
+            for (const auto& item : window->items)
+            {
+                expect (wwd::findAction (item.action) != nullptr && item.does.isNotEmpty(), item.action);
+                expect (actionOf.emplace (item.tool, juce::String (item.action)).first->second == juce::String (item.action), item.action);
+            }
+        std::set<juce::String> actionsUsed;
+        for (const auto& [tool, action] : actionOf)
+            expect (actionsUsed.insert (action).second, action + " is two tools");
     }
 
     void laneColours (wwd::test::TestEngine& t, wwd::ThemeLookAndFeel& lookAndFeel)

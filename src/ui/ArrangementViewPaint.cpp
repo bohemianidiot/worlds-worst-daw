@@ -302,6 +302,11 @@ void ArrangementView::paint (juce::Graphics& g)
     g.saveState();
     g.reduceClipRegion (lanes);
 
+    // Split's hover lines: where a click would cut.
+    g.setColour (t.partsOf ("arrangement/range").selection.colour.value_or (t.roles.accent));
+    for (const auto& line : splitLines)
+        g.fillRect (line);
+
     if (const auto drawn = drag == Drag::box ? box : curves.boxBeingDrawn(); ! drawn.isEmpty())
     {
         g.setColour (t.roles.selectionBox);

@@ -116,15 +116,18 @@ std::vector<ActionInfo> makeList()
         { "modulation.remove", "Remove source", "Modulation", "Removes the outlined source and lets go of everything it moves", {} },
         { "automation.learn", "Automate a control", "Automation", "Switch on, then move any control (a knob, a fader, or one in a plugin's own window): its automation lane opens", {} },
 
+        // The tools (tools.md): one action a tool, run in the window you're in, so a letter means one thing everywhere. Tap the key to
+        // switch, hold it to borrow the tool until you let go. The ids of those the Notes panel had first still say so.
+        { "notes.pointerTool", "Pointer tool", "Tools", "Selects, moves and trims", { key ('v') } },
+        { "tool.range", "Range tool", "Tools", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross", { key ('a') } },
+        { "notes.drawTool", "Draw tool", "Tools", "Draws notes, and values in the lanes", { key ('d') } },
+        { "notes.splitTool", "Split tool", "Tools", "A line shows where a click cuts a clip or a note in two", { key ('c') } },
+        { "notes.eraseTool", "Erase tool", "Tools", "Click or drag across clips or notes to delete them", { key ('e') } },
+        { "notes.lineTool", "Pitch line tool", "Tools", "Bends a note's pitch along a line", { key ('b') } },
+
         { "notes.quantizeInput", "Quantize while recording", "Notes", "Recorded notes land on the grid", {} },
         { "notes.alignToNotes", "Align selection to the notes' edges", "Notes", "The selection's box hugs the notes' own edges; off, it goes out to the grid (Duplicate follows it)", {} },
         { "notes.ghosts", "Show other clips' notes", "Notes", "Shows other clips' notes faintly in the Notes panel", {} },
-        // The Notes panel's tools (midi-tools.md): tap the key to switch, hold it to borrow the tool until you let go.
-        { "notes.pointerTool", "Pointer tool", "Notes", "Selects, moves and trims notes; drag the ruler to select bars", { key ('v') } },
-        { "notes.drawTool", "Draw tool", "Notes", "A click places a note; " + commandKey() + "-drag paints a run of them", { key ('d') } },
-        { "notes.splitTool", "Split tool", "Notes", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; a click cuts the note nearest the pointer, no need to hit it", { key ('c') } },
-        { "notes.eraseTool", "Erase tool", "Notes", "Click or drag across notes to delete them", { key ('e') } },
-        { "notes.lineTool", "Pitch line tool", "Notes", "Press on a note and drag to bend its pitch along a line; double-click adds a point to the line; Alt goes between semitones and off the grid", { key ('b') } },
         { "notes.glide", "Glide into the next note", "Notes", "Slides the end of each note up or down to the pitch of the one after it", {} },
         { "notes.clearLines", "Clear pitch lines", "Notes", "The notes play straight again, without their pitch lines", {} },
         { "notes.penFree", "Pen: Free", "Notes", "The Draw tool draws lanes freehand, following the mouse", {} },

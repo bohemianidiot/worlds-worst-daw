@@ -40,6 +40,9 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Click a take to select it: {edit.delete} deletes it, {edit.rename} renames it, and what the track plays stays.
 - {take.next} and {take.previous} play your takes one after another, to choose the best. Give them keys in Settings, Keys and MIDI.
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
+- Tools sit in the corner over the track names. Tap a tool's key to switch, or hold it to borrow the tool until you let go; Esc goes back to the Pointer. The same key is the same tool in Notes.
+- {notes.pointerTool}: everything below. {tool.range}: drag anywhere, over clips too, to select a stretch of time; double-click a clip for exactly its length.
+- {notes.splitTool}: a click cuts the clip where the line shows; Shift cuts every track, Alt goes off the grid. {notes.eraseTool}: click or drag across clips to delete them.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
 - Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
 - Shift-click adds a clip to the ones selected, or takes it out, and Shift-drag on empty space draws a box round whole clips. Notes, automation points and Session cells work the same way.

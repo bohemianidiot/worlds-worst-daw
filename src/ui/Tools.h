@@ -7,7 +7,7 @@ namespace wwd
 struct Theme;
 
 /** Every window's tools (tools.md), with their icons and pointers. A tool two windows have is one tool: same icon, same key. */
-enum class Tool { pointer, draw, split, erase, line };
+enum class Tool { pointer, range, draw, split, erase, line };
 
 /** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
 juce::Path toolIcon (Tool);
@@ -26,7 +26,8 @@ ToolPointer toolPointer (const Theme&, Tool, float scale);
 class ToolSet
 {
 public:
-    struct Item { Tool tool; const char* action; };
+    /** A tool, its action (every window's, so its key is one key) and what it does in this window. */
+    struct Item { Tool tool; const char* action; juce::String does; };
 
     ToolSet (juce::Component& window, Actions& a, std::vector<Item> list) : items (std::move (list)), component (window), actions (a) {}
 
@@ -46,8 +47,8 @@ public:
     /** A tool's pointer over the window. */
     juce::MouseCursor pointerOf (Tool) const;
     juce::MouseCursor pointer() const { return pointerOf (tool); }
-    /** The action of the tool in hand: its name and description. */
-    const ActionInfo& action() const;
+    /** The tool in hand, as this window has it. */
+    const Item& item() const;
     /** What its button says: name, key, what it does. */
     juce::String tipFor (const Item&) const;
 
@@ -68,7 +69,7 @@ private:
     mutable std::optional<Drawn> drawn;
 };
 
-/** A button for each of a window's tools, the one in hand lit: along a row, or down a column. Clicks between the buttons go
+/** A button for each of a window's tools, the one in hand lit: along a row (narrower where there's little room), or down a column. Clicks between the buttons go
     to what holds it. The tools' options are in Properties. */
 class ToolRow final : public juce::Component
 {

@@ -82,6 +82,9 @@ inline const AppSetting<bool> markerLines { { .id = "arrangement.markerLines", .
 inline const AppSetting<SectionShading> sectionShading { { .id = "arrangement.sectionShading", .group = arrangement, .name = "Shade sections behind the tracks",
     .help = "Faint washes down the tracks: each section in its colour, or every other one.", .words = "overlay bands tint arranger song parts",
     .choices = { { "Off", "off" }, { "Each section's colour", "colours" }, { "Alternating bands", "bands" } } }, SectionShading::off };
+inline const AppSetting<bool> splitEveryTrack { { .id = "arrangement.splitEveryTrack", .group = arrangement, .name = "Split tool cuts every track",
+    .help = "A click with the Split tool cuts the clips on every track at that time, not only the one under it. Holding Shift does this for one cut.",
+    .words = "razor cut slice all tracks" }, false };
 
 // Notes
 inline const AppSetting<bool> notesOtherClips { { .id = "notes.otherClips", .group = notes, .name = "Show other clips' notes",

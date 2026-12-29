@@ -12,6 +12,11 @@ juce::Path toolIcon (Tool tool)
             p.startNewSubPath (0.25f, 0.1f); p.lineTo (0.25f, 0.85f); p.lineTo (0.45f, 0.65f); p.lineTo (0.6f, 0.95f);
             p.lineTo (0.7f, 0.9f); p.lineTo (0.55f, 0.6f); p.lineTo (0.8f, 0.6f); p.closeSubPath();
             break;
+        case Tool::range:     // the text cursor's bar between two ends
+            p.startNewSubPath (0.3f, 0.15f); p.lineTo (0.1f, 0.15f); p.lineTo (0.1f, 0.85f); p.lineTo (0.3f, 0.85f);
+            p.startNewSubPath (0.7f, 0.15f); p.lineTo (0.9f, 0.15f); p.lineTo (0.9f, 0.85f); p.lineTo (0.7f, 0.85f);
+            p.startNewSubPath (0.5f, 0.3f); p.lineTo (0.5f, 0.7f);
+            break;
         case Tool::draw:      // a pencil
             p.startNewSubPath (0.15f, 0.85f); p.lineTo (0.2f, 0.65f); p.lineTo (0.7f, 0.15f); p.lineTo (0.85f, 0.3f);
             p.lineTo (0.35f, 0.8f); p.closeSubPath();
@@ -123,20 +128,20 @@ juce::MouseCursor ToolSet::pointerOf (Tool t) const
     return drawn->cursor;
 }
 
-const ActionInfo& ToolSet::action() const
+const ToolSet::Item& ToolSet::item() const
 {
-    for (const auto& item : items)
-        if (item.tool == tool)
-            return *findAction (item.action);
+    for (const auto& one : items)
+        if (one.tool == tool)
+            return one;
     jassertfalse;   // a tool this window doesn't have
-    return *findAction (items.front().action);
+    return items.front();
 }
 
 juce::String ToolSet::tipFor (const Item& item) const
 {
     const auto* info = findAction (item.action);
     const auto key = actions.shortcutOf != nullptr ? actions.shortcutOf (info->id) : juce::String();
-    return info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + info->description + ". Its options are in Properties.";
+    return info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + item.does + ". Its options are in Properties.";
 }
 
 //==============================================================================
@@ -242,6 +247,8 @@ void ToolRow::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
+    const auto count = std::max (1, buttons.size());
+    const auto width = std::min (area.getHeight() + t.space.s, (area.getWidth() - (count - 1) * t.space.xxs) / count);
     for (auto* b : buttons)
         if (column)
         {
@@ -250,7 +257,7 @@ void ToolRow::resized()
         }
         else
         {
-            b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
+            b->setBounds (area.removeFromLeft (width));
             area.removeFromLeft (t.space.xxs);
         }
 }
