@@ -125,7 +125,13 @@ public:
         const auto own = mainFill (*findThing (panel.isEmpty() ? juce::String ("status") : panel));
         for (const auto& [role, colour] : { std::pair { "surface", own }, { "surface.window", own }, { "surface.strip", own }, { "surface.card", fillOf ("card") },
                                             { "surface.control", fillOf ("button") }, { "surface.field", fillOf ("field") } })
-            themeJson::set (T, juce::String ("roles/") + role, colour);
+            themeJson::set (T, juce::String ("roles/") + role, hexText (colour));
+        // Colours that say something were picked for the mode the theme was made in: in the other they still have to be seen.
+        if (! look.isNative())
+            if (const auto behind = look.window ("background", panel))
+                for (const juce::String telling : { "accent", "play", "record", "warning" })
+                    if (const auto c = look.window (telling, panel))
+                        themeJson::set (T, findRow (telling)->setting->path, hexText (standOut (c->colour, over (own, behind->colour), 3.0)));
         if (const auto edge = look.get (*findThing ("card"), "outline.color", panel))
             themeJson::set (T, "roles/edge", hexText (edge->colour));
 
@@ -137,12 +143,12 @@ private:
     const Look& look;
     juce::String panel;
 
-    juce::String mainFill (const Thing& t) const
+    juce::Colour mainFill (const Thing& t) const
     {
         const auto v = look.get (t, "fill", panel);
         if (! v.has_value() || (v->kind == K::word))
-            return "#00000000";
-        return hexText ((v->items.empty() ? *v : v->items.front()).colour);
+            return juce::Colours::transparentBlack;
+        return (v->items.empty() ? *v : v->items.front()).colour;
     }
 
     /** A setting's value as the drawing's files write it; void where it has none (`none`, `auto`). */
@@ -848,6 +854,7 @@ private:
     void parts (const Source& s, const juce::String& panel, std::map<juce::String, juce::String>& out) const
     {
         const auto& p = s.theme.parts;
+        out["clip.opacity"] = percent (p.clip.fill);   // Graphite's own has moved on since
         out["grid.lines"] = juce::StringArray { "none", "bars", "beats", "eighths", "sixteenths" }[p.gridLines];
         out["meter.ticks"] = number (p.meter.ticks);
         out["screen.grid"] = number (p.screenGrid);

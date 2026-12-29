@@ -975,8 +975,9 @@ std::optional<Value> Look::evaluate (const Entry& e, const juce::String& panel) 
     {
         const auto* row = findRow (e.line->key);
         Evaluator evaluator (e.line->value, *this, panel, e.sheet);
-        // Track colours, and what an edge is lit or shaded with, are the same in both modes.
-        if (row->setting->type == Type::colours || juce::String (row->setting->key).startsWith ("edge."))
+        // Track colours, piano keys, and what an edge is lit or shaded with, are the same in both modes.
+        if (row->setting->type == Type::colours || e.line->key == "keys.white" || e.line->key == "keys.black"
+            || juce::String (row->setting->key).startsWith ("edge."))
             evaluator.turning = false;
         auto v = evaluator.run();
         juce::StringArray colourNames { "accent", "background", "text.color", "text.quiet", "backdrop" };

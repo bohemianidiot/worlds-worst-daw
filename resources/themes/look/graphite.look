@@ -87,7 +87,7 @@ panel.opacity: 100% - glass
 knob.corners: round
 
 clip {
-  opacity: 38%
+  opacity: 66%
   corners: 3
   outline: 0
   wave: auto
@@ -202,7 +202,8 @@ button {
   edge.dark: 40%
 }
 button.on {
-  fill: gradient(180, #1C1D21, #212327)
+  fill: mix(accent, #000000, 50%)
+  text: readable(mix(accent, #000000, 50%))
   edge.light: 4%
   edge.dark: 45%
   edge.side: below
@@ -227,9 +228,7 @@ knob {
   edge.dark: 40%
 }
 clip {
-  wave: #8FD3D8
-  start: 2
-  color: own
+  start: 0
   audio: #2B4A4D
   midi: #4A402E
   lines: #8FD3D8
@@ -238,7 +237,6 @@ clip {
   gain: #E4E6EA@50.2%
 }
 mark {
-  color: type
   audio: #5F8FB0
   midi: #C09A5B
 }
@@ -259,7 +257,7 @@ meter {
   peak: #E4E6EA
 }
 selection.box: accent@12%
-header.on.fill: mix(accent, #000000, 51%)
+header.on.fill: mix(accent, #1D1E22, 78%)
 curve {
   color: accent
   points: text.color
@@ -354,9 +352,10 @@ when light {
     edge.dark: 8%
   }
   button.on {
-    fill: gradient(180, #E2E4E8, #EAECEF)
-    edge.light: 60%
-    edge.dark: 10%
+    fill: accent
+    text: readable(accent)
+    edge.light: 20%
+    edge.dark: 25%
   }
   field {
     fill: gradient(180, #E2E4E8, #EAECEF)
@@ -377,7 +376,7 @@ when light {
     edge.dark: 8%
   }
   clip {
-    wave: #1E7F86
+    opacity: 58%
     audio: #BFE2E4
     midi: #EADCC0
     lines: #1E7F86
@@ -422,7 +421,10 @@ when light {
     wave: #5FAFB5
     dot: #4F535B
   }
-  keys.rows: #000000@6.3%
+  keys {
+    rows: #000000@6.3%
+    outside: #000000@10%
+  }
   switch.knob: #FFFFFF
   transport {
     fill: gradient(180, #F6F7F8, #EDEEF1)

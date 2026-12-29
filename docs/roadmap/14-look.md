@@ -106,6 +106,22 @@ Each preset as shipped, dark or light as it opens, in the optimised build on Ste
 
 **Limits missed before 5.5** (bold): Lava at idle, 26 % against 15 %; Lava and Terminal playing in the Arrangement, 4.4 and 4.2 ms against 4. Lava's background is already small and drawn 15 times a second; what's left is mostly the graphics driver's cost of putting up a whole window that often. *After 5.5: idle is met. **Playing is still missed by a hair,** Lava 4.4 and Terminal 4.1 against 4; not looked into further.*
 
+**After 6.5** (2026-12-29, same PC, song and 150 %, the retuned themes):
+
+| Preset | Arrangement | playing | Mixer | playing | Notes | playing | 1,000 notes | Idle, % of one core |
+|---|---|---|---|---|---|---|---|---|
+| Graphite | 7.9 | 4.0 | 8.2 | 1.9 | 7.9 | 2.0 | 9.5 | 2.7 |
+| Calm | 8.1 | 3.9 | 8.3 | 2.4 | 8.4 | 2.3 | 9.4 | |
+| Console 70 | 7.8 | 3.6 | 6.8 | 0.9 | 8.5 | 3.9 | 9.3 | |
+| Lava | 10.8 | **5.4** | 9.6 | 4.0 | 11.7 | **6.0** | 12.3 | 8.7 |
+| Orbit | 7.5 | 3.8 | 7.1 | 1.6 | 8.7 | **4.1** | 9.7 | 2.4 |
+| Porcelain | 7.3 | 3.8 | 6.6 | 0.8 | 8.2 | 3.8 | 9.6 | |
+| Porcelain, dark | 7.4 | 3.7 | 6.5 | 0.8 | 8.0 | 3.8 | 9.8 | |
+| Signal | 7.4 | 3.7 | 6.7 | 0.7 | 8.1 | 3.9 | 10.6 | |
+| Terminal | 9.2 | **5.5** | 7.7 | 2.0 | 7.6 | 2.1 | 10.2 | |
+
+**The retune costs nothing,** but **playing in the Arrangement costs about 1 ms more than on the 26th in every theme,** with the old themes too: old against new in one build, three rounds each, Graphite 3.9 and 4.0, Lava 5.6 and 5.5, Terminal 5.4 and 5.6. So it came with something built between 5.5 and 6.3, cause not looked for. In five themes, playing in Notes went from about 1 to about 4 as well. Find it by timing builds in between, before touching Lava or Terminal again. *Bug, M.*
+
 The limits each preset has to meet are in [graphics.md](../systems/graphics.md) "Cost".
 
 What to do about it: the fault first, then the largest gain first.
@@ -141,6 +157,9 @@ What to do about it: the fault first, then the largest gain first.
 ## Open questions
 - **Each control's form fits its job** (Stephen, 2026-12-23, on `prototypes/device-looks/`: "sorta working", to be rearranged and honed): more cohesive and clear, like Vital, where settings aren't all the same bar, dial or drop-down but chosen for their specific use. The page's fault: nearly every setting is a number over a bar. *Spec gap, M.* → 14.1, whose spec starts with this. First list, DRAFT: a wave or filter type is picked from small pictures of it; on/off and two-way choices are switches; whole steps (octave, semitones, copies) are a number you step or drag; amounts you ride (cutoff, drive, a macro) are dials; levels are faders beside a meter; times and shapes are dragged on their picture, with the number beside it; either-side amounts (pan, fine, envelope) start from the middle; note lengths are a short list. Then rearrange: what belongs together sits together, the main control is largest, and the order follows the sound. Study Vital's own layout first (its manual couldn't be reached on 2026-12-23).
 - **14.0, left to work out in the spec:** how Keys and the MIDI effects look; which devices besides the Synth and Wavetable pop out; whether every device uses the theme's one accent (drawn so in `prototypes/device-looks/`, DRAFT; Stephen, 2026-12-23: not sure yet).
-- **Porcelain: text on what's selected is hard to read** (seen in push 2, session D's screenshots, 2026-12-23): a selected clip, track header, beat row or Session cell turns dark grey and its name stays dark. Check every selected thing in every light theme, not only these. *Bug, S.* → 14.4 "selection contrast".
-- **Porcelain takes on colour** (decided by Stephen, 2026-12-23): modulation shows in colour there, and the theme needn't stay monochrome. Today its track colours are greys and sources take theirs from them, so they can't be told apart. *Bug + taste, S.* → 14.1, 14.4.
+- *(Built 2026-12-29, graphics.md 6.5, to look at.)* **Porcelain: text on what's selected is hard to read** (seen in push 2, session D's screenshots, 2026-12-23): a selected clip, track header, beat row or Session cell turns dark grey and its name stays dark. Check every selected thing in every light theme, not only these. *Bug, S.* → 14.4 "selection contrast".
+- *(Built 2026-12-29, graphics.md 6.5, to look at: a blue accent, five coloured tracks.)* **Porcelain takes on colour** (decided by Stephen, 2026-12-23): modulation shows in colour there, and the theme needn't stay monochrome. Today its track colours are greys and sources take theirs from them, so they can't be told apart. *Bug + taste, S.* → 14.1, 14.4.
+- **"+ Macro" and "+ Chain" lie over the knobs' values** on a rack when the Devices panel is low (seen in Terminal, 2026-12-29). *Bug, S.* → 14.1.
+- **Signal turned to light keeps lime playheads, curves and meters** on near-white: parts that name `accent` for themselves aren't moved to a readable shade, only the accent itself is. Move it where the name is looked up, for each panel. *Bug, S.*
+- **Orbit turned to light:** its first track is near-white and almost vanishes. Give Orbit a light mode of its own, as Lava has. *Taste, S.*
 - Lava's frame cost, glass on floats and the pixel font are Stephen's calls (above).

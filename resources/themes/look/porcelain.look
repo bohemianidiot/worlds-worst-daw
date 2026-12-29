@@ -1,290 +1,253 @@
 theme "Porcelain" from "Graphite"
 
 mode: light
-let amber = #C49A3A
-let green = #4E9B76
-let red = #C9574F
+let clay = #E6E7EB             // everything is made of one material
+let lit = #FFFFFF@95%
+let shade = #9298A8@50%
+let honey = #E0A93B
 
 let softness = 100%  control "Softness" 0%..150%     // how far the shadows spread
 
-accent: #2A2C31
-background: #E3E4E8
+accent: #4B6BDB
+background: #DFE1E6
 corners: 16
-text.font: "Varela Round"
-gap: 16
-text.color: #2A2C31
-text.quiet: #5E626B
+gap: 14
 light.angle: -35
-tracks: #8B909A, #6B707A, #A3A7B0, #585C65, #9A9EA7
-text.faint: #80848D
+text.font: "Varela Round"
+text.numbers: "Varela Round"
+text.color: #26282D
+text.quiet: #555A64
+text.faint: #6A707B
 text.off: text.faint@60%
-accent.deep: mix(accent, #000000, 28%)
+tracks: #5B7BD5, #D08A4E, #4E9B76, #9A6BC4, #C9574F
+accent.on: #FFFFFF
 focus: accent@50%
-play: green
-record: red
-warning: amber
+play: #2B7551
+record: #B8443C
+warning: #7F5A0E
 divider: #C9CCD3
-menu.fill: #E8E9ED
-background.gradient: gradient(160, #EEEFF2, #D8DAE0)
+menu.fill: #ECEDF1
+background.gradient: gradient(160, #E9EAEE, #D6D9E0)
 panel {
-  fill: gradient(180, #E9EAEE, #E0E1E5)
+  fill: clay
   shape: soft
-  outline.color: #FFFFFF@50.2%
-  shadow.size: 22 * softness
-  shadow.distance: 8
-  shadow.color: #A3A8B5@55%
-  shadow.lit: #FFFFFF@90%
+  outline.color: #FFFFFF@50%
+  shadow.size: 20 * softness
+  shadow.distance: 7
+  shadow.color: shade
+  shadow.lit: lit
 }
 card {
-  fill: #E8E9ED
+  fill: lighter(clay, 30%)
   outline: 0
   shape: soft
-  shadow.size: 12 * softness
-  shadow.distance: 5
-  shadow.color: #A3A8B5@50%
-  shadow.lit: #FFFFFF@85%
+  shadow.size: 9 * softness
+  shadow.distance: 3
+  shadow.color: shade
+  shadow.lit: lit
 }
 button {
-  fill: gradient(180, #EEEFF2, #E2E3E7)
+  fill: lighter(clay, 55%)
   corners: 8
   outline: 0
   shape: soft
-  shadow.size: 7 * softness
-  shadow.color: #A3A8B5@55%
-  shadow.lit: #FFFFFF@90%
+  shadow.size: 6 * softness
+  shadow.distance: 2
+  shadow.color: shade
+  shadow.lit: lit
   edge.light: 0%
   edge.dark: 0%
 }
 button.on {
-  fill: gradient(180, #3A3C42, #222428)
+  fill: accent
+  text: accent.on
   shape: raised
-  text: #FFFFFF
-  shadow.size: 8 * softness
-  shadow.color: #2A2C31@35%
-  edge.light: 4%
-  edge.dark: 45%
+  shadow.size: 7 * softness
+  shadow.color: accent@40%
+  edge.light: 18%
+  edge.dark: 12%
+  edge.side: above
 }
 field {
-  fill: #DCDDE2
+  fill: darker(clay, 6%)
   corners: 8
   shape: sunk
   outline.color: #FFFFFF@60%
   shadow.size: 5 * softness
   shadow.distance: 2
-  shadow.color: #9DA2AE@55%
+  shadow.color: shade
   shadow.lit: #FFFFFF@80%
   edge.light: 0%
   edge.dark: 0%
 }
+tab.on.fill: #FFFFFF
 screen {
-  fill: #DCDDE2
+  fill: darker(clay, 6%)
   corners: 12
   outline: 0
   shape: sunk
   shadow.size: 7 * softness
-  shadow.color: #9DA2AE@50%
+  shadow.color: shade
   shadow.lit: #FFFFFF@80%
-  edge.light: 4%
-  edge.dark: 50.2%
+  edge.light: 0%
+  edge.dark: 0%
 }
 knob {
-  fill: radial(35%, 30%, #F5F6F8, #DCDDE2)
+  fill: radial(35%, 30%, #FFFFFF, #E4E5EA)
   outline: 0
   shape: soft
-  shadow.color: #A3A8B5@60%
-  shadow.lit: #FFFFFF@95%
+  shadow.color: shade
+  shadow.lit: lit
   edge.light: 0%
   edge.dark: 0%
 }
 clip {
+  opacity: 58%
   corners: 6
-  wave: auto
-  color: track
-  audio: #2B4A4D
-  midi: #4A402E
-  lines: #2A2C31
+  lines: accent
   name: text.color
   fade: #000000@35%
   gain: text.color@50%
 }
-mark {
-  style: dot
-  color: track
-  audio: #5F8FB0
-  midi: #C09A5B
-}
+mark.style: dot
 lanes.fill: #000000@2.4%
 grid {
   color: #000000@5%
-  bars: #000000@9%
+  bars: #000000@10%
 }
 loop {
   color: accent@45%
   off: #FFFFFF@60%
 }
-playhead.color: #2A2C31
+playhead.color: text.color
 meter {
-  color: #2A2C31
-  hot: #80848D
-  clip: red
+  color: accent
+  hot: honey
+  clip: #C9574F
   peak: text.color
 }
-header.on.fill: #FFFFFF@66.7%
+header.on.fill: mix(accent, #FFFFFF, 76%)
 ring.track: #000000@10%
 list {
   folder: text.quiet
   sound: text.color
   path: text.quiet
-  wave: #2A2C31
+  wave: accent
   position: text.color
 }
 step {
-  off: #EAEBEF
-  shade: #DCDDE2
+  off: #F2F3F6
+  shade: #DADCE2
   playing: text.color
-  value: #2A2C31
-  wave: #2A2C31@50%
+  value: accent
+  wave: accent@50%
   dot: text.quiet
 }
-switch.knob: text.color
+keys {
+  rows: #000000@5%
+  outside: #000000@9%
+}
+switch.knob: #FFFFFF
 transport {
-  fill: gradient(180, #E9EAEE, #E0E1E5)
+  fill: clay
   edge.light: 5%
 }
-tracks.fill: gradient(180, #E9EAEE, #E0E1E5)
-mixer.fill: gradient(180, #E9EAEE, #E0E1E5)
-beat.fill: gradient(180, #E9EAEE, #E0E1E5)
-notes.fill: gradient(180, #E9EAEE, #E0E1E5)
-audio.fill: gradient(180, #E9EAEE, #E0E1E5)
-session.fill: gradient(180, #E9EAEE, #E0E1E5)
+tracks.fill: clay
+mixer.fill: clay
+beat.fill: clay
+notes.fill: clay
+audio.fill: clay
+session.fill: clay
 in tracks, beat, notes, audio, session {
   lanes.fill: #000000@2.4%
 }
 in mixer {
   card {
-    fill: #E8E9ED
+    fill: lighter(clay, 30%)
     corners: nest(corners)
   }
   lanes.fill: #000000@2.4%
 }
 
 when dark {
-  accent: #E8E9EC
-  background: #16171A
-  glass: 49.8%
+  accent: #8FA6F2
+  accent.on: #14161C
+  background: #17191D
   text.color: #ECEDF0
   text.quiet: #AEB1B8
-  tracks: #9AA0AD, #C8CCD4, #7C8290, #B3B8C2, #6B7180
-  background.lights: light(15%, 10%, 80%, #8D93A3@40%), light(90%, 85%, 75%, #4A4F5C@55%), light(55%, 45%, 35%, #D5D9E2@12%)
-  text.faint: #868991
-  accent.on: #1A1B1E
+  text.faint: #8B8F98
+  tracks: #7F98E6, #DD9C64, #6DB893, #B08AD8, #DE7A72
   play: #6FCF9E
-  record: #F0706A
+  record: #F0806F
   warning: #E8C36A
   divider: #FFFFFF@8%
-  menu.fill: #FFFFFF@6%
-  background.gradient: none
-  background.grain: 3.5%
+  menu.fill: #2D3036
+  background.gradient: gradient(160, #1D1F24, #141619)
   panel {
-    fill: #24262C
-    shape: raised
-    blur: 28
-    sheen: 35%
-    outline.color: #FFFFFF@10%
-    shadow.size: 34 * softness
-    shadow.distance: 12
-    shadow.color: mix(backdrop, #000000, 70%)@55%
-    edge.light: 16%
-    blur.colour: 110%
-  }
-  card {
-    fill: #FFFFFF@5%
-    outline: 1
-    shape: flat
-    outline.color: #FFFFFF@8%
-    edge.light: 14%
-  }
-  button {
-    fill: #FFFFFF@8%
-    shape: raised
-    shadow.size: 6 * softness
-    shadow.distance: 2
-    shadow.color: #000000@25%
-    edge.light: 20%
-  }
-  button.on {
-    fill: #ECEDF0
-    glow: 15%
-    text: #1A1B1E
-    shadow.size: 12 * softness
-    shadow.color: #000000@30%
-    glow.color: #FFFFFF
-  }
-  field {
-    fill: #000000@22%
-    outline.color: #FFFFFF@12%
-    shadow.size: 4 * softness
-    shadow.distance: 1
-    shadow.color: #000000@35%
-    shadow.lit: #FFFFFF@6%
-  }
-  screen {
-    fill: #000000@18%
-    shadow.size: 6 * softness
-    shadow.distance: 2
-    shadow.color: #000000@35%
+    fill: #26282D
+    outline.color: #FFFFFF@5%
+    shadow.color: #000000@50%
     shadow.lit: #FFFFFF@5%
   }
-  knob {
-    fill: radial(35%, 30%, #5A5E68, #2A2C32)
-    shape: raised
+  card {
+    fill: #2D3036
     shadow.color: #000000@40%
-    edge.light: 25%
+    shadow.lit: #FFFFFF@5%
   }
-  clip {
-    opacity: 30%
-    lines: #ECEDF0
+  button {
+    fill: #373A42
+    shadow.color: #000000@45%
+    shadow.lit: #FFFFFF@7%
   }
-  lanes.fill: #FFFFFF@2%
+  button.on.shadow.color: accent@25%
+  field {
+    fill: #1E2024
+    outline.color: #FFFFFF@6%
+    shadow.color: #000000@50%
+    shadow.lit: #FFFFFF@6%
+  }
+  tab.on.fill: #3D4149
+  screen {
+    fill: #1E2024
+    shadow.color: #000000@50%
+    shadow.lit: #FFFFFF@6%
+  }
+  knob {
+    fill: radial(35%, 30%, #50545F, #33363D)
+    shadow.color: #000000@50%
+    shadow.lit: #FFFFFF@7%
+  }
+  clip.opacity: 62%
+  lanes.fill: #000000@12%
   grid {
     color: #FFFFFF@4%
     bars: #FFFFFF@8%
   }
   loop.off: #FFFFFF@12%
-  playhead.color: #ECEDF0
-  meter {
-    color: #ECEDF0
-    hot: #AEB1B8
-    clip: #F0706A
-  }
-  header.on.fill: #FFFFFF@10%
+  meter.clip: #F0706A
+  header.on.fill: mix(accent, #26282D, 72%)
   ring.track: #FFFFFF@10%
-  list.wave: #ECEDF0
   step {
-    off: #FFFFFF@8%
-    shade: #000000@18%
-    value: #ECEDF0
-    wave: #ECEDF0@50%
+    off: #3A3E46
+    shade: #2B2E34
   }
-  keys.rows: #000000@19%
-  transport {
-    fill: #24262C
-    edge.light: 16%
+  switch.knob: #ECEDF0
+  keys {
+    rows: #000000@19%
+    outside: #000000@28%
   }
-  tracks.fill: #24262C
-  mixer.fill: #24262C
-  beat.fill: #24262C
-  notes.fill: #24262C
-  audio.fill: #24262C
-  session.fill: #24262C
+  transport.fill: #26282D
+  tracks.fill: #26282D
+  mixer.fill: #26282D
+  beat.fill: #26282D
+  notes.fill: #26282D
+  audio.fill: #26282D
+  session.fill: #26282D
   in tracks, beat, notes, audio, session {
-    lanes.fill: #FFFFFF@2%
+    lanes.fill: #000000@12%
   }
   in mixer {
-    card {
-      fill: #FFFFFF@5%
-      outline: 1
-    }
-    lanes.fill: #FFFFFF@2%
+    card.fill: #2D3036
+    lanes.fill: #000000@12%
   }
 }

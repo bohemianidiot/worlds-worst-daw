@@ -487,3 +487,6 @@ Stephen, passed on by the conductor's chat: "ofc you can add fonts". So the app 
 
 ## 2026-12-29 — A click on a clip moves the edit cursor, and Loop takes the selection
 Both are Stephen's playtest of 2026-12-27, changes of mind on editing.md 12.4 and the Loop button. The cursor is where the next paste goes, so it follows every plain click in the lanes. Turning Loop on goes round what's selected, with the button as with Ctrl/Cmd+L; the range it had is used only with nothing selected. While the computer keyboard plays notes, no single key is a shortcut.
+
+## 2026-12-29 — One accent a theme, and clips in their track's colour (DRAFT)
+The shipped themes are retuned (graphics.md, "The shipped themes"). Lava and Signal gave each panel an accent of its own, so colour no longer said what was on; now each theme has one, but for orange in Lava's Devices and the phosphor on Terminal's screens. Graphite coloured clips by type; now a clip is its track's colour, as in the other seven. Porcelain gets the colour decided on 2026-12-23, and its dark mode stays the same material instead of turning to glass. Rejected: keeping the old look as extra themes, which would leave two of each to choose between.

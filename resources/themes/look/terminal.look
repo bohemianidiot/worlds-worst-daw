@@ -4,8 +4,9 @@ mode: light
 let amber = #FFB000
 let green = #2BC45E
 let red = #FF4A3A
+let phosphor = #39FF7A
 
-accent: #39FF7A
+accent: #0A6B34
 background: #8D9399
 corners: 0
 text.font: "IBM Plex Mono"
@@ -21,9 +22,9 @@ text.tracking: 4%
 accent.deep: mix(accent, #000000, 28%)
 accent.on: #07140C
 focus: accent@50%
-play: green
-record: red
-warning: amber
+play: #0A5A2B
+record: #97170F
+warning: #573600
 divider: #22262A
 menu.fill: #A8ADB2
 cables.style: straight
@@ -56,7 +57,7 @@ button {
   edge.dark: 0%
 }
 button.on {
-  fill: accent
+  fill: phosphor
   shape: pressed
   text: accent.on
   outline.color: #22262A
@@ -79,7 +80,7 @@ screen {
   fill: #07140C
   corners: 0
   shape: pressed
-  text: #39FF7A
+  text: phosphor
   outline.color: #22262A
   shadow.size: 2
   shadow.color: #000000@50%
@@ -187,9 +188,13 @@ session {
   shadow.lit: #FFFFFF@50%
 }
 in tracks, notes, audio, session {
+  accent: phosphor
+  play: phosphor
+  record: #FF7A66
+  warning: amber
   text.color: #39FF7A
   text.quiet: #2BD965
-  tracks: #39FF7A, #FFB000, #39FF7A, #7CFFB0, #FFB000
+  tracks: #39FF7A, #FFB000, #6FB4FF, #FF7A66, #C4FFD8
   effects.scanlines: 25%
   text.faint: #1FA84C
   effects.bloom: 35%

@@ -16,14 +16,14 @@ text.color: #ECEAE3
 text.quiet: #9A9B98
 tracks: #ECEAE3, #F08A24, #3BA7F0, #9277F2, #45D483
 background.lights: light(92%, 95%, 75%, orange@13%), light(5%, 0%, 70%, blue@9%)
-text.faint: #6A6C70
+text.faint: #7D8084
 text.off: text.faint@60%
 text.case: uppercase
 text.tracking: 8%
 accent.on: #050607
 focus: accent@50%
 divider: #FFFFFF@10%
-menu.fill: #FFFFFF@3%
+menu.fill: #101316
 background.grain: 5%
 effects.bloom: 30%
 cables.style: curve
@@ -31,7 +31,7 @@ cables.colors: orange, blue, violet, green
 cables.glow: 60%
 cables.sag: 40
 panel {
-  fill: #FFFFFF@2%
+  fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
   outline.color: #FFFFFF@8%
   marks: brackets
   marks.color: text.color@75%
@@ -98,9 +98,10 @@ grid {
   bars: #FFFFFF@9%
 }
 loop {
-  color: accent@45%
+  color: accent@22%
   off: #FFFFFF@18%
 }
+position.text: orange
 playhead.color: orange
 meter {
   color: #ECEAE3
@@ -125,13 +126,13 @@ step {
   dot: text.quiet
 }
 switch.knob: text.color
-transport.fill: #FFFFFF@2%
-tracks.fill: #FFFFFF@2%
-mixer.fill: #FFFFFF@2%
-beat.fill: #FFFFFF@2%
-notes.fill: #FFFFFF@2%
-audio.fill: #FFFFFF@2%
-session.fill: #FFFFFF@2%
+transport.fill: #0A0C0E
+tracks.fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
+mixer.fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
+beat.fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
+notes.fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
+audio.fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
+session.fill: #0A0C0E, light(100%, 100%, 85%, orange@11%), light(0%, 0%, 75%, blue@10%)
 in mixer {
   card {
     fill: #FFFFFF@3%

@@ -1,6 +1,6 @@
 # Theme (roadmap 1.3–1.4)
 
-> **Being replaced (2026-12-26).** The new design is [graphics.md](graphics.md); read that first, and build from it. This page says what the app does until graphics.md's steps are ticked; what is kept from it is listed there.
+> **History (since 2026-12-29).** The app no longer works this way: [graphics.md](graphics.md) is the spec for themes, the Look panel, containers and drawing cost. Kept for the reasons and research behind what was carried over, which graphics.md lists under "What is kept". Don't build from it.
 
 Extended by [theme-engine.md](theme-engine.md) (format 2: materials, zones, post effects, Appearance page; roadmap 11.4–11.8). This file stays true for everything that one doesn't change.
 

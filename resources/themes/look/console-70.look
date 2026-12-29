@@ -5,7 +5,7 @@ let amber = #E59A1A
 let green = #3F9E5A
 let red = #E0382E
 
-accent: #FF5B14
+accent: #E84C08
 background: #BFBBB3
 corners: 6
 text.size: 91.7%
@@ -14,14 +14,14 @@ gap: 6
 text.color: #262624
 text.quiet: #55524C
 light.angle: -20
-tracks: #FF5B14, #262624, #8E8A82, #E0382E, #B9B5AD
+tracks: #E8581C, #3E7F78, #D29A1E, #8F5230, #74833C
 text.faint: #6F6B64
 text.off: text.faint@60%
 accent.deep: mix(accent, #000000, 28%)
 focus: accent@50%
-play: green
-record: red
-warning: amber
+play: #23703C
+record: #B52219
+warning: #7A4600
 divider: #A9A59D
 menu.fill: #D2CFC8
 background.gradient: gradient(160, #C9C5BD, #AEAAA2)
@@ -199,7 +199,10 @@ session {
 in tracks, notes, audio, session {
   text.color: #F1ECE3
   text.quiet: #A9A39A
-  tracks: #FF6A2A, #F1ECE3, #E0382E, #FFB23A, #A9A39A
+  tracks: #FF6A2A, #62AFA6, #F2B53A, #C98658, #A9BA62
+  play: #5CC47E
+  record: #FF6A5E
+  warning: #FFB23A
   text.faint: #857F76
   divider: #FFFFFF@12%
   card {
@@ -221,7 +224,7 @@ in tracks, notes, audio, session {
     shape: flat
   }
   clip {
-    opacity: 22%
+    opacity: 34%
     lines: #FF6A2A
   }
   lanes.fill: #FFFFFF@2%

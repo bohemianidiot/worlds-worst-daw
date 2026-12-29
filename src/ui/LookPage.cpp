@@ -23,8 +23,8 @@ juce::String noteFor (const juce::String& theme)
         { "Console 70", "Warm grey hardware with orange keys." },
         { "Lava", "Glass over slow coloured light." },
         { "Orbit", "Black and square, with thin bright lines." },
-        { "Porcelain", "Soft, light, one material." },
-        { "Signal", "Black, round, and loud colours that glow." },
+        { "Porcelain", "Soft and light, one material, coloured tracks." },
+        { "Signal", "Black and round, with one loud lime." },
         { "Terminal", "Beige plastic and a green screen." } };
     const auto found = notes.find (theme);
     return found != notes.end() ? found->second : "Yours.";

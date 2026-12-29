@@ -7,7 +7,8 @@ namespace
 {
 using namespace wwd::look;
 
-/** One shipped theme: its .look file, and its old JSON read back into the language, both look as the JSON did. */
+/** One shipped theme: its .look file can be read everywhere, in both modes; and its JSON from before, which a theme of
+    yours may rest on, still looks as it did once it's lines. */
 class ShippedLookTest final : public juce::UnitTest
 {
 public:
@@ -27,11 +28,43 @@ public:
             return Sheet();
         };
 
-        beginTest (name + " looks as it did");
-        std::vector<juce::String> texts { sheet (name).text };
-        expect (texts[0].isNotEmpty());
+        beginTest (name + " has no problems and can be read, dark and light");
+        for (const juce::String mode : { "dark", "light" })
+        {
+            std::vector<Sheet> sheets { sheet ("Graphite") };
+            if (name != "Graphite")
+                sheets.push_back (sheet (name));
+            sheets.push_back (read ("mode: " + mode));
+            sheets.back().mine = true;
+            const Look look (std::move (sheets));
+            expect (look.isDark() == (mode == "dark"));
+            for (const auto& list : look.problems())
+                for (const auto& p : list)
+                    expect (false, mode + ": " + p.shown());
+            const auto painted = paint (look);
+            const auto resolved = wwd::resolveMerged (painted.window, painted.zones);
+            expect (resolved.problems.isEmpty(), resolved.problems.joinIntoString ("; "));
+            const auto text = wwd::readability (resolved);
+            expect (text.passes(), mode + ": text at " + juce::String (text.ratio, 2) + " in " + wwd::zoneKey (text.zone));
+            for (size_t i = 0; i < wwd::themedZones.size(); ++i)
+            {
+                const auto& t = resolved.zones[i];
+                const auto panel = wwd::over (t.roles.surface, t.background.base);
+                const auto say = [&] (const juce::String& what, juce::Colour c, double least)
+                {
+                    const auto ratio = wwd::contrastRatio (wwd::over (c, panel), panel);
+                    expect (ratio >= least, mode + ", " + wwd::zoneKey (wwd::themedZones[i]) + ": " + what + " at " + juce::String (ratio, 2));
+                };
+                say ("accent", t.roles.accent, 2.5);
+                say ("warning", t.roles.stateWarning, 3.0);
+                say ("play", t.roles.statePlay, 3.0);
+                say ("record", t.roles.stateRecord, 3.0);
+            }
+        }
+
+        beginTest (name + " from before .look files looks as it did");
         juce::StringArray problems;
-        texts.push_back (fromOld (chain, {}, name == "Graphite" ? "Mine" : name, sheet ("Graphite"), problems));
+        const auto text = fromOld (chain, {}, name == "Graphite" ? "Mine" : name, sheet ("Graphite"), problems);
         expect (problems.isEmpty(), problems.joinIntoString ("; "));
 
         const auto usual = wwd::resolveTheme (chain).theme.dark;
@@ -40,37 +73,30 @@ public:
             auto draft = juce::var (new juce::DynamicObject());
             const auto other = usual != (mode == "dark");
             const auto own = chain.back().json["variants"][mode.toRawUTF8()].getDynamicObject() != nullptr;
-            if (other && own) draft.getDynamicObject()->setProperty ("variant", mode);
-            else if (other)   wwd::themeJson::set (draft, "adjust/flip", true);
-            const auto before = wwd::resolveTheme (chain, draft);
-
-            for (const auto& text : texts)
+            std::vector<Sheet> sheets { sheet ("Graphite"), read (text) };
+            if (other)
             {
-                const auto isRoot = name == "Graphite" && &text == &texts[0];
-                std::vector<Sheet> sheets;
-                if (! isRoot)
-                    sheets.push_back (sheet ("Graphite"));
-                sheets.push_back (read (text));
-                if (other)
-                {
-                    sheets.push_back (read ("mode: " + mode));
-                    sheets.back().mine = true;
-                }
-                const Look look (std::move (sheets));
-                expect (look.isDark() == (mode == "dark"));
-                expect (look.isNative() == (! other || own));
-                for (const auto& list : look.problems())
-                    for (const auto& p : list)
-                        expect (false, p.shown());
-                const auto painted = paint (look);
-                const auto after = wwd::resolveMerged (painted.window, painted.zones);
-                expect (after.problems.isEmpty(), after.problems.joinIntoString ("; "));
-                const auto say = [&] (const juce::String& where, const juce::StringArray& list)
-                { expect (list.isEmpty(), (&text == &texts[0] ? "shipped, " : "converted, ") + mode + ", " + where + ": " + list.joinIntoString ("; ")); };
-                say ("window", differences (before.theme, after.theme, other && ! own));
-                for (size_t i = 0; i < wwd::themedZones.size(); ++i)
-                    say (wwd::zoneKey (wwd::themedZones[i]), differences (before.zones[i], after.zones[i], other && ! own));
+                draft.getDynamicObject()->setProperty ("variant", mode);
+                sheets.push_back (read ("mode: " + mode));
+                sheets.back().mine = true;
             }
+            const Look look (std::move (sheets));
+            expect (look.isDark() == (mode == "dark"));
+            expect (look.isNative() == (! other || own));
+            for (const auto& list : look.problems())
+                for (const auto& p : list)
+                    expect (false, p.shown());
+            const auto painted = paint (look);
+            const auto after = wwd::resolveMerged (painted.window, painted.zones);
+            expect (after.problems.isEmpty(), after.problems.joinIntoString ("; "));
+            if (other && ! own)
+                continue;   // a mode it wasn't made for is worked out anew ("The other mode")
+            const auto before = wwd::resolveTheme (chain, draft);
+            const auto say = [&] (const juce::String& where, const juce::StringArray& list)
+            { expect (list.isEmpty(), mode + ", " + where + ": " + list.joinIntoString ("; ")); };
+            say ("window", differences (before.theme, after.theme));
+            for (size_t i = 0; i < wwd::themedZones.size(); ++i)
+                say (wwd::zoneKey (wwd::themedZones[i]), differences (before.zones[i], after.zones[i]));
         }
     }
 
@@ -78,7 +104,7 @@ private:
     const juce::String name;
 
     /** What differs between two themes in what components draw with, in words. */
-    static juce::StringArray differences (const wwd::Theme& a, const wwd::Theme& b, bool turned)
+    static juce::StringArray differences (const wwd::Theme& a, const wwd::Theme& b)
     {
         juce::StringArray out;
         const auto colour = [&] (const juce::String& what, juce::Colour x, juce::Colour y)
@@ -126,8 +152,6 @@ private:
             number (n + " text", text (x), text (y));
             if (x.text && y.text)
                 colour (n + " text colour", x.text->colour, y.text->colour);
-            if (turned)   // the old way also turned a lit edge dark; now it stays lit
-                return;
             const auto side = [] (const wwd::Material& m, bool top)
             { const auto c = m.edge ? (top ? m.edge->top : m.edge->bottom) : std::nullopt; return c ? c->approx() : juce::Colour(); };
             colour (n + " top edge", side (x, true), side (y, true));
@@ -138,7 +162,7 @@ private:
 #define ROLE(r) colour (#r, a.roles.r, b.roles.r)
         ROLE (textPrimary); ROLE (textMuted); ROLE (textFaint); ROLE (textDisabled); ROLE (accent); ROLE (accentDeep); ROLE (accentOn); ROLE (focus);
         ROLE (statePlay); ROLE (stateRecord); ROLE (stateWarning); ROLE (meterOk); ROLE (meterHot); ROLE (meterClip); ROLE (meterPeakHold); ROLE (switchKnob);
-        ROLE (knobTrack); ROLE (playhead); ROLE (clipFill); ROLE (clipMidiFill); ROLE (clipWave); ROLE (clipName); ROLE (clipFade); ROLE (clipGain); if (! turned) { ROLE (trackLane); }
+        ROLE (knobTrack); ROLE (playhead); ROLE (clipFill); ROLE (clipMidiFill); ROLE (clipWave); ROLE (clipName); ROLE (clipFade); ROLE (clipGain); ROLE (trackLane);
         ROLE (trackAudio); ROLE (trackMidi); ROLE (grid); ROLE (gridBar); ROLE (selectionBox); ROLE (rulerLoop); ROLE (rulerLoopOff); ROLE (beatStepOff);
         ROLE (beatStepOn); ROLE (beatStepShade); ROLE (beatValue); ROLE (beatWave); ROLE (automationLine); ROLE (automationPoint); ROLE (automationOff);
         ROLE (notesRowBlack); ROLE (notesRowScale); ROLE (notesRowRoot); ROLE (notesOutside); ROLE (notesKey); ROLE (notesKeyBlack); ROLE (notesRoot);
@@ -354,6 +378,17 @@ public:
             expectEquals (text ("accent"), juce::String ("#FF3D9A"));
             expectEquals (text ("card.outline.color"), juce::String ("#FFFFFF@10%"));
             expectEquals (text ("button.fill"), juce::String ("#303030"), "yours is what you said");
+            expectEquals (text ("keys.white"), juce::String ("#D9DBDF"), "white keys stay white");
+        }
+        {   // a pale accent or warning is made to show on white
+            auto sheets = theme ("mode: dark\nbackground: #000000\naccent: #C6FF3D\nwarning: #E3B341");
+            sheets.push_back (read ("mode: light"));
+            sheets.back().mine = true;
+            const Look l (std::move (sheets));
+            const auto painted = paint (l);
+            const auto t = wwd::resolveMerged (painted.window, painted.zones).theme;
+            for (auto c : { t.roles.accent, t.roles.stateWarning })
+                expect (wwd::contrastRatio (c, wwd::over (t.roles.surface, t.background.base)) >= 3.0, c.toString());
         }
         {   // on top of a theme made for both modes, only the child's greys turn
             std::vector<Sheet> sheets { shipped().front(), read ("theme \"Child\" from Graphite\ncard.fill: #202020"), read ("mode: light") };

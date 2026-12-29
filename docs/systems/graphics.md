@@ -1,6 +1,6 @@
 # Graphics: themes, the Look panel, containers and drawing cost
 
-Status: **designed 2026-12-26; steps 5.1 to 5.5 built** (away week). Sessions 5 and 6 build it ([away-week.md](../handoffs/away-week.md)). It replaces [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) as the place to look; until a step below is ticked, those still say what the app does. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
+Status: **designed 2026-12-26; built but for packs (6.4)** (away week, [away-week.md](../handoffs/away-week.md)). [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) are history. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
 
 ## Purpose
 Today's style system can do almost anything, and that is how it presents itself: 89 rows on one page, 32 more on a second tab for whatever you click, and JSON on disk for the rest. Stephen calls it clunky, overbearing, spread out and confusing. It was built before most of the app, so the app's views also each solve corners, padding and shadows their own way, and it shows, Porcelain most of all.
@@ -124,9 +124,28 @@ How today's were counted (AppearancePage.cpp, 2026-12-26): 77 rows in `buildSett
 ### Fonts
 Decided 2026-12-27 (decisions.md); which ones, and which theme has which, is DRAFT.
 - **Eleven families come with the app,** all under the Open Font License, unchanged from their makers, each with its `OFL.txt` beside it in `resources/fonts/` (Git LFS): Atkinson Hyperlegible, Barlow, Chakra Petch, IBM Plex Mono, IBM Plex Sans, Inter, JetBrains Mono, Space Grotesk, Varela Round, VT323, Zilla Slab. Varela Round and VT323 have one weight, so their headings aren't stronger.
-- **The themes' own:** Graphite IBM Plex Sans and Plex Mono; Calm Atkinson Hyperlegible; Console 70 Barlow; Lava and Signal Space Grotesk; Orbit Chakra Petch; Porcelain Varela Round; Terminal IBM Plex Mono. None needs a font of Windows' any more, so they look the same on the Mac.
+- **The themes' own:** Graphite IBM Plex Sans and Plex Mono; Calm Atkinson Hyperlegible; Console 70 Barlow; Lava and Signal Space Grotesk; Orbit Chakra Petch; Porcelain Varela Round; Terminal IBM Plex Mono. Numbers in Lava and Signal are JetBrains Mono: a font for numbers needs digits of one width, or a running position shivers. Of the eleven, that's Varela Round, both Plexes, JetBrains Mono and VT323. None needs a font of Windows' any more, so they look the same on the Mac.
 - **The list** (`src/ui/FontList`) is a popover beside the row: every font there is, each name in itself, with a search. *With the app*, *Loaded by you*, *Only on this computer* (a song or theme on another computer won't have those). A click tries a font and leaves the list open; closing it makes one step for Undo. *Load a font file…* copies the file into the fonts folder.
 - **Later:** Google Fonts from inside the app.
+
+### The shipped themes
+Retuned 2026-12-29 (6.5), each judged on the arrangement, mixer, notes and devices before and after. All of it **DRAFT**. Three rules, with the exceptions named:
+- **One accent.** It says what's on, selected or yours to move. Panels don't each bring their own. (Lava's Devices are orange; Terminal's screens use the phosphor where its case uses dark green.)
+- **A clip is its track's colour,** filled enough to tell tracks apart from across the room, with its notes or waveform in near-white or near-black on it. (Orbit's stay faint, 14 %, with a coloured edge: it's a theme of lines.)
+- **What's on is filled,** with writing that reads on it.
+
+| Theme | What it is now |
+| --- | --- |
+| Graphite | Plain and docked, teal. Clips were coloured by type; now each is its track's |
+| Calm | Graphite with larger letters and soft colours, clips at half strength |
+| Porcelain | One pale clay with soft shadows, a blue accent and five coloured tracks (was all greys). Dark mode is the same clay, dark; it was glass over lights, which was another theme |
+| Lava | Glass over slow light, magenta throughout, orange in Devices only (was a colour a panel). Screens are darker, so notes stand out. Its light mode is its own |
+| Signal | Black and round, one lime (was an accent a panel), and only the position lit |
+| Orbit | Black and square with thin lines. Panels are solid with a faint light in two corners; floating ones let the notes under them through |
+| Console 70 | Cream hardware, orange, and tracks in orange, teal, mustard, brown and olive |
+| Terminal | Grey case with dark green on it, phosphor green on the screens only |
+
+Every theme passes in both modes, on every panel: text at the readability limits, the accent at 2.5:1, play, record and warning at 3:1 (`ShippedLookTest`). Known: Orbit's first track, near-white, almost vanishes when Orbit is turned to light.
 
 ### The code
 **Code** opens beside the Look panel: *Your changes* (editable) and the theme itself (read-only if it came with the app). It is live both ways: a control writes its line and the line lights up; a line you type moves the control. Any editor works too: files reload when saved.
@@ -200,7 +219,7 @@ Where the build differs from the design:
 - **Rare settings.** About 30 window settings and 11 for surfaces are found by search or in code only (`Tier::rare`), such as `edge.side`, `marks.size` and `cables.sag`. Today's themes use them. The counts in the table of depths are without these.
 - **Shape has a sixth word, `pressed`** (a bevel turned inwards), which Terminal is made of.
 - **Who follows whom,** where today's look needed it: `tab.on` follows `field`; `rack` and `chain` follow `panel`; `scene` follows `button`; `cap` follows `button`; `header.on` is a colour of its own. There is no `tab`, since tabs that aren't open are plain words.
-- **A theme without a `when` for the other mode** has its greys turned over, as before, but a lit edge now stays lit. The old way turned highlights black.
+- **A theme without a `when` for the other mode** has its greys turned over, as before, but a lit edge now stays lit. The old way turned highlights black. Piano keys stay white and black. The accent and the play, record and warning colours are moved towards white or black where they'd be under 3:1 on the panel they're on, also an accent you picked yourself (the swatch shows your pick). A part that names the accent for itself isn't moved yet, such as Signal's playhead, curves and meters (14-look.md). A theme with its own `when` for that mode is taken at its word.
 - **A theme from another that has both modes,** and says nothing of its own for one, has only its own greys turned over there.
 - **`let` stands outside the `{ }`:** a name is the same everywhere. A second `let` with the same name replaces the first.
 - **Limits, since a file can come from anyone:** 60 brackets or names inside each other, and 1,000 characters for one mixed colour. Past those it's a problem on that line, like any other.
@@ -392,4 +411,4 @@ Each is a commit that leaves the app working.
 - [x] 6.2 **Everything** (built 2026-12-29)**:** search, *Pick a part*, the inspector, and *Style…* back in right-click menus.
 - [x] 6.3 **Code** (built 2026-12-29)**:** live editor, problems, completion, the reference.
 - [ ] 6.4 **Packs.**
-- [ ] 6.5 **Themes retuned,** Porcelain with colour (decided 2026-12-23), each inside its limits. CLAUDE.md's "Every new visual is a style" and `docs/systems/README.md`'s Styles row pointed here, the three old specs marked as history.
+- [x] 6.5 **Themes retuned** (built 2026-12-29, "The shipped themes")**,** Porcelain with colour (decided 2026-12-23). The retune adds no drawing cost, but Lava and Terminal still miss 4 ms while playing (5.4 and 5.5), and Lava and Orbit in Notes (6.0 and 4.1): 14-look.md, "After 6.5". `docs/systems/README.md`'s Styles row points here and the three old specs are marked as history. *Still to do, with Stephen's yes:* CLAUDE.md's "Every new visual is a style" still names the old Style tab and theme-engine.md.

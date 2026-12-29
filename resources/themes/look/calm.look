@@ -29,7 +29,7 @@ screen {
   guides: no
 }
 knob.outline.color: #39404A
-clip.name: #F7F8FA
+clip.opacity: 50%
 lanes.fill: #000000@12.5%
 grid {
   lines: none
