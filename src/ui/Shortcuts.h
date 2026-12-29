@@ -4,6 +4,9 @@
 
 namespace wwd
 {
+/** A key as the app names it. On a Mac, the keys a MacBook hasn't got say how to press them: "home (Fn+Left)". */
+juce::String keyText (const juce::KeyPress&);
+
 /** The keys that run each action (docs/systems/actions.md "The shortcut editor"): the defaults, and what the user changed.
     Kept by the action's id, so a new action in the list moves nothing, and a changed default reaches everyone who hadn't
     changed that action. Says when it changes. */

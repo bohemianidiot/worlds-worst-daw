@@ -46,6 +46,7 @@ public:
     std::set<juce::String> floatOnly;
     /** The keys pop-out windows pass on to the app's commands. */
     juce::KeyListener* shortcuts = nullptr;
+    juce::KeyListener* computerKeyboard = nullptr;   // asked before them
     /** Esc: cancels a drag, else puts a maximised panel back. The main window and pop-outs listen through it. */
     juce::KeyListener& escapeKey() { return escape; }
 

@@ -13,6 +13,8 @@ std::optional<int> semitoneOf (juce::juce_wchar c)
     return std::nullopt;
 }
 
+bool isTaken (juce::juce_wchar c) { return c > ' ' && c < 127; }
+
 Control controlOf (juce::juce_wchar c)
 {
     switch (juce::CharacterFunctions::toUpperCase (c))

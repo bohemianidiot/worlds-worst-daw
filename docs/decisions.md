@@ -484,3 +484,6 @@ Step 5.4 has the language, its table of settings and the eight themes in it, tes
 
 ## 2026-12-27 — Fonts come with the app; Google Fonts from inside it, later
 Stephen, passed on by the conductor's chat: "ofc you can add fonts". So the app brings about 6 to 10 families under the Open Font License, each with its licence file beside it and listed with the other third-party licences. Which ones is DRAFT. Stephen would also love to use Google Fonts but calls it "a can of worms": browsing and downloading them from inside the app is a later step, not built now.
+
+## 2026-12-29 — A click on a clip moves the edit cursor, and Loop takes the selection
+Both are Stephen's playtest of 2026-12-27, changes of mind on editing.md 12.4 and the Loop button. The cursor is where the next paste goes, so it follows every plain click in the lanes. Turning Loop on goes round what's selected, with the button as with Ctrl/Cmd+L; the range it had is used only with nothing selected. While the computer keyboard plays notes, no single key is a shortcut.

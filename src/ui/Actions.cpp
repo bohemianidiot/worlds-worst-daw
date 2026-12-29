@@ -40,7 +40,7 @@ std::vector<ActionInfo> makeList()
         { "clip.edit", "Edit clip", "Clip", "Opens the selected clip in the Notes panel (a beat clip in the Beat view, an audio clip in the Audio panel)",
           { key (juce::KeyPress::returnKey) } },
         { "clip.loop", "Repeat clips", "Clip", "Turns Repeat on or off for the selected clips: on, a clip plays its content again and again to its end", { key ('l', ctrl | shift) } },
-        { "clip.loopPlayback", "Loop it", "Clip", "Play goes round what's selected: the time, the clips or the notes. Again turns the loop off", { key ('l', ctrl) } },
+        { "clip.loopPlayback", "Loop playback", "Clip", "Play goes round what's selected: the time, the clips or the notes. Again turns the loop off", { key ('l', ctrl) } },
         { "clip.followTempo", "Follow tempo", "Clip", "The selected audio clips keep to the song's tempo at their own pitch, or play at their own speed", {} },
         { "clip.halfTempo", "Half its tempo", "Clip", "The sound was made at half the tempo it's set to: it plays twice as fast", {} },
         { "clip.doubleTempo", "Double its tempo", "Clip", "The sound was made at double the tempo it's set to: it plays half as fast", {} },

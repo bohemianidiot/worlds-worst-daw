@@ -151,7 +151,7 @@ public:
         actions.shortcutOf = [this] (const juce::String& id)
         {
             const auto keys = commandManager.getKeyMappings()->getKeyPressesAssignedToCommand (commandOf (id));
-            return keys.isEmpty() ? juce::String() : keys.getFirst().getTextDescriptionWithIcons();
+            return keys.isEmpty() ? juce::String() : wwd::keyText (keys.getFirst());
         };
         actions.keysOf = [this] (const juce::String& id)
         {
@@ -191,6 +191,7 @@ public:
         commandManager.setFirstCommandTarget (this);
         setApplicationCommandManagerToWatch (&commandManager);
         dockHost.shortcuts = getKeyMappings();
+        dockHost.computerKeyboard = &computerKeyboard;
         addChildComponent (palette);
 
         addAndMakeVisible (menuPanel);
@@ -287,7 +288,16 @@ public:
         steps->push_back ([this, onShown]
         {
             palette.close();
-            onShown();
+            // While the computer keyboard is on, a letter is a note and not its shortcut (here L, the loop).
+            const auto& looping = session->song.getEdit().getTransport().looping;
+            const auto was = looping.get();
+            computerKeyboard.setEnabled (true, true);
+            const auto taken = getPeer()->handleKeyPress ('L', 'l');
+            computerKeyboard.setEnabled (false);
+            if (taken && looping.get() == was)
+                onShown();
+            else
+                std::cerr << "The computer keyboard let a shortcut have its key." << std::endl;
             juce::JUCEApplication::getInstance()->systemRequestedQuit();
         });
         runSteps (steps, 0, 100);
@@ -675,17 +685,16 @@ private:
             if (const auto picked = session->selection.getRange(); picked.has_value() && ! picked->isCursor())
                 return picked->time;
             const auto chosen = clips();
-            if (chosen.isEmpty())
+            if (chosen.isEmpty() || wwd::isCell (*chosen.getFirst()))   // a cell loops by itself, off the timeline
                 return {};
             auto range = chosen.getFirst()->getEditTimeRange();
             for (auto* clip : chosen)
                 range = range.getUnionWith (clip->getEditTimeRange());
             return range;
         };
-        a.handle ("clip.loopPlayback", [edit, toLoop] { wwd::toggleLoopOver (edit(), toLoop()); }, [this, clips, hasClips]
+        a.handle ("clip.loopPlayback", [edit, toLoop] { wwd::toggleLoopOver (edit(), toLoop()); }, [toLoop]
         {
-            const auto picked = session != nullptr ? session->selection.getRange() : std::nullopt;
-            return (hasClips() && ! wwd::isCell (*clips().getFirst())) || (picked.has_value() && ! picked->isCursor());
+            return ! toLoop().isEmpty();
         }, [this, edit, toLoop] { return session != nullptr && wwd::loopsOver (edit(), toLoop()); });
         const auto chanceClips = [this, clips]
         {
@@ -1029,7 +1038,7 @@ private:
         a.handle ("transport.play", [this] { session->transport.togglePlay(); });
         a.handle ("transport.goToStart", [this] { session->transport.jumpTo ({}); });
         a.handle ("transport.record", [this] { session->transport.toggleRecord(); });
-        a.handle ("transport.loop", [edit] { wwd::toggleLoop (edit()); }, nullptr,
+        a.handle ("transport.loop", [edit, toLoop] { wwd::toggleLoop (edit(), toLoop()); }, nullptr,
                   [this, edit] { return session != nullptr && edit().getTransport().looping.get(); });
         const auto recorder = [this]() -> wwd::Recorder& { return session->song.getRecorder(); };
         const auto notRecording = [this, edit] { return session != nullptr && ! wwd::isAnythingRecording (edit()); };
@@ -1858,9 +1867,9 @@ public:
 
         // On the window, not the content: keys travel up from whatever has focus, and land on the
         // window itself when nothing does, so shortcuts work either way.
-        addKeyListener (&content->getComputerKeyboard());   // before the shortcuts: while on, its letters are notes
         addKeyListener (content->getKeyMappings());
         addKeyListener (&content->getEscapeKey());   // cancels a panel drag, puts a maximised panel back
+        addKeyListener (&content->getComputerKeyboard());   // last, as JUCE asks the last added first: while on, letters are notes
         setResizable (true, false);
         const auto& t = wwd::ThemeLookAndFeel::theme (*this);
         centreWithSize (t.size.windowWidth, t.size.windowHeight);

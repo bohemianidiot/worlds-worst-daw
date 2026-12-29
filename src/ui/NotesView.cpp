@@ -115,7 +115,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         begin();
         setPlaysEarlyNotes (*clip, ! playsEarlyNotes (*clip));
     }, [editedClip] { return editedClip() != nullptr; }, [editedClip] { return editedClip() != nullptr && playsEarlyNotes (*editedClip()); });
-    // Loop it: play goes round the selection's span, else what the clip shows (the app's handler takes selected clips).
+    // Loop playback: play goes round the selection's span, else what the clip shows (the app's handler takes selected clips).
     const auto toLoop = [this]() -> te::TimeRange
     {
         if (source == nullptr)
@@ -130,6 +130,13 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         auto* edited = dynamic_cast<ClipNotes*> (source.get());
         return hasSource() && (edited == nullptr || ! isCell (edited->getClip()));   // a cell isn't on the timeline
     }, [this, toLoop] { return loopsOver (edit, toLoop()); });
+    handle ("transport.loop", [this, toLoop]   // selected notes or time, as the app's takes selected clips
+    {
+        auto* edited = dynamic_cast<ClipNotes*> (source.get());
+        const auto off = span().isEmpty() || (edited != nullptr && isCell (edited->getClip()));
+        toggleLoop (edit, off ? te::TimeRange() : toLoop());
+        repaint();
+    }, nullptr, [this] { return edit.getTransport().looping.get(); });
     // Loop clips here is the clip being edited's (clips.md).
     const auto looping = [this] { auto* clip = selection.getEditedClip(); return clip != nullptr && clip->canLoop() ? clip : nullptr; };
     handle ("clip.loop", [this, looping]

@@ -51,6 +51,7 @@ void ArrangementView::showClipMenu (te::Clip& clip)
 {
     // Actions on the selection, which the right-click put this clip in.
     juce::PopupMenu menu;
+    actions.addTo (menu, "edit.split", this);
     actions.addTo (menu, "clip.loopPlayback", this);
     if (clip.canLoop())   // the clip repeats (clips.md)
         actions.addTo (menu, "clip.loop", this);

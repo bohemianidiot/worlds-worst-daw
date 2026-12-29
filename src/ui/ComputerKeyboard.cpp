@@ -35,6 +35,8 @@ bool ComputerKeyboard::keyPressed (const juce::KeyPress& key, juce::Component*)
     if (! enabled || mods.isCtrlDown() || mods.isCommandDown() || mods.isAltDown())
         return false;
     const auto c = key.getTextCharacter();
+    if (! computerKeys::isTaken (c))
+        return false;
     if (const auto control = computerKeys::controlOf (c); control != computerKeys::Control::none)
     {
         octave = computerKeys::octaveAfter (octave, control);
@@ -44,7 +46,7 @@ bool ComputerKeyboard::keyPressed (const juce::KeyPress& key, juce::Component*)
     }
     const auto semitone = computerKeys::semitoneOf (c);
     if (! semitone)
-        return false;
+        return true;   // no note, and no shortcut either: a missed key mustn't change the tool
     const auto code = juce::CharacterFunctions::toUpperCase (c);
     if (held.contains ((int) code))
         return true;   // a held key repeating

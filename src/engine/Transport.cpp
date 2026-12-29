@@ -96,6 +96,11 @@ void toggleLoop (te::Edit& edit)
     edit.markAsChanged();   // not an undo step, but saved with the song (timeline.md "The loop")
 }
 
+void toggleLoop (te::Edit& edit, te::TimeRange selected)
+{
+    edit.getTransport().looping.get() || selected.isEmpty() ? toggleLoop (edit) : setLoop (edit, selected);
+}
+
 void setLoop (te::Edit& edit, te::TimeRange range)
 {
     if (isAnythingRecording (edit))

@@ -72,9 +72,12 @@ double tempoNow (te::Edit&);
     anything while recording. */
 void toggleLoop (te::Edit&);
 
+/** What the Loop button does: on, it goes round `selected`, or with nothing selected as above. */
+void toggleLoop (te::Edit&, te::TimeRange selected);
+
 /** Sets the loop range and turns Loop on. */
 void setLoop (te::Edit&, te::TimeRange);
-/** "Loop it" (timeline.md "The loop"): the loop goes round `range` and turns on; when it's there already, it turns off. */
+/** "Loop playback" (timeline.md "The loop"): the loop goes round `range` and turns on; when it's there already, it turns off. */
 void toggleLoopOver (te::Edit&, te::TimeRange);
 bool loopsOver (te::Edit&, te::TimeRange);
 } // namespace wwd

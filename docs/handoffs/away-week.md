@@ -28,8 +28,8 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | 6.1 built 2026-12-27 (the Look panel: Themes and Adjust), paused until 29 December. Next: Stephen's four notes, then 6.2; section 6, "Where 6.1 stands" |
-| P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | not started; **first when work resumes** |
-| P2 | Playtest fixes: the small ones (section P) | Sonnet | not started |
+| P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
+| P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | not started |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
@@ -189,11 +189,11 @@ Fix these before going on with section 6. Reproduce each first; if it turns out 
 3. *(built 2026-12-29, to playtest)* *Recording with Loop on, and pickups* (10-daily-driver.md).
 
 **P2, small ones:**
-1. *The loop should take in what's selected* and *The loop range's ends can't be dragged* (10-daily-driver.md, "Arrangement, for its revisit").
-2. *Selections and zones stay crisp* (14-look.md).
-3. Flicker in the maximised Beat panel (below; cause unknown: give up after a fair try and say what was ruled out).
-4. *Computer keyboard as MIDI: the piano keys beep* (10-daily-driver.md).
-5. **Split** on the clip menu, the clearer name for *Loop it*, a click on a clip moving the edit cursor, and Mac laptop shortcuts (10-daily-driver.md, "Arrangement, for its revisit").
+1. *(built 2026-12-29, to playtest)* *The loop should take in what's selected* and *The loop range's ends can't be dragged* (10-daily-driver.md, "Arrangement, for its revisit").
+2. *(built 2026-12-29, to playtest)* *Selections and zones stay crisp* (14-look.md).
+3. *(built 2026-12-29, to playtest on the Mac: a likely cause, found by reading, not seen)* Flicker in the maximised Beat panel (below).
+4. *(built 2026-12-29, to playtest)* *Computer keyboard as MIDI: the piano keys beep* (10-daily-driver.md).
+5. *(built 2026-12-29, to playtest)* **Split** on the clip menu, the clearer name for *Loop it*, a click on a clip moving the edit cursor, and Mac laptop shortcuts (10-daily-driver.md, "Arrangement, for its revisit").
 
 Everything else he noted that day (variations, the Audio panel, modulation targets, collapsing devices, the Session view, moving the playhead) is design work: it stays in its milestone.
 
@@ -207,7 +207,10 @@ Everything else he noted that day (variations, the Audio panel, modulation targe
 - *Porcelain* dark, *Beatmaking* workspace, the Beat panel filling the window: the top quarter (the first two or three rows of steps) flickers, drawn as broken horizontal strips; the toolbar, row names and *Properties* stay whole. Worse while the beat plays. Same build and Mac as the crash above (Low Power Mode on).
 - Only with the panel maximised. *Fewer effects* did not stop it: it then showed across about 5/8 of the width or a little more, no longer in the left fifth or so.
 - Not checked: another theme, or Windows.
-- Where to look first (a guess): how the step grid repaints while playing, and JUCE's Mac drawing (`juce_NSViewComponentPeer_mac.mm` sets `drawsAsynchronously`).
+- **Likely cause, fixed 2026-12-29; nobody has seen it on a Mac yet.** In dark *Porcelain* every panel is glass, so each is kept as a picture and only what changed is wiped and drawn again in it (`PanelPicture`). On the Mac JUCE hands that picture to the window uncopied and the system reads it after painting has returned, so it could show rows half wiped. It fits: the step rows change and flickered, the names and toolbar don't change and stayed whole; worse while playing, with a big panel and in Low Power Mode; *Fewer effects* keeps the picture. Now the Mac is handed a copy of the part being drawn (`platform::readsPicturesLater`). The same path run on Windows draws the same picture, apart from the meters.
+- **Ruled out:** the Beat panel's own painting (each row repaints whole, once a step, nothing half drawn), and Windows (its pictures are read in order).
+- **If it still flickers:** try *Graphite*, which keeps no pictures. If that's steady, look at `RenderCaches`; if not, at `drawsAsynchronously`.
+- The first guess was: how the step grid repaints while playing, and JUCE's Mac drawing (`juce_NSViewComponentPeer_mac.mm` sets `drawsAsynchronously`).
 
 ## 7. Tools
 Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a commit each. The research and reasons are there and in midi-tools.md; add to them only what you need.
@@ -254,6 +257,12 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **A pickup** (what you play in the count-in) is now kept and heard. Loud enough to count is -36 dBFS: does a breath or a chair set it off?
   3. **Punch from past the range** goes back one second (two beats at 120) before it. A bar instead?
   4. **To try:** a quiet and a loud pickup before a loop; punch over a vocal while the song plays, from before, inside and after the marked stretch, with Loop on too.
+- **Small fixes (29 December).**
+  1. **Loop on with something selected** moves the loop there, replacing a range you set by hand. With the Beat panel showing, Loop is already on for its clip, so press it twice, or Ctrl/Cmd+L once. Right, or only with Ctrl/Cmd+L?
+  2. **A click on a clip moves the edit cursor,** so copy then paste straight away puts the copy where you clicked, over the clip. Should paste go after what you copied?
+  3. **Split still cuts at the playhead.** Now that a click puts the cursor in a clip, should it cut there?
+  4. **To try on the Mac:** the Beat panel maximised in dark *Porcelain*, playing: does it still flicker? It's a likely fix that nobody has seen work.
+  5. **To try on the Mac:** the computer keyboard on, with the Notes panel in front: play D and E. No beep, and the tool stays.
 - **The look (session 3).** Open `prototypes/graphics-page/index.html`. Everything on it is a draft; these are the calls worth your eye:
   1. **The ten controls on *Adjust*.** Is one missing that you'd reach for, or one you never would?
   2. **Rounder or squarer?** Panels are 16 px in Porcelain (20 today), 18 in Lava (22 today), square in Graphite. Everything inside follows from that one number.

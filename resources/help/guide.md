@@ -20,7 +20,7 @@ The strip across the top plays and records.
 - {transport.punch} records only inside the loop range: press Record a little before it and play along. What was there outside the part you recorded stays.
 - {transport.recordAdds} puts the notes you record into the clip that's there, and you hear them the next time round. Beat tracks always do this.
 - {transport.capture} makes a clip of what you just played on the keys, even though you weren't recording. On a beat track it goes into the pattern.
-- {transport.loop} turns the loop on or off. Shift-drag on the ruler to choose the stretch, or select clips, time or notes and press {clip.loopPlayback}.
+- {transport.loop} turns the loop on, round the time, clips or notes you've selected, and off again. Shift-drag on the ruler to choose the stretch, or select clips, time or notes and press {clip.loopPlayback}.
 - {transport.metronome} turns the click on and off. The count-in list gives you bars of click before recording starts. What you play in them is kept, as a pickup before the take.
 - Type in the tempo (BPM) box to change the speed, and pick the time signature from the two lists beside it.
 
@@ -189,7 +189,7 @@ One strip per track, and Main (everything together) on the right.
 1. Close the Beat panel (the x on its header), so Play stops looping the pattern.
 2. Choose "+ Track", then "MIDI track", then "Keys" or "Synth" (or any instrument plugin you have).
 3. Turn a few of its knobs in the Devices panel. On Keys, Type changes the instrument.
-4. No MIDI keyboard? Turn on {options.computerKeyboard} in the Options menu: the A to ; keys play notes, and Z and X change octave. While it is on, those letters no longer work as shortcuts, so turn it off when you have finished playing.
+4. No MIDI keyboard? Turn on {options.computerKeyboard} in the Options menu: the A to ; keys play notes, and Z and X change octave. While it is on, no letter, number or sign works as a shortcut (Space, Delete and the arrows still do), so turn it off when you have finished playing.
 5. Choose a count-in, click Rec and play. Press {transport.play} to stop.
 6. Double-click the new clip. In the Notes panel, select all the notes and use {edit.quantize} if the timing wobbles. Add or fix notes by hand.
 

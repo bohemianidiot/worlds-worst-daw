@@ -359,6 +359,64 @@ public:
             expectWithinAbsoluteError (transport.getLoopRange().getEnd().inSeconds(), 12.0, 1e-9);
         }
 
+        beginTest ("Turning Loop on goes round what's selected, or its own range with nothing selected; on, it only turns off");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Loop on").getChildFile ("Loop on.wwdsong"));
+            auto& edit = song.getEdit();
+            const auto range = [] (double from, double to) { return te::TimeRange (te::TimePosition::fromSeconds (from), te::TimePosition::fromSeconds (to)); };
+            auto& transport = edit.getTransport();
+            wwd::setLoop (edit, range (1.0, 2.0));
+            wwd::toggleLoop (edit, range (4.0, 6.0));
+            expect (! transport.looping.get() && transport.getLoopRange() == range (1.0, 2.0));
+            wwd::toggleLoop (edit, range (4.0, 6.0));
+            expect (transport.looping.get() && transport.getLoopRange() == range (4.0, 6.0));
+            wwd::toggleLoop (edit, {});
+            wwd::toggleLoop (edit, {});
+            expect (transport.looping.get() && transport.getLoopRange() == range (4.0, 6.0));
+        }
+
+        beginTest ("A loop set while a view borrows it is the song's own: it stays, it's saved, and it outlives the view");
+        {
+            const auto file = t.folder.getChildFile ("Set meanwhile").getChildFile ("Set meanwhile.wwdsong");
+            const auto range = [] (double from, double to) { return te::TimeRange (te::TimePosition::fromSeconds (from), te::TimePosition::fromSeconds (to)); };
+            wwd::Song song (t.engine, file);
+            auto& edit = song.getEdit();
+            auto& transport = edit.getTransport();
+            const auto saved = [&]
+            {
+                expect (song.save());
+                const auto state = juce::ValueTree::fromXml (file.loadFileAsString()).getChildWithName (te::IDs::TRANSPORT);
+                return range (state[te::IDs::loopPoint1], state[te::IDs::loopPoint2]);
+            };
+            wwd::setLoop (edit, range (2.0, 6.0));
+            song.borrowLoop (range (10.0, 12.0));
+            wwd::setLoop (edit, range (4.0, 8.0));
+            expect (saved() == range (4.0, 8.0), "saved before the view next refreshes");
+            song.borrowLoop (range (10.0, 12.0));
+            expect (transport.getLoopRange() == range (4.0, 8.0) && transport.looping.get());
+            song.holdLoopOff (true);   // a jam
+            song.holdLoopOff (false);
+            song.borrowLoop (range (10.0, 12.0));
+            expect (transport.getLoopRange() == range (4.0, 8.0) && transport.looping.get());
+            song.returnLoop();
+            expect (transport.getLoopRange() == range (4.0, 8.0) && saved() == range (4.0, 8.0));
+
+            song.borrowLoop (range (10.0, 12.0));   // shown again, it borrows again
+            expect (transport.getLoopRange() == range (10.0, 12.0));
+            edit.getUndoManager().beginNewTransaction();
+            wwd::setTempoAt (edit, {}, 60.0);
+            expect (saved() != range (10.0, 12.0) && saved() != range (20.0, 24.0), "a tempo change isn't a loop set by hand");
+            song.borrowLoop (range (20.0, 24.0));   // the view follows its clip
+            wwd::undo (edit);
+            song.returnLoop();
+            expect (transport.getLoopRange().getStart().inSeconds() < 9.0, "nor is its undo");
+            wwd::setLoop (edit, range (2.0, 6.0));
+            song.borrowLoop (range (10.0, 12.0));
+            wwd::setLoop (edit, range (4.0, 8.0));
+            song.returnLoop();
+            expect (transport.getLoopRange() == range (4.0, 8.0), "set and closed before a refresh");
+        }
+
         beginTest ("The loop's on/off and range come back when a song reopens (timeline.md)");
         {
             const auto file = t.folder.getChildFile ("Looped").getChildFile ("Looped.wwdsong");

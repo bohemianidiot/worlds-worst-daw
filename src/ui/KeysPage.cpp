@@ -57,7 +57,7 @@ public:
         keys.setVisible (! row.isControl);
         juce::StringArray texts;
         for (const auto& key : page.shortcuts.keysOf (row.id))
-            texts.add (key.getTextDescriptionWithIcons());
+            texts.add (keyText (key));
         const auto waiting = page.waitingFor == row.id;
         keys.setButtonText (waiting ? "Press a key" : texts.isEmpty() ? "+" : texts.joinIntoString (", "));
         keys.setToggleState (waiting, juce::dontSendNotification);
@@ -235,7 +235,7 @@ bool KeysPage::keyPressed (const juce::KeyPress& key)
     const auto id = waitingFor;
     setWaitingFor ({});
     const auto loser = shortcuts.assign (id, key, beside);
-    const auto text = key.getTextDescriptionWithIcons();
+    const auto text = keyText (key);
     say (loser.isEmpty() ? text + " now runs " + nameOf (id) + "."
                          : text + " now runs " + nameOf (id) + ". It was " + nameOf (loser) + "'s" + (shortcuts.keysOf (loser).isEmpty() ? ", which has no key now." : "."));
     return true;
@@ -255,7 +255,7 @@ void KeysPage::showMenu (const Row& row, bool forMidi)
         const auto keys = shortcuts.keysOf (row.id);
         menu.addItem ("Add another key", [this, id = row.id] { waitForKey (id, true); });
         for (const auto& key : keys)
-            menu.addItem ("Take off " + key.getTextDescriptionWithIcons(), [this, id = row.id, key] { shortcuts.removeKey (id, key); });
+            menu.addItem ("Take off " + keyText (key), [this, id = row.id, key] { shortcuts.removeKey (id, key); });
         menu.addSeparator();
         menu.addItem ("Its default back", shortcuts.isChanged (row.id), false, [this, id = row.id] { shortcuts.reset (id); });
     }

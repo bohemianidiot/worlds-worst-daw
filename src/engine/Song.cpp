@@ -488,19 +488,47 @@ bool Song::hasUnsavedChanges() const
 
 void Song::borrowLoop (te::TimeRange range)
 {
-    auto& transport = edit->getTransport();
     if (loopHeldOff || isAnythingRecording (*edit))
         return;
     loopOwed = false;
+    keepLoopSetMeanwhile();
+    if (loopStays)
+        return;
+    auto& transport = edit->getTransport();
     if (! ownLoop.has_value())
     {
-        const auto own = transport.getLoopRange();
-        const auto& tempo = edit->tempoSequence;
-        ownLoop = Loop { { tempo.toBeats (own.getStart()), tempo.toBeats (own.getEnd()) }, transport.looping.get() };
+        putLoopAside();
         transport.looping = true;
     }
     if (transport.getLoopRange() != range)
         transport.setLoopRange (range);
+    lent = { range, edit->tempoSequence.toBeats (range) };
+}
+
+void Song::putLoopAside()
+{
+    auto& transport = edit->getTransport();
+    ownLoop = Loop { edit->tempoSequence.toBeats (transport.getLoopRange()), transport.looping.get() };
+}
+
+bool Song::loopSetMeanwhile() const
+{
+    if (! ownLoop.has_value() || loopHeldOff)
+        return false;
+    const auto now = edit->getTransport().getLoopRange();
+    const auto beats = edit->tempoSequence.toBeats (now);
+    const auto near = [] (double a, double b) { return std::abs (a - b) < 0.001; };
+    // Its beats or its seconds: a tempo change keeps the one or the other, and neither is a loop someone set.
+    return ! (near (now.getStart().inSeconds(), lent.time.getStart().inSeconds()) && near (now.getEnd().inSeconds(), lent.time.getEnd().inSeconds()))
+        && ! (near (beats.getStart().inBeats(), lent.beats.getStart().inBeats()) && near (beats.getEnd().inBeats(), lent.beats.getEnd().inBeats()));
+}
+
+void Song::keepLoopSetMeanwhile()
+{
+    if (! loopSetMeanwhile())
+        return;
+    ownLoop.reset();
+    loopStays = true;
 }
 
 te::TimeRange Song::ownLoopRange() const
@@ -520,18 +548,28 @@ void Song::holdLoopOff (bool off)
     {
         if (isAnythingRecording (*edit))   // changing the loop would end it
             return;
-        borrowLoop (transport.getLoopRange());
+        keepLoopSetMeanwhile();
+        if (! ownLoop.has_value())
+            putLoopAside();
         transport.setLoopRange (ownLoopRange());
         transport.looping = false;
         loopHeldOff = loopFollows = true;
         return;
     }
     ownLoop->beats = edit->tempoSequence.toBeats (transport.getLoopRange());   // what was set meanwhile is the song's
+    lent = { transport.getLoopRange(), ownLoop->beats };   // if a take keeps it from going back now, it isn't one set by hand
     loopHeldOff = false;
-    returnLoop();
+    putLoopBack();
 }
 
 void Song::returnLoop()
+{
+    keepLoopSetMeanwhile();
+    loopStays = false;   // the next view to show may borrow it again
+    putLoopBack();
+}
+
+void Song::putLoopBack()
 {
     if (! ownLoop.has_value() || loopHeldOff)
         return;
@@ -554,7 +592,7 @@ void Song::valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier& p
 
 void Song::putOwnLoop (juce::ValueTree state) const
 {
-    if (! ownLoop.has_value())
+    if (! ownLoop.has_value() || loopSetMeanwhile())
         return;
     auto transport = state.getOrCreateChildWithName (te::IDs::TRANSPORT, nullptr);
     const auto own = ownLoopRange();

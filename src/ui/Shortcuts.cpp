@@ -1,7 +1,20 @@
 #include "Shortcuts.h"
+#include "DragFeel.h"
 
 namespace wwd
 {
+juce::String keyText (const juce::KeyPress& key)
+{
+    auto text = key.getTextDescriptionWithIcons();
+    if (commandKey() == "Ctrl")
+        return text;   // not a Mac
+    for (const auto& [code, arrow] : { std::pair (juce::KeyPress::homeKey, "Left"), std::pair (juce::KeyPress::endKey, "Right"),
+                                       std::pair (juce::KeyPress::pageUpKey, "Up"), std::pair (juce::KeyPress::pageDownKey, "Down") })
+        if (key.isKeyCode (code))
+            text << " (Fn+" << arrow << ")";
+    return text;
+}
+
 juce::Array<juce::KeyPress> Shortcuts::keysOf (const juce::String& id) const
 {
     if (const auto it = changed.find (id); it != changed.end())

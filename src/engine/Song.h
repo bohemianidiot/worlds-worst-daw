@@ -93,7 +93,8 @@ public:
 
     /** A view borrows the transport's loop (the Beat view loops the beat clip it edits): the song's own loop is put
         aside (and the loop turned on) the first time, and the loop is set to `range`. Every save writes the song's own
-        loop, so a borrowed one never reaches the file. returnLoop() puts the song's own back. */
+        loop, so a borrowed one never reaches the file. returnLoop() puts the song's own back. A range set meanwhile
+        is the song's own from then on: it's left alone, and nothing borrows the loop until it's been returned. */
     void borrowLoop (te::TimeRange range);
     void returnLoop();
     /** While a jam is recorded: the loop is off, and views can't borrow it. Not while recording a take. */
@@ -152,7 +153,13 @@ private:
     bool loopHeldOff = false;
     bool loopFollows = false;      // from a hold until the loop is the song's again: turned on or off, that's the song's loop
     bool loopOwed = false;         // to be returned once the recording ends: changing the loop would end it
+    struct { te::TimeRange time; te::BeatRange beats; } lent;   // what the view borrowing it asked for
+    bool loopStays = false;        // set by hand while borrowed: not borrowed again till it's returned
     te::TimeRange ownLoopRange() const;   // where its bars are now; only while borrowed
+    void putLoopAside();
+    void putLoopBack();
+    bool loopSetMeanwhile() const;
+    void keepLoopSetMeanwhile();
 
     /** The song as a save writes it: asks every device for its settings, outside undo. */
     juce::String collect (const juce::String& mark, bool forAutosave = false);

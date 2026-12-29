@@ -410,6 +410,9 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
     if (const auto id = std::exchange (narrowsTo, {}); id.isValid() && ! e.mouseWasDraggedSinceMouseDown())
         if (auto* clip = te::findClipForID (edit, id))
             selection.selectClips ({ clip });
+    if (drag == Drag::move && ! e.mouseWasDraggedSinceMouseDown() && ! addsToSelection (e.mods))
+        if (auto* clip = te::findClipForID (edit, dragClip))   // a plain click puts the edit cursor there too
+            selection.selectRange (te::TimeRange::emptyRange (snapped (te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)))), { clip->getTrack() }, { clip });
     if (drag == Drag::move && outside.drop (timelineClips()))
         drag = Drag::none;
     // A clip dropped onto others replaces what it covers, as a new take does (same undo step as the drag).

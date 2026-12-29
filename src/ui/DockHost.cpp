@@ -700,7 +700,7 @@ void DockHost::syncWindows()
             window.reset();   // another tab shows now
         if (window == nullptr)
         {
-            window = std::make_unique<PopOutWindow> (*panel, onDisplays (p.bounds), std::initializer_list<juce::KeyListener*> { shortcuts, &escape });
+            window = std::make_unique<PopOutWindow> (*panel, onDisplays (p.bounds), std::initializer_list<juce::KeyListener*> { shortcuts, &escape, computerKeyboard });
             window->onClose = [this, key] { changeSoon (floatOnly.count (key) > 0 ? layout.close (key) : layout.dockBack (key)); };
             window->onMoved = [this, key] (juce::Rectangle<int> bounds)
             {

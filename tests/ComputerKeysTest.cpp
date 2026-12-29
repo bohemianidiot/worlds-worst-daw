@@ -26,6 +26,12 @@ public:
             expect (! ck::semitoneOf ('Q') && ! ck::semitoneOf ('1') && ! ck::semitoneOf (' '), "other keys play nothing");
         }
 
+        beginTest ("While on, it takes every key that types something but Space; Enter, Delete and the arrows keep working");
+        for (const auto c : { 'a', 'Q', 'n', '1', '?', ';' })
+            expect (ck::isTaken ((juce::juce_wchar) c), juce::String::charToString ((juce::juce_wchar) c));
+        for (const juce::juce_wchar c : { 0, 8, 9, 13, 27, 32, 127, 0xf702 })   // the last: Left, as a Mac types it
+            expect (! ck::isTaken (c), juce::String ((int) c));
+
         beginTest ("The octave and velocity keys move within their limits, and notes stay on the MIDI range");
         {
             expect (ck::controlOf ('z') == ck::Control::octaveDown && ck::controlOf ('X') == ck::Control::octaveUp);

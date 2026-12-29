@@ -29,10 +29,11 @@ namespace
 {
 namespace te = tracktion;
 
-juce::MouseEvent mouse (juce::Component& c, juce::Point<float> at, juce::Point<float> down, bool moved)
+juce::MouseEvent mouse (juce::Component& c, juce::Point<float> at, juce::Point<float> down, bool moved,
+                        juce::ModifierKeys mods = juce::ModifierKeys::leftButtonModifier)
 {
     const auto now = juce::Time::getCurrentTime();
-    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier,
+    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, mods,
                              0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, down, now, 1, moved);
 }
 
@@ -58,6 +59,7 @@ public:
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
         devicePictures (t);
         pinnedMain (t);
+        clipClicks (t);
         laneColours (t, lookAndFeel);
         tempoTags (t);
         pickedLast (t);
@@ -192,6 +194,53 @@ private:
             if (at.x > 100)   // in the lanes there's always a track there
                 expect (selection.getTrack() != nullptr, "the track under it instead");
         }
+    }
+
+    void clipClicks (wwd::test::TestEngine& t)
+    {
+        beginTest ("A click on a clip selects it and puts the edit cursor there; a Shift-click adds the clip alone");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Clicks").getChildFile ("Clicks.wwdsong"));
+        auto& edit = song.getEdit();
+        auto* track = wwd::addMidiTrack (edit, nullptr);
+        const auto clipAt = [&] (double from) { return wwd::addClip (*track, { te::TimePosition::fromSeconds (from), te::TimePosition::fromSeconds (from + 4.0) }); };
+        auto *first = clipAt (0.0), *second = clipAt (4.0);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::ClipClipboard clipboard;
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        view.setVisible (true);
+        view.setSize (900, 420);
+        watcher.flush();
+
+        // Where each clip is, found by clicking along the lanes' middles.
+        const auto click = [&] (juce::Point<float> at, juce::ModifierKeys mods)
+        {
+            view.mouseDown (mouse (view, at, at, false, mods));
+            view.mouseUp (mouse (view, at, at, false, mods));
+        };
+        const auto placeOf = [&] (te::Clip& clip)
+        {
+            for (float y = 40.0f; y < 420.0f; y += 12.0f)
+                for (float x = 200.0f; x < 900.0f; x += 12.0f)
+                {
+                    click ({ x, y }, juce::ModifierKeys::leftButtonModifier);
+                    if (selection.getClips() == juce::Array<te::Clip*> { &clip } && selection.getRange().has_value())
+                        return juce::Point<float> (x + 24.0f, y);   // clear of its edge
+                }
+            return juce::Point<float>();
+        };
+        const auto onSecond = placeOf (*second), onFirst = placeOf (*first);
+        expect (! onSecond.isOrigin() && ! onFirst.isOrigin());
+        click (onFirst, juce::ModifierKeys::leftButtonModifier);
+        const auto cursor = selection.getRange();
+        expect (cursor.has_value() && cursor->isCursor() && cursor->tracks == juce::Array<te::Track*> { track });
+        expect (cursor.has_value() && first->getEditTimeRange().contains (cursor->time.getStart()));
+        expect (selection.getClips() == juce::Array<te::Clip*> { first });
+        click (onSecond, juce::ModifierKeys::leftButtonModifier | juce::ModifierKeys::shiftModifier);
+        expectEquals (selection.getClips().size(), 2);
+        expect (! selection.getRange().has_value());
     }
 
     void laneColours (wwd::test::TestEngine& t, wwd::ThemeLookAndFeel& lookAndFeel)
