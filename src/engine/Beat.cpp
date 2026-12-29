@@ -257,18 +257,23 @@ void setRowNote (SamplerPlugin& sampler, int note)
 
 juce::String dropSamples (te::Track& track, const juce::Array<juce::File>& files, SamplerPlugin* onto)
 {
+    return dropOnRows (track, files.size(), [&] (int i) { return RowSound { importSample (track.edit, files[i]), files[i].getFileNameWithoutExtension(), {} }; }, onto);
+}
+
+juce::String dropOnRows (te::Track& track, int count, const std::function<RowSound (int)>& soundAt, SamplerPlugin* onto)
+{
     juce::String problem;
     SamplerPlugin* previous = nullptr;   // the row the last file went to: the next one goes above it
-    for (const auto& file : files)
+    for (int i = 0; i < count; ++i)
     {
         const auto replacing = previous == nullptr && onto != nullptr;
         if (! replacing && rowsOf (track).size() >= maxRows)   // before copying the file, so none is left unused
             return problem.isEmpty() ? "A beat track holds up to " + juce::String (maxRows) + " rows." : problem;
 
-        const auto imported = importSample (track.edit, file);
-        if (imported.error.isNotEmpty())
+        const auto sound = soundAt (i);
+        if (sound.sample.error.isNotEmpty())
         {
-            problem = problem.isEmpty() ? imported.error : problem;
+            problem = problem.isEmpty() ? sound.sample.error : problem;
             continue;
         }
 
@@ -277,7 +282,9 @@ juce::String dropSamples (te::Track& track, const juce::Array<juce::File>& files
             return "There's no free note above the top row.";
         if (! replacing && onto != nullptr)   // the rest go just above the row dropped on, in order
             moveRow (*row, rowsOf (track).indexOf (previous) + 1);
-        row->setSample (imported.path, file.getFileNameWithoutExtension());
+        row->setSample (sound.sample.path, sound.name);
+        if (sound.shape != nullptr)
+            sound.shape (*row);
         previous = row;
     }
     return problem;
@@ -373,6 +380,12 @@ void setStepOn (te::MidiClip& clip, int note, int step, bool on)
     while (auto* n = stepNote (clip, note, step))
         clip.getSequence().removeNote (*n, um);
     updateNotes (clip);
+}
+
+void fillRow (te::MidiClip& clip, int note, int every)
+{
+    for (int step = 0; step < stepsOf (clip); ++step)
+        setStepOn (clip, note, step, step % every == 0);
 }
 
 void clearRow (te::MidiClip& clip, int note)

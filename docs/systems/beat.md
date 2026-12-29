@@ -163,7 +163,29 @@ The panel's side panel, as every window's (properties-portal.md "Other windows")
 | `roles.beat.wave` | #35585B | row waveform (dim, so the name reads over it) |
 | `roles.beat.clipDot` | `text.secondary` | dots in a beat clip |
 
+### Clips on rows, fills, and a panel with nothing in it (22.4; DRAFT)
+*Prior art: Live makes a Simpler of audio dropped on a Drum Rack's pad, with Start and End markers on the sound, so one file can fill several pads with different parts; its users ask for chops made in the Arrangement to go straight onto pads. FL's Channel Rack has "Fill each 2, 4, 8" on a channel's right-click: the first step and every 2nd, 4th or 8th after it on, all others off ([manual](https://www.image-line.com/fl-studio-learning/fl-studio-online-manual/html/stepsequencer_menu.htm)). Borrowed: both. Different: a clip keeps the part, level and pitch it had, and a MIDI clip can go on a row too, as the sound it makes.*
+
+**A clip on a row.** Drag clips from the Arrangement or a Session cell onto a row (it replaces its sound) or past the last (a new row). Several: the first replaces, the rest become rows after it, as files do. The clips stay where they are, and the row's steps stay. One undo step.
+- **An audio clip** gives its sound with *Start* and *End* round the part it plays, its gain as *Volume* and its transpose as *Tune* and *Fine tune*, so the cut can still be moved. Once through, for a loop. It plays at its own speed: warping and following the tempo stay with the clip. A Sampler takes up to 10 minutes of file; a longer one says so.
+- **A MIDI or beat clip** gives what it sounds like: it's written through its track's devices, before the fader, exactly as long as the clip, behind the window Bounce uses. Cancel changes nothing. Not with nothing to hear or write: a muted clip, no instrument, a Session cell, rows with channels of their own. The status strip says which. While recording it says to stop first.
+- **On a Sampler** in the Devices panel, or on *Choose an instrument*, one clip does the same.
+- **The panels wait for the mouse.** Pressing a clip selects its track, which would take the row or Sampler you're dragging to out of view; the Beat and Devices panels follow the selection when you let go. After a drop, the track dropped on is selected.
+
+**Fills.** Right-click a row's name ▸ *Fill every 2 steps*, *4*, *8*: the first step and every 2nd, 4th or 8th after it on, the row's other steps off, over the steps shown. Hits already on those steps keep their velocity, pitch and chance. With no clip it makes one, as a step clicked does. Named actions on the selected row, so they can have keys. One undo step.
+
+**Sixteen steps fit a side panel.** Steps shrink first, to half their size; then the rows' names give up to half their width; only then does the view scroll sideways.
+
+**Nothing to show: a button that starts it.** One look for all (`EmptyState`: a line of text over a button, in the panel's middle):
+- **Beat,** no beat track selected: *New beat track*.
+- **Notes,** no clip open: *Edit (the clip's name)* for a MIDI clip that's selected, or at the playhead's bar on the selected track; else *New clip on (track)*, a bar at the playhead, if the track plays MIDI; else *New MIDI track*, with a clip.
+- **Audio,** no audio clip: *Import audio file...*.
+- **Devices** keeps its one line: *+ Device* on a track with none, *New MIDI track* with no track.
+
 ## Tests
+- **Clips on rows (22.4):** the sample, Start, End, Volume and Tune are the clip's, from the timeline and a cell; several clips; one undo; what can't be written says why; the panel keeps its rows while a clip on another track is pressed.
+- **Fills (22.4):** the right steps, in an odd length and another step size; a hit keeps its velocity; one undo.
+- **Empty panels (22.4):** each button's words and what it makes; a clip there already is opened, never replaced.
 - **Sampler:** a note at the Root key reproduces the sample sample-for-sample (Volume 0 dB, Velocity 0%, Attack 0); +12 semitones lasts half as long (±2 samples); velocity 64 at Velocity 100% is −12 dB (±0.5); Attack 10 ms reaches full level after 480 samples at 48 kHz; As played starts its release at note-off; Whole sample ignores note-off.
 - **Assets:** importing copies into `assets/samples/`; the same file twice keeps one copy; a different file with the same name becomes `name 2.ext`.
 - **Missing sample:** a song whose sample file was deleted opens without error, its Sampler is silent and reads `Missing: …`, and a save and reopen keeps every setting and the `sample` path.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DragFeel.h"
+#include "EmptyState.h"
 #include "engine/AppSettings.h"
 #include "engine/NoteLines.h"
 #include "engine/Notes.h"
@@ -143,7 +144,11 @@ private:
     struct Ghost { Note note; int colourIndex; bool picked; };
     std::vector<Ghost> ghosts;
 
-    juce::Label hint;
+    EmptyState empty;   // with no clip open
+    /** The MIDI clip its button would open: the one selected, or at the playhead's bar on the selected track (nullptr: none). */
+    te::MidiClip* clipToOpen() const;
+    void refreshEmpty();
+    void startEditing();
     juce::TextButton gridButton;
     /** The Velocity or Release lane a drag is in. */
     int stalkKind = lanes::velocity;

@@ -21,7 +21,8 @@ namespace wwd
     Edit and + for plugins, Sample... for a Sampler, its presets, remove) over a grid of knobs. A Sampler's card also takes a sound
     dropped on it (from the browser or Explorer), outlined while one is over it. */
 class DevicePanel::Card final : public juce::Component,
-                                public SoundDropTarget
+                                public SoundDropTarget,
+                                public ClipDropTarget
 {
 public:
     Card (DevicePanel& owner, te::Plugin& p) : devicePanel (owner), plugin (&p), sampler (dynamic_cast<SamplerPlugin*> (&p))
@@ -385,6 +386,14 @@ private:
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { setSoundOver (true); return true; }
     void soundsGone() override                                                  { setSoundOver (false); }
     void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override { load (files.getFirst()); }
+    bool clipsOver (const juce::Array<te::Clip*>& clips, juce::Point<int>) override
+    {
+        const auto takes = sampler != nullptr && clips.size() == 1;
+        setSoundOver (takes);
+        return takes;
+    }
+    void clipsGone() override                                                   { setSoundOver (false); }
+    void dropClips (const juce::Array<te::Clip*>& clips, juce::Point<int>) override { devicePanel.takeClip (*clips.getFirst(), sampler); }
 
     void setSoundOver (bool over)
     {
@@ -563,12 +572,13 @@ private:
 //==============================================================================
 /** A MIDI track with no instrument: "Choose an instrument" opens the list, and a sound dropped on it makes a Sampler. */
 class DevicePanel::InstrumentSlot final : public juce::TextButton,
-                                          public SoundDropTarget
+                                          public SoundDropTarget,
+                                          public ClipDropTarget
 {
 public:
     explicit InstrumentSlot (DevicePanel& p) : juce::TextButton ("Choose an instrument"), panel (p)
     {
-        setTooltip ("This MIDI track has no instrument yet. Click to pick one, or drop a sound here to play it with a Sampler.");
+        setTooltip ("This MIDI track has no instrument yet. Click to pick one, or drop a sound or a clip here to play it with a Sampler.");
         setWantsKeyboardFocus (false);
         onClick = [this] { panel.instrumentMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)); };
     }
@@ -580,6 +590,9 @@ private:
     bool wantsSounds (const juce::Array<juce::File>&) override { return true; }
     bool soundsOver (const juce::Array<juce::File>&, juce::Point<int>) override { setToggleState (true, juce::dontSendNotification); return true; }
     void soundsGone() override { setToggleState (false, juce::dontSendNotification); }
+    bool clipsOver (const juce::Array<te::Clip*>& clips, juce::Point<int>) override { setToggleState (clips.size() == 1, juce::dontSendNotification); return clips.size() == 1; }
+    void clipsGone() override { soundsGone(); }
+    void dropClips (const juce::Array<te::Clip*>& clips, juce::Point<int>) override { panel.takeClip (*clips.getFirst(), nullptr); }
     void dropSounds (const juce::Array<juce::File>& files, juce::Point<int>) override
     {
         auto& target = *panel.track;
@@ -799,7 +812,7 @@ DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l, Actions
     hint.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (hint);
     addDevice.setWantsKeyboardFocus (false);
-    addDevice.onClick = [this] { showAddMenu(); };
+    addDevice.onClick = [this] { track != nullptr ? showAddMenu() : (void) actions.run ("track.newMidi", this); };
     content->addAndMakeVisible (addDevice);
     lookAndFeelChanged();
     selection.addChangeListener (this);
@@ -818,6 +831,25 @@ void DevicePanel::dropSounds (const juce::Array<juce::File>& files, juce::Point<
     track->edit.getUndoManager().beginNewTransaction();
     if (const auto problem = dropPreset (*track, files.getFirst()); problem.isNotEmpty())
         notice (problem);
+}
+
+void DevicePanel::takeClip (te::Clip& clip, SamplerPlugin* into)
+{
+    if (soundsOfClips != nullptr)
+        soundsOfClips ({ &clip }, [safe = juce::Component::SafePointer (this), onto = track, sampler = juce::ReferenceCountedObjectPtr<SamplerPlugin> (into)] (const std::vector<ClipSound>& sounds)
+        {
+            auto s = sampler;
+            if (s == nullptr)
+                s = dynamic_cast<SamplerPlugin*> (onto->edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {}).get());
+            const auto problem = loadClip (*s, sounds.front());
+            if (sampler == nullptr && problem.isEmpty())   // a clip that can't be used leaves the track as it was
+                setInstrument (*onto, s.get());
+            if (safe == nullptr)
+                return;
+            if (problem.isNotEmpty())
+                safe->notice (problem);
+            safe->selection.selectTrack (onto.get());
+        });
 }
 
 void DevicePanel::setTrack (te::Track* newTrack)
@@ -1325,7 +1357,7 @@ void DevicePanel::refresh()
         hint.setVisible (isEmpty());
         resized();   // + Device follows the hint
     }
-    addDevice.setEnabled (track != nullptr);
+    addDevice.setButtonText (track != nullptr ? "+ Device" : "New MIDI track");   // DRAFT wording
 
     bool relayout = sourceCard != nullptr && sourceCard->refresh();
     for (auto& card : cards)

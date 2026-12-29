@@ -11,7 +11,9 @@
 #include "engine/Sampler.h"
 #include "engine/Session.h"
 #include "ui/ArrangementView.h"
+#include "ui/AudioView.h"
 #include "ui/BeatView.h"
+#include "ui/NotesView.h"
 #include "ui/SessionView.h"
 #include "ui/ClipRows.h"
 #include "ui/TrackRows.h"
@@ -39,6 +41,8 @@ public:
         tracks (t);
         arrangement (t);
         beat (t);
+        clipsOnRows (t);
+        emptyNotes (t);
         session (t);
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
@@ -323,6 +327,168 @@ private:
         expectEquals (t.storage->get (wwd::settings::beatRowHeight), 80);
         t.storage->reset (wwd::settings::beatRowHeight);
         expectEquals (t.storage->get (wwd::settings::beatRowHeight), 0);
+    }
+
+    /** The button a panel shows with nothing in it. */
+    static juce::TextButton& emptyOf (juce::Component& panel)
+    {
+        for (auto* child : panel.getChildren())
+            if (auto* empty = dynamic_cast<wwd::EmptyState*> (child))
+                return empty->button;
+        jassertfalse;
+        static juce::TextButton none;
+        return none;
+    }
+
+    void clipsOnRows (wwd::test::TestEngine& t)
+    {
+        beginTest ("Beat: clips dropped on rows, fills, and a panel that keeps its rows while a clip elsewhere is held");
+        wwd::Song song (t.engine, t.folder.getChildFile ("ClipsOnRows").getChildFile ("ClipsOnRows.wwdsong"));
+        auto& edit = song.getEdit();
+        edit.tempoSequence.getTempo (0)->setBpm (120.0);
+        auto* beats = wwd::addBeatTrack (edit);
+        auto* audio = wwd::addAudioTrack (edit);
+        const auto tone = t.folder.getChildFile ("clip tone.wav");
+        wwd::test::writeTone (tone);   // 1 s
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        auto clip = audio->insertWaveClip ("Hit", tone, { { seconds (1.0), seconds (1.5) }, te::TimeDuration::fromSeconds (0.25) }, false);
+        clip->setGainDB (-6.0f);
+        wwd::setTranspose (*clip, 3.5);
+
+        const auto isTheClip = [this] (wwd::SamplerPlugin& row)
+        {
+            expectEquals (row.getSampleName(), juce::String ("Hit"));
+            expectWithinAbsoluteError (row.start->getCurrentValue(), 25.0f, 0.1f);
+            expectWithinAbsoluteError (row.end->getCurrentValue(), 75.0f, 0.1f);
+            expectWithinAbsoluteError (row.volume->getCurrentValue(), -6.0f, 0.05f);
+            expectWithinAbsoluteError (row.tune->getCurrentValue() + row.fineTune->getCurrentValue() / 100.0f, 3.5f, 0.01f);
+        };
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::BeatView view (song, *t.storage, selection, watcher, actions);
+        view.setSize (1000, 500);
+        view.soundsOfClips = [] (const juce::Array<te::Clip*>& clips, auto then)
+        {
+            std::vector<wwd::ClipSound> sounds;
+            for (auto* c : clips)
+                sounds.push_back ({ c, {} });
+            then (sounds);
+        };
+        wwd::ClipDropTarget& target = view;
+        expect (! target.clipsOver ({ clip.get() }, { 100, 100 }), "no beat track: nowhere to drop");
+        expectEquals (emptyOf (view).getButtonText(), juce::String ("New beat track"));
+        int made = 0;
+        scope.handle ("track.newBeat", [&made] { ++made; });
+        emptyOf (view).onClick();
+        expectEquals (made, 1);
+        wwd::AudioView sound (edit, *t.storage, selection, watcher, actions);
+        scope.handle ("file.importAudio", [&made] { ++made; });
+        emptyOf (sound).onClick();
+        expectEquals (made, 2);
+        expect (emptyOf (sound).getParentComponent()->isVisible());
+        selection.selectClips ({ clip.get() });
+        expect (! emptyOf (sound).getParentComponent()->isVisible(), "a clip to show");
+        selection.selectClips ({});
+        selection.selectTrack (beats);
+
+        // As a press on the clip does, then the drag over the first row.
+        selection.setHoldingClip (true);
+        selection.selectTrack (audio);
+        const auto first = [&view] { for (int y = 0; y < view.getHeight(); ++y) if (static_cast<wwd::ClipDropTarget&> (view).clipsOver ({}, { 100, y })) return y; return -1; }();
+        expect (first > 0 && target.clipsOver ({ clip.get() }, { 100, first }), "the rows are still there");
+        edit.getUndoManager().beginNewTransaction();
+        target.dropClips ({ clip.get(), clip.get() }, { 100, first });
+        target.clipsGone();
+        selection.setHoldingClip (false);
+        expect (selection.getTrack() == beats);
+        auto rows = wwd::rowsOf (*beats);
+        expectEquals (rows.size(), 5);
+        isTheClip (*rows[0]);
+        isTheClip (*rows[1]);
+        wwd::undo (edit);
+        expectEquals (wwd::rowsOf (*beats).size(), 4);
+        expect (wwd::rowsOf (*beats)[0]->getStatus() == wwd::SamplerPlugin::Status::empty, "one undo");
+        selection.setHoldingClip (true);
+        selection.selectTrack (audio);
+        selection.setHoldingClip (false);
+        expect (! target.clipsOver ({ clip.get() }, { 100, first }), "let go: the track pressed shows");
+
+        // From a cell, straight onto a Sampler.
+        auto* cell = wwd::copyToCell (*clip, *audio, 0);
+        expect (cell != nullptr);
+        expectEquals (wwd::loadClip (*wwd::rowsOf (*beats)[2], { cell, {} }), juce::String());
+        isTheClip (*wwd::rowsOf (*beats)[2]);
+
+        // Written sounds: the whole file as it is, over what the row had. And why some can't be.
+        te::MidiClip::Ptr notes = wwd::addClip (*beats, { seconds (0.0), seconds (2.0) });
+        auto& row = *wwd::rowsOf (*beats)[2];
+        expectEquals (wwd::whyNoSound (*notes), juce::String());
+        expectEquals (wwd::loadClip (row, { notes.get(), tone }), juce::String());
+        expectEquals (row.getSampleName(), notes->getName());
+        expectWithinAbsoluteError (row.start->getCurrentValue(), 0.0f, 0.01f);
+        expectWithinAbsoluteError (row.end->getCurrentValue(), 100.0f, 0.01f);
+        expectWithinAbsoluteError (row.volume->getCurrentValue(), 0.0f, 0.01f);
+        notes->setMuted (true);
+        expect (wwd::whyNoSound (*notes).contains ("muted"));
+        notes->setMuted (false);
+        auto* silent = wwd::addMidiTrack (edit, nullptr);
+        expect (wwd::whyNoSound (*wwd::addClip (*silent, { seconds (0.0), seconds (2.0) })).contains ("no instrument"));
+
+        // Fills: on the selected row; a hit keeps its velocity; other step sizes and lengths.
+        selection.selectTrack (beats);
+        selection.editClip (notes.get());
+        wwd::setSelectedRow (*beats, 36);
+        wwd::setLengthInSteps (*notes, 14);
+        wwd::setStepOn (*notes, 36, 4, true);
+        wwd::setStepOn (*notes, 36, 5, true);
+        wwd::setStepOn (*notes, 37, 1, true);
+        wwd::setValue (*wwd::stepNote (*notes, 36, 4), wwd::StepValue::velocity, 33, nullptr);
+        const auto on = [&] { juce::String s; for (int i = 0; i < wwd::stepsOf (*notes); ++i) s << (wwd::isStepOn (*notes, 36, i) ? "x" : "-"); return s; };
+        expect (actions.run ("beat.fill4", &view));
+        expectEquals (on(), juce::String ("x---x---x---x-"));
+        expectEquals (wwd::getValue (*wwd::stepNote (*notes, 36, 4), wwd::StepValue::velocity), 33);
+        expect (wwd::isStepOn (*notes, 37, 1), "the other rows are left alone");
+        wwd::undo (edit);
+        expectEquals (on(), juce::String ("----xx--------"));
+        wwd::setStepsPerBeat (*notes, 2);
+        expect (actions.run ("beat.fill2", &view));
+        expectEquals (on(), juce::String ("x-x-x-x-x-x-x-").substring (0, wwd::stepsOf (*notes)));
+        notes->removeFromParent();
+        selection.selectTrack (beats);
+        expect (actions.run ("beat.fill8", &view));
+        auto* filled = dynamic_cast<te::MidiClip*> (selection.getEditedClip());
+        expect (filled != nullptr && wwd::isStepOn (*filled, 36, 0) && wwd::isStepOn (*filled, 36, 8) && ! wwd::isStepOn (*filled, 36, 4), "with no clip it makes one");
+    }
+
+    void emptyNotes (wwd::test::TestEngine& t)
+    {
+        beginTest ("Notes, with nothing open: its button opens the clip that's there, or makes one, and never replaces any");
+        wwd::Song song (t.engine, t.folder.getChildFile ("EmptyNotes").getChildFile ("EmptyNotes.wwdsong"));
+        auto& edit = song.getEdit();
+        auto* track = wwd::addMidiTrack (edit, nullptr);
+        auto* audio = wwd::addAudioTrack (edit);
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        wwd::ToolOptions options (nullptr);
+        wwd::NotesView view (edit, selection, watcher, actions, options);
+        view.setSize (900, 400);
+        const auto button = [&view]() -> juce::TextButton& { return emptyOf (view); };
+        selection.selectTrack (audio);
+        expectEquals (button().getButtonText(), juce::String ("New MIDI track"));
+        selection.selectTrack (track);
+        expectEquals (button().getButtonText(), "New clip on " + track->getName());
+        button().onClick();
+        auto* made = selection.getEditedClip();
+        expect (made != nullptr && made->getTrack() == track);
+        selection.editClip (nullptr);
+        expectEquals (button().getButtonText(), "Edit " + made->getName());
+        button().onClick();
+        expect (selection.getEditedClip() == made);
+        expectEquals (track->getClips().size(), 1);
     }
 
     static void click (juce::Component& on, const char* element)

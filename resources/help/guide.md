@@ -92,8 +92,11 @@ Double-click an audio clip to see it large here, with its tempo and pitch in Pro
 
 ## Beat: making drums {beat}
 The Beat panel is a step grid. Each row is one sound and each box is a moment in the bar.
+- With no beat track selected, "New beat track" in the middle makes one with an empty bar.
 - Click a box to turn a hit on or off; drag to paint several.
 - Drag an audio file onto a row to give it a sound, or onto the space by "+ Row" to add one.
+- Drag a clip from the arrangement or the Session grid onto a row the same way. An audio clip brings the part it plays, at its level and pitch; a MIDI or beat clip brings the sound it makes. The clip stays where it is.
+- Right-click a row's name and choose "Fill every 2 steps", 4 or 8 for a steady hat or kick. It replaces the row's other steps.
 - Length sets how long the pattern is: bars, a bar of another metre such as 7/8, or any number of steps. The button beside it sets how long one step is, triplets included. Groove adds swing: "Shape groove..." in its list lets you set the swing yourself or draw how late and how loud each step plays, and keep it for other songs.
 - A, B, C and D are variations: up to four patterns in one clip. Pick an unused letter to start from a copy of the pattern you're on. Copies of the clip in your song can each play a different one.
 - Right-click a row's name and choose "Its own channel" to give it its own fader and effects in the mixer. "Show its channel" opens those effects.
@@ -103,7 +106,7 @@ The Beat panel is a step grid. Each row is one sound and each box is a moment in
 - While the Beat panel shows, Play loops the pattern.
 
 ## Notes: the piano roll {notes}
-Double-click a MIDI clip to edit its notes. Higher notes are higher up.
+Double-click a MIDI clip to edit its notes. Higher notes are higher up. With no clip open, the button in the middle opens the one at the playhead, or makes one.
 - Double-click empty grid to add a note. Drag a note to move it, or drag its ends to change its length.
 - Tools: {notes.pointerTool}, {notes.drawTool}, {notes.splitTool}, {notes.eraseTool} and {notes.lineTool}.
 - To make one note slide or wobble, take the {notes.lineTool}, press on the note and drag up or down. Drag the line between two points to curve it; double-click it to add a point. {notes.glide}, in the right-click, slides each selected note into the one after it; {notes.clearLines} takes the lines off again. Built-in instruments follow these lines. For a plugin that can (its maker calls it MPE), right-click its card and tick Send pitch lines.
@@ -123,7 +126,7 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - Built-in effects are grouped by what they do. Tone: EQ and Filter. Dynamics (loud and quiet): Compressor, Limiter and Gate. Space and time: Reverb and Delay. Colour (grit): Saturator and Crusher. Movement: Chorus, Phaser and Tremolo. Pitch moves a sound up or down, and says how far behind it runs: a shorter Window is quicker. Vocoder makes a synth speak: put it on a voice's track and pick the synth's track in its Sidechain box, or let it play its own notes. Mix sets how much of an effect you hear.
 - MIDI effects change the notes before the instrument plays them: Arpeggiator plays held keys one at a time, Chord adds notes to each key, Scale keeps you in key, Randomiser varies them and Note echo repeats them.
 - Where a device has Timing, Song follows the tempo and Free uses the time you set by hand; the knob beside it changes to match.
-- The Sampler shows its sound's waveform: drag the dots to set where it starts and ends, and with Loop on, where it loops from. Choke, on a beat track, makes one row stop another with the same number, as a closed hat stops an open one.
+- The Sampler shows its sound's waveform: drag the dots to set where it starts and ends, and with Loop on, where it loops from. Drop a sound from the Browser or a clip from your song on it to play that. Choke, on a beat track, makes one row stop another with the same number, as a closed hat stops an open one.
 - Wavetable is the synth for sounds that move. Drag up or down on its picture to pick a shape, and open Links to have an envelope, an LFO or your playing move a control, separately for every note.
 - A device's picture can be dragged: hold the mouse over it to see what it turns. The EQ also shows the sound going through it.
 - Click a group's name on a device, like More, to fold or unfold its knobs. More holds the deeper controls, and each does nothing until you turn it.

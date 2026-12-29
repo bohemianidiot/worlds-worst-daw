@@ -1193,6 +1193,61 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         dockHost.toggleMaximised ("arrangement");
     });
     properties ("beat", session->beat, [this, editFirst] { editFirst (true); });
+
+    group = "beat-drop";   // an audio clip over a row, then on it; a MIDI clip's sound on the next, a row filled
+    const auto firstClip = [this] (bool midi) -> wwd::te::Clip*
+    {
+        for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
+            if (! wwd::isBeatTrack (*track))
+                for (auto* clip : track->getClips())
+                    if ((dynamic_cast<wwd::te::MidiClip*> (clip) != nullptr) == midi && wwd::whyNoSound (*clip).isEmpty())
+                        return clip;
+        return nullptr;
+    };
+    const auto overRow = [this, firstClip] (bool midi, int row, bool drop)
+    {
+        auto* clip = firstClip (midi);
+        wwd::ClipDropTarget& beat = session->beat;
+        if (clip == nullptr)
+            return;
+        int found = -1;   // the first row's top; each is as high as the next
+        for (int y = 0; y < session->beat.getHeight() && found < 0; ++y)
+            if (beat.clipsOver ({ clip }, { 100, y }))
+                found = y;
+        const juce::Point<int> at { 100, found + row * session->beat.rowHeight() + session->beat.rowHeight() / 2 };
+        if (beat.clipsOver ({ clip }, at) && drop)
+        {
+            session->song.getEdit().getUndoManager().beginNewTransaction();
+            beat.dropClips ({ clip }, at);
+            beat.clipsGone();
+        }
+    };
+    add ([this, editFirst] { editFirst (true); dockHost.showPanel ("beat"); });
+    add ([overRow] { overRow (false, 1, false); });
+    add ([shoot, this] { shoot ("beat-drop-over", *getTopLevelComponent()); });
+    add ([overRow] { overRow (false, 1, true); });
+    add ([overRow] { overRow (true, 2, true); });
+    for (int i = 0; i < 4; ++i)
+        add ([] {});   // the MIDI clip's sound is being written
+    add ([this]
+    {
+        wwd::setSelectedRow (*session->selection.getTrack(), wwd::rowsOf (*session->selection.getTrack())[1]->getRowNote());
+        actions.run ("beat.fill2", &session->beat);
+    });
+    add ([shoot, this] { shoot ("beat-drop", *getTopLevelComponent()); });
+
+    group = "empty";   // each panel with nothing in it, and its button
+    add ([this]
+    {
+        session->selection.editClip (nullptr);
+        session->selection.selectClips ({});
+        session->selection.selectTrack (wwd::addAudioTrack (session->song.getEdit()));
+    });
+    for (const juce::String id : { "beat", "notes", "audio", "devices" })
+    {
+        add ([this, id] { dockHost.showPanel (id); });
+        add ([shoot, id, this] { shoot ("empty-" + id, *getTopLevelComponent()); });
+    }
     properties ("session", session->grid, [this]
     {
         auto* clip = wwd::cellClip (*wwd::te::getAudioTracks (session->song.getEdit())[0], 0);   // the session group's

@@ -88,6 +88,9 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     across.setAutoHide (true);
     addAndMakeVisible (across);
     addChildComponent (toolRow);
+    empty.set ("Select an audio clip to see it here", "Import audio file...");   // DRAFT wording
+    empty.button.onClick = [this] { actions.run ("file.importAudio", this); };
+    addChildComponent (empty);
     for (const auto& item : tools.items)
         handle (item.action, [this, &item] { tools.choose (item); }, [this] { return clip() != nullptr; }, [this, &item] { return tools.get() == item.tool; });
     tools.onChange = [this] { cutAt = {}; toolRow.refresh(); };
@@ -253,6 +256,8 @@ void AudioView::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     across.setBounds (getLocalBounds().removeFromBottom (t.size.scrollbar));
     toolRow.setVisible (clip() != nullptr);
+    empty.setVisible (clip() == nullptr);
+    empty.setBounds (getLocalBounds());
     toolRow.setBounds (toolsArea().reduced (t.space.xs, t.space.xxs));
     if (wantsFit && getLocalBounds().getWidth() > 0)
         zoomToFit();
@@ -374,10 +379,7 @@ void AudioView::paint (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto* c = clip();
     if (c == nullptr)
-    {
-        g.setColour (t.roles.textMuted);
-        return ThemeText::draw (g, t, TextStyle::body, "Select an audio clip to see it here.", getLocalBounds().toFloat(), juce::Justification::centred);
-    }
+        return;   // `empty` shows
     const auto lw = (float) t.line;
     const auto ruler = rulerArea(), handles = handlesArea(), wave = waveArea();
     const auto left = (float) wave.getX(), right = (float) wave.getRight(), top = (float) ruler.getBottom(), bottom = (float) wave.getBottom();

@@ -44,6 +44,9 @@ void setRowNote (SamplerPlugin&, int note);
     it; with no row, one new row per file at the top. Stops at `maxRows`. Returns the first problem in plain words, or
     empty. */
 juce::String dropSamples (te::Track&, const juce::Array<juce::File>&, SamplerPlugin* onto);
+/** The same rows for `count` sounds of any kind: `soundAt` gives each, or why it can't be used. */
+struct RowSound { SampleImport sample; juce::String name; std::function<void (SamplerPlugin&)> shape; };   // shape: what else to set on the row
+juce::String dropOnRows (te::Track&, int count, const std::function<RowSound (int)>& soundAt, SamplerPlugin* onto);
 
 /** Rows for notes the track's clips play that have none (a MIDI file dropped, a clip pasted or moved onto the track),
     empty, up to `maxRows`. */
@@ -74,6 +77,8 @@ te::MidiNote* stepNote (te::MidiClip&, int note, int step);
 bool isStepOn (te::MidiClip&, int note, int step);
 /** On: a note one step long, velocity 100. Off: every note of `note` starting in the step goes. */
 void setStepOn (te::MidiClip&, int note, int step, bool on);
+/** The first step and every `every`th after it on, the row's others off. Hits already there keep their values. */
+void fillRow (te::MidiClip&, int note, int every);
 /** Every note of `note` in the clip goes (Delete in the Beat view: the selected row's steps, actions.md). */
 void clearRow (te::MidiClip&, int note);
 

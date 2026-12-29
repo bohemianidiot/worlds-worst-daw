@@ -197,7 +197,7 @@ public:
         auto* n = clip != nullptr && step >= 0 ? stepNote (*clip, note(), step) : nullptr;
         juce::String tip;
         if (nameArea().contains (e.getPosition()))
-            tip = "Click to hear this row. Drag up or down to move it. Drop audio files here to replace its sound. Right-click for more.";
+            tip = "Click to hear this row. Drag up or down to move it. Drop a sound or a clip here to replace its sound. Right-click for more.";
         else if (step >= 0 && clip == nullptr)
             tip = "Click a step to start a clip here (one bar, at the playhead's bar) with that step on.";
         else if (step >= 0 && ! view.mode.has_value())
@@ -236,13 +236,11 @@ public:
         sampler->edit.getUndoManager().beginNewTransaction();   // a drag is one undo step
         if (clip == nullptr)   // a beat track with no clip yet: the step clicked makes one at the playhead's bar
         {
-            auto* track = dynamic_cast<te::AudioTrack*> (view.track.get());
-            auto& edit = sampler->edit;
-            auto* made = track != nullptr ? addClip (*track, newClipRange (edit, edit.getTransport().getPosition())) : nullptr;
+            auto* made = view.clipOrNew();
             if (made == nullptr)
                 return;
             setStepOn (*made, note(), std::min (step, stepsOf (*made) - 1), true);
-            if (! edit.getTransport().isPlaying())
+            if (! sampler->edit.getTransport().isPlaying())
                 audition();
             view.mode.reset();   // its buttons were hidden with no clip: back to Steps
             view.modeButtons.front().setToggleState (true, juce::dontSendNotification);
@@ -428,7 +426,7 @@ private:
     juce::Rectangle<int> nameArea() const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return getLocalBounds().withTrimmedLeft (t.size.toggle + t.space.s).withWidth (t.size.beatRowName);
+        return getLocalBounds().withTrimmedLeft (t.size.toggle + t.space.s).withWidth (view.nameWidth);
     }
 
     int stepsLeft() const { return nameArea().getRight() + ThemeLookAndFeel::theme (*this).space.m; }
@@ -482,6 +480,9 @@ private:
     {
         juce::PopupMenu menu;
         for (const auto* id : { "beat.editInPianoRoll", "beat.renameRow", "beat.replaceSample", "beat.rowNote", "beat.showNotes" })
+            view.actions.addTo (menu, id, &view);
+        menu.addSeparator();
+        for (const auto* id : { "beat.fill2", "beat.fill4", "beat.fill8" })
             view.actions.addTo (menu, id, &view);
         menu.addSeparator();
         view.actions.addTo (menu, "beat.rowChannel", &view);
@@ -558,7 +559,9 @@ BeatView::BeatView (Song& s, AppPropertyStorage& store, Selection& sel, SongWatc
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (true, true);
     content.addAndMakeVisible (addRowButton);
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &lengthButton, &stepSizeButton, &groove, &viewport, &hint })
+    empty.set ("No beat track selected", "New beat track");   // DRAFT wording
+    empty.button.onClick = [this] { actions.run ("track.newBeat", this); };
+    for (auto* c : std::initializer_list<juce::Component*> { &title, &lengthButton, &stepSizeButton, &groove, &viewport, &hint, &empty })
         addAndMakeVisible (c);
     lookAndFeelChanged();
     selection.addChangeListener (this);
@@ -576,6 +579,14 @@ te::MidiClip* BeatView::clip() const
 {
     auto* c = dynamic_cast<te::MidiClip*> (selection.getEditedClip());
     return c != nullptr && c->getTrack() != nullptr && isBeatTrack (*c->getTrack()) ? c : nullptr;
+}
+
+te::MidiClip* BeatView::clipOrNew()
+{
+    if (auto* c = clip())
+        return c;
+    auto* audio = dynamic_cast<te::AudioTrack*> (track.get());
+    return audio != nullptr ? addClip (*audio, newClipRange (edit, edit.getTransport().getPosition())) : nullptr;
 }
 
 void BeatView::showLengthMenu()
@@ -740,6 +751,17 @@ void BeatView::addActions()
             removeVariation (m, gone);
         });
     }, [this] { return clip() != nullptr && hasVariations (*clip()); });
+    for (const auto& [id, every] : { std::pair { "beat.fill2", 2 }, { "beat.fill4", 4 }, { "beat.fill8", 8 } })
+        handle (id, undoable ([this, row, every]
+        {
+            const auto note = row()->getSampler().getRowNote();
+            if (auto* c = clipOrNew())
+            {
+                fillRow (*c, note, every);
+                selection.editClip (c);
+                refresh();
+            }
+        }), hasRow);
     handle ("beat.moveRowUp", undoable ([this, row] { moveRow (row()->getSampler(), placeOf (selectedIndex() - 1)); }),
             [this] { return selectedIndex() > 0; });
     handle ("beat.moveRowDown", undoable ([this, row] { moveRow (row()->getSampler(), placeOf (selectedIndex() + 1)); }),
@@ -760,7 +782,7 @@ void BeatView::refresh()
 {
     // The edited beat clip's track; with none, the selected track (rows show only if it's a beat track).
     auto* c = clip();
-    te::Track* shown = c != nullptr ? c->getTrack() : selection.getTrack();
+    te::Track* shown = c != nullptr ? c->getTrack() : selection.isHoldingClip() ? track.get() : selection.getTrack();
     if (shown != track.get())
     {
         track = shown;
@@ -769,11 +791,11 @@ void BeatView::refresh()
     }
 
     const auto beat = showsBeatTrack();
-    const juce::String hintText = ! beat ? "Select a beat track, or add one with + Track > Beat track"   // DRAFT wording
-                                : c == nullptr ? "Click a step to start a clip" : "";
+    const juce::String hintText = beat && c == nullptr ? "Click a step to start a clip" : "";   // DRAFT wording
     const auto layoutChanged = hint.getText() != hintText || lengthButton.isVisible() != (c != nullptr) || title.isVisible() != beat;
     hint.setText (hintText, juce::dontSendNotification);
     hint.setVisible (hintText.isNotEmpty());
+    empty.setVisible (! beat);
     title.setVisible (beat);
     viewport.setVisible (beat);
     for (auto* comp : std::initializer_list<juce::Component*> { &lengthButton, &stepSizeButton, &groove })
@@ -848,12 +870,16 @@ int BeatView::rowHeight() const
 void BeatView::layoutRows()
 {
     // Steps (and their gaps, and the rows around them) fit the view's width, from half the theme's size up to 3x (DRAFT
-    // cap): a big window gets big pads, a long loop smaller ones. Past half size the view scrolls sideways.
+    // cap): a big window gets big pads, a long loop smaller ones. Past half size the names give up to half their width
+    // (sixteen steps then fit a side panel), and then the view scrolls sideways.
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto left = t.size.toggle + t.space.s + t.size.beatRowName + t.space.m;
     const auto gapsPerStep = (double) (stepCount + stepCount / beatSteps) / stepCount * t.size.beatStepGap / t.size.beatStep;
-    const auto room = viewport.getWidth() - viewport.getScrollBarThickness() - left;
-    stepSize = juce::jlimit (std::max (1, t.size.beatStep / 2), 3 * t.size.beatStep, (int) (room / (stepCount * (1.0 + gapsPerStep))));
+    const auto beside = t.size.toggle + t.space.s + t.space.m;
+    const auto room = viewport.getWidth() - viewport.getScrollBarThickness() - beside;   // for names and steps
+    const auto smallest = std::max (1, t.size.beatStep / 2);
+    nameWidth = juce::jlimit (t.size.beatRowName / 2, t.size.beatRowName, room - (int) std::ceil (stepCount * smallest * (1.0 + gapsPerStep)));
+    const auto left = beside + nameWidth;
+    stepSize = juce::jlimit (smallest, 3 * t.size.beatStep, (int) ((room - nameWidth) / (stepCount * (1.0 + gapsPerStep))));
     stepGap = t.size.beatStepGap * stepSize / t.size.beatStep;   // rounded down, so the steps never overshoot the room
     const auto width = left + stepCount * (stepSize + stepGap) + (stepCount / beatSteps) * stepGap;
     // + Row where the next row would go: under the last, or over the first when they run the piano roll's way.
@@ -916,19 +942,37 @@ void BeatView::loadSound (const juce::File& file)
     dropOnRow ({ file }, row);
 }
 
+SamplerPlugin* BeatView::samplerAt (int row) const { return row < (int) rows.size() ? &rows[(size_t) row]->getSampler() : nullptr; }
+
 void BeatView::dropOnRow (const juce::Array<juce::File>& files, int row)
 {
     edit.getUndoManager().beginNewTransaction();
     const auto problem = isPresetFile (files.getFirst()) ? dropPreset (*track, files.getFirst())
-                                                         : dropSamples (*track, files, row < (int) rows.size() ? &rows[(size_t) row]->getSampler() : nullptr);
+                                                         : dropSamples (*track, files, samplerAt (row));
     if (problem.isNotEmpty() && onNotice != nullptr)
         onNotice (problem);
     refresh();
 }
 
+void BeatView::dropClips (const juce::Array<te::Clip*>& clips, juce::Point<int> position)
+{
+    const auto row = rowAt (position.y);
+    if (soundsOfClips == nullptr || row < 0)
+        return;
+    soundsOfClips (clips, [safe = juce::Component::SafePointer (this), onto = track, into = juce::ReferenceCountedObjectPtr<SamplerPlugin> (samplerAt (row))] (const std::vector<ClipSound>& sounds)
+    {
+        const auto problem = wwd::dropClips (*onto, sounds, into.get());
+        if (safe == nullptr)
+            return;
+        if (problem.isNotEmpty() && safe->onNotice != nullptr)
+            safe->onNotice (problem);
+        safe->selection.selectTrack (onto.get());
+        safe->refresh();
+    });
+}
+
 void BeatView::paint (juce::Graphics& g)
 {
-    // No beat track: the hint sits in a card at the top, where the rows would start (DRAFT).
     if (hint.isVisible())
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
@@ -978,9 +1022,10 @@ void BeatView::resized()
     area.removeFromTop (t.space.m);
     viewport.setBounds (area);
 
-    // The hint sits in a card: at the top with no beat track, or at the header's right with no clip (DRAFT).
+    empty.setBounds (getLocalBounds());
+    // With no clip, the hint sits in a card at the header's right (DRAFT).
     const auto hintWidth = juce::roundToInt (ThemeText::width (t, TextStyle::body, hint.getText())) + 2 * (cardInset + t.space.m);
-    hint.setBounds ((title.isVisible() ? header.withLeft (header.getRight() - hintWidth) : header.withWidth (hintWidth))
+    hint.setBounds (header.withLeft (header.getRight() - hintWidth)
                         .withSizeKeepingCentre (hintWidth, t.size.row + 2 * cardInset).getIntersection (getLocalBounds()));
     hint.setBorderSize ({ 0, cardInset + t.space.m, 0, cardInset + t.space.m });
     for (int i = (int) modeButtons.size(); --i >= 0;)

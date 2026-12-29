@@ -1301,6 +1301,9 @@ private:
     std::unique_ptr<Session> session;
     std::unique_ptr<wwd::JoinRender> joinRender;     // while audio clips are joined
     std::unique_ptr<wwd::TrackRender> trackRender;   // while a bounce or freeze renders
+    std::vector<std::unique_ptr<wwd::TrackRender>> clipRenders;   // while clips dropped on Samplers are written
+    juce::File clipFolder;                                        // and where to
+    std::function<void()> clipDrop;                               // and what they're for
     wwd::Exporter exporter;   // after the session, so it stops before the song it renders goes
     std::unique_ptr<juce::AlertWindow> exportWindow;   // modal while the exporter runs
     double exportProgress = 0.0;                       // its bar
@@ -1358,6 +1361,16 @@ private:
         exportWindow = nullptr;
         trackRender.reset();
         joinRender.reset();
+        dropClipRenders();
+    }
+
+    void dropClipRenders()
+    {
+        clipDrop = {};   // it holds on to the song's clips and devices
+        clipRenders.clear();   // faders and sends back
+        if (clipFolder != juce::File())
+            clipFolder.deleteRecursively();
+        clipFolder = juce::File();
     }
 
     /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
@@ -1401,6 +1414,7 @@ private:
             focusLater ("notes");
         };
         session->devicePanel.onNotice = session->beat.onNotice = session->grid.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        session->devicePanel.soundsOfClips = session->beat.soundsOfClips = [this] (const auto& clips, auto then) { soundsOfClips (clips, std::move (then)); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
         dockHost.setPanel ("transport", &session->transportPanel, [this]
         {
@@ -1600,6 +1614,63 @@ private:
                 else if (auto* track = wwd::placeBounce (*done[i], file.destFile, file.time.getStart(), part))
                     session->selection.selectTrack (track);
             }
+        });
+    }
+
+    /** The sounds of clips dropped on a Sampler (beat.md "Clips on rows"): MIDI clips are written first, each as long as it is. */
+    void soundsOfClips (const juce::Array<wwd::te::Clip*>& clips, std::function<void (const std::vector<wwd::ClipSound>&)> then)
+    {
+        std::vector<wwd::ClipSound> sounds;
+        juce::String problem;
+        for (auto* clip : clips)
+        {
+            if (const auto why = wwd::whyNoSound (*clip); why.isEmpty())
+                sounds.push_back ({ clip, {} });
+            else if (problem.isEmpty())
+                problem = why;
+        }
+        if (problem.isNotEmpty())
+            statusBar.showNotice (problem);
+        const auto isMidi = [] (const wwd::ClipSound& s) { return dynamic_cast<wwd::te::MidiClip*> (s.clip.get()) != nullptr; };
+        if (sounds.empty())
+            return;
+        if (std::none_of (sounds.begin(), sounds.end(), isMidi))
+            return then (sounds);
+
+        auto* device = audioEngine.getDeviceManager().getCurrentAudioDevice();
+        if (device == nullptr)
+            return statusBar.showNotice ("Writing a clip's sound uses the interface's sample rate: connect it first.");
+        if (session->song.getEdit().getTransport().isRecording())
+            return statusBar.showNotice ("Stop recording first: writing a clip's sound stops the song.");
+        session->transport.stop();
+        clipFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("WorldsWorstDAW-clips-" + juce::Uuid().toString());
+        std::vector<wwd::te::Renderer::Parameters> renders;
+        juce::StringArray names;
+        for (auto& sound : sounds)
+        {
+            if (! isMidi (sound))
+                continue;
+            clipRenders.push_back (std::make_unique<wwd::TrackRender> (session->song.getEdit(), juce::Array<wwd::te::Track*> { sound.clip->getTrack() },
+                                                                       sound.clip->getEditTimeRange(), device->getCurrentSampleRate()));
+            auto render = clipRenders.back()->renders.front();
+            // A folder each, so two clips of one name keep it: the row is named after it.
+            render.destFile = sound.written = clipFolder.getChildFile (juce::String (renders.size())).getChildFile (juce::File::createLegalFileName (sound.clip->getName()) + ".wav");
+            sound.written.getParentDirectory().createDirectory();
+            renders.push_back (render);
+            names.add (sound.clip->getName());
+        }
+        clipDrop = [sounds, then] { then (sounds); };   // kept here, not in the window's callback, which can outlive the song
+        render ("Writing the clip's sound", names.joinIntoString (", "), renders, [this] (const juce::String& error)
+        {
+            clipRenders.clear();   // faders and sends back, before the drop
+            if (error.isNotEmpty())
+                statusBar.showNotice (error);
+            else
+            {
+                session->song.getEdit().getUndoManager().beginNewTransaction();
+                clipDrop();
+            }
+            dropClipRenders();
         });
     }
 

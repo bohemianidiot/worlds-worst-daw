@@ -4,6 +4,7 @@
 #include "engine/Slicing.h"
 #include "Actions.h"
 #include "DragFeel.h"
+#include "EmptyState.h"
 #include "PropertiesBeside.h"
 #include "Selection.h"
 #include "StyleMenu.h"
@@ -75,6 +76,7 @@ private:
         { Tool::split, "notes.splitTool", "A line shows where a click cuts the clip in two, in the song; Alt cuts off the grid",
           { "clip.sliceHits", "clip.sliceMarkers", "clip.sliceBeats", "clip.sliceEighths", "clip.sliceSixteenths" } } } };
     ToolRow toolRow { tools };
+    EmptyState empty;   // with no audio clip
 
     te::EditItemID shown;
     std::unique_ptr<te::SmartThumbnail> thumbnail;

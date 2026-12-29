@@ -114,6 +114,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     }
     if (auto* clip = pressed)
     {
+        selection.setHoldingClip (! e.mods.isPopupMenu());
         takesOut = {};
         const auto adds = addsToSelection (e.mods) && ! e.mods.isPopupMenu() && mode != Drag::gain;   // Ctrl on the gain line: a fine drag
         if (adds && selection.isSelected (*clip))
@@ -712,6 +713,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 
 void ArrangementView::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard letGo { [this] { selection.setHoldingClip (false); } };   // last: what it was dropped on still shows
     if (curves.mouseUp (e))
         return;
     if (const auto id = std::exchange (takesOut, {}); id.isValid() && ! e.mouseWasDraggedSinceMouseDown())

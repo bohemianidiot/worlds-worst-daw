@@ -141,10 +141,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, Too
     }, [looping] { return looping() != nullptr; }, [looping] { return looping() != nullptr && loops (*looping()); });
 
     setWantsKeyboardFocus (true);
-    hint.setInterceptsMouseClicks (false, false);
-    hint.setJustificationType (juce::Justification::centred);
-    hint.setText ("Double-click a MIDI clip to edit it here", juce::dontSendNotification);   // DRAFT
-    addAndMakeVisible (hint);
+    empty.button.onClick = [this] { startEditing(); };
+    addAndMakeVisible (empty);
     addAndMakeVisible (gridButton);
     gridButton.setWantsKeyboardFocus (false);
     gridButton.setTooltip ("Grid: what notes snap to (the arrangement's too). Hold Alt for free. Type your own in Properties, Settings.");
@@ -280,8 +278,51 @@ void NotesView::changeListenerCallback (juce::ChangeBroadcaster* changed)
 //==============================================================================
 // What it shows
 
+te::MidiClip* NotesView::clipToOpen() const
+{
+    for (auto* c : selection.getClips())
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c))
+            return midi;
+    auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack());
+    if (track == nullptr || ! takesNewClips (*track))
+        return nullptr;
+    const auto bar = newClipRange (edit, edit.getTransport().getPosition());
+    for (auto* c : track->getClips())
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && midi->getEditTimeRange().overlaps (bar))
+            return midi;
+    return nullptr;
+}
+
+void NotesView::refreshEmpty()
+{
+    if (source != nullptr)
+        return;
+    auto* track = selection.getTrack();
+    const auto* clip = clipToOpen();
+    empty.set ("No clip open",   // DRAFT wording
+               clip != nullptr ? "Edit " + clip->getName()
+               : track != nullptr && takesNewClips (*track) ? "New clip on " + track->getName() : juce::String ("New MIDI track"));
+}
+
+void NotesView::startEditing()
+{
+    if (auto* clip = clipToOpen())
+        return selection.editClip (clip);
+    if (auto* track = selection.getTrack(); track != nullptr && takesNewClips (*track))
+        edit.getUndoManager().beginNewTransaction();
+    else
+        actions.run ("track.newMidi", this);   // selects it; the clip joins its undo step
+    if (auto* track = dynamic_cast<te::AudioTrack*> (selection.getTrack()); track != nullptr && takesNewClips (*track))
+        if (auto* clip = addClip (*track, newClipRange (edit, edit.getTransport().getPosition())))
+        {
+            selection.selectClips ({ clip });
+            selection.editClip (clip);
+        }
+}
+
 void NotesView::showSource()
 {
+    refreshEmpty();
     // The clip being edited (clips.md): set by double-click or Edit, never by selecting. A beat clip shows its rows.
     std::unique_ptr<NoteSource> next;
     juce::String key;
@@ -328,7 +369,8 @@ void NotesView::refresh()
     findRows();
     findGhosts();
     gridButton.setButtonText (gridName (gridOf (edit)));
-    hint.setVisible (source == nullptr);
+    empty.setVisible (source == nullptr);
+    refreshEmpty();
     gridButton.setVisible (source != nullptr);
     toolStrip->setVisible (source != nullptr);
     toolStrip->refresh();
@@ -822,7 +864,7 @@ void NotesView::resized()
     portal->setBounds (areas.properties);
     laneStack->setBounds (areas.lanes, areas.keys.getWidth(), layout.lanes == DockSide::top);
     dock.setBounds (getLocalBounds());
-    hint.setBounds (getLocalBounds());
+    empty.setBounds (getLocalBounds());
     if (pixelsPerBeat <= 0.0)
         zoomToFit();
     clampScroll();
@@ -830,8 +872,6 @@ void NotesView::resized()
 
 void NotesView::lookAndFeelChanged()
 {
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    hint.setColour (juce::Label::textColourId, t.roles.textMuted);
     resized();
     repaint();
 }
@@ -880,6 +920,8 @@ void NotesView::updatePlayhead()
         if (x < (float) gridArea().getX() || x > (float) gridArea().getRight())
             x = -1.0f;
     }
+    else
+        refreshEmpty();   // what its button would open goes by the playhead
     if (std::abs (x - playheadX) >= 0.5f)
     {
         // The line and the flag on the ruler, where they were and where they are.

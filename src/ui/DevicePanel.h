@@ -2,7 +2,9 @@
 
 #include "ModulationRail.h"
 #include "RackHead.h"
+#include "ClipDrag.h"
 #include "SoundDrop.h"
+#include "engine/Slicing.h"
 #include "engine/Presets.h"
 #include "engine/Devices.h"
 #include "engine/SongPiece.h"
@@ -33,6 +35,9 @@ public:
 
     /** Called with a short message for the status strip (a sample that couldn't load). */
     std::function<void (const juce::String&)> onNotice;
+
+    /** Set by the app: the sounds of clips dropped on a Sampler. */
+    ClipSoundsOf soundsOfClips;
 
     /** No cards: one line, "No devices on Bass · + Device" (theme-adoption.md, DRAFT). */
     bool isEmpty() const { return cards.empty() && racks.empty() && instrumentSlot == nullptr && rail.isEmpty(); }
@@ -119,6 +124,8 @@ private:
     void setTrack (te::Track*);
     void pick (te::Plugin*);
     void pickOnly (te::Plugin*, const juce::String& rack, const juce::String& source);
+    /** A clip dropped on a Sampler, or (nullptr) where the track's instrument goes: it plays the clip's sound. */
+    void takeClip (te::Clip&, SamplerPlugin*);
     void addActions();
     bool canAdd() const { return track != nullptr; }
     /** What stands in the row: the devices, and an empty chain's strip for each of those. */
@@ -141,7 +148,7 @@ private:
     void showSourceMenu (const ModSource&);
     /** The knobs of what's picked get the keys (Knob). */
     std::vector<Knob*> chosenKnobs() const;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { setTrack (selection.getTrack()); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { if (! selection.isHoldingClip()) setTrack (selection.getTrack()); }
     /** Reads the song: rows or cards for what's there, and their values. */
     void refresh();
     void songChanged() override;

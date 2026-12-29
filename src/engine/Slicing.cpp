@@ -1,5 +1,5 @@
 #include "Slicing.h"
-#include "Beat.h"
+#include "Bounce.h"
 #include "Clips.h"
 #include "Devices.h"
 #include "Mixer.h"
@@ -15,6 +15,39 @@ juce::Range<double> playedOnce (te::AudioClipBase& clip)
 {
     const auto part = playedPlaces (clip);
     return { std::max (0.0, part.getStart()), std::min (clip.getSourceLength().inSeconds(), part.getEnd()) };
+}
+
+/** A Sampler set to play `part` of the clip's file (moments of its sound), at the clip's level and pitch. */
+void playPart (SamplerPlugin& row, te::AudioClipBase& clip, juce::Range<double> part)
+{
+    const auto length = clip.getSourceLength().inSeconds();
+    const auto transpose = transposeOf (clip);
+    setValue (*row.start, (float) (100.0 * part.getStart() / length));
+    setValue (*row.end, (float) (100.0 * part.getEnd() / length));
+    setValue (*row.volume, clip.getGainDB());
+    setValue (*row.tune, (float) std::round (transpose));
+    setValue (*row.fineTune, (float) (100.0 * (transpose - std::round (transpose))));
+}
+
+RowSound soundOf (const ClipSound& sound)
+{
+    auto& clip = *sound.clip;
+    auto* audio = dynamic_cast<te::WaveAudioClip*> (&clip);
+    if (audio == nullptr)   // written as it sounded: all of the file, as it is
+        return { importSample (clip.edit, sound.written), clip.getName(), [] (SamplerPlugin& s)
+        {
+            for (auto& parameter : { s.start, s.volume, s.tune, s.fineTune })
+                setValue (*parameter, 0.0f);
+            setValue (*s.end, 100.0f);
+        } };
+    return { importSample (clip.edit, audio->getOriginalFile()), clip.getName(), [audio] (SamplerPlugin& s)
+    {
+        const auto part = playedOnce (*audio);
+        const auto marks = warpMarks (*audio);
+        const auto length = audio->getSourceLength().inSeconds();
+        if (! part.isEmpty())
+            playPart (s, *audio, { soundAtPlace (marks, length, part.getStart()), soundAtPlace (marks, length, part.getEnd()) });
+    } };
 }
 } // namespace
 
@@ -87,18 +120,13 @@ te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>&
     while (rowsOf (*track).size() < pieces)
         addRow (*track);
     const auto rows = rowsOf (*track);
-    const auto percent = [length] (double seconds) { return (float) (100.0 * seconds / length); };
     for (int i = 0; i < pieces; ++i)
     {
         auto& row = *rows[i];
         row.setSample (imported.path, clip.getName() + " " + juce::String (i + 1));
-        setValue (*row.start, percent (edges[(size_t) i]));
-        setValue (*row.end, percent (edges[(size_t) i + 1]));
+        playPart (row, clip, { edges[(size_t) i], edges[(size_t) i + 1] });
         setValue (*row.noteLength, 1.0f);   // as played: a piece stops where the next starts, however fast the song goes
         setValue (*row.release, 0.005f);
-        setValue (*row.volume, clip.getGainDB());
-        setValue (*row.tune, (float) std::round (transposeOf (clip)));
-        setValue (*row.fineTune, (float) (100.0 * (transposeOf (clip) - std::round (transposeOf (clip)))));
     }
 
     auto* beat = addClip (*track, clip.getEditTimeRange());
@@ -123,5 +151,42 @@ te::AudioTrack* sliceToBeat (te::WaveAudioClip& clip, const std::vector<double>&
     }
     clip.setMuted (true);
     return track;
+}
+
+//==============================================================================
+juce::String whyNoSound (te::Clip& clip)
+{
+    if (dynamic_cast<te::WaveAudioClip*> (&clip) != nullptr)
+        return {};   // importSample() says what's wrong with a file
+    const auto name = clip.getName().quoted();
+    auto* track = clip.getTrack();
+    if (dynamic_cast<te::MidiClip*> (&clip) == nullptr || track == nullptr)
+        return name + " has no sound to use.";
+    if (isCell (clip))
+        return "Drag " + name + " to the arrangement first: a MIDI clip in the Session grid can't be written as sound.";
+    if (clip.isMuted())
+        return name + " is muted, so there's nothing to hear.";
+    const auto& devices = track->pluginList;
+    if (std::none_of (devices.begin(), devices.end(), [] (auto* p) { return isInstrument (*p); }))
+        return track->getName() + " has no instrument, so there's nothing to hear.";
+    if (! canBounce (*track))
+        return "Some of " + track->getName() + "'s rows have channels of their own, so it can't be written as one sound.";
+    return {};
+}
+
+juce::String loadClip (SamplerPlugin& sampler, const ClipSound& sound)
+{
+    const auto found = soundOf (sound);
+    if (found.sample.error.isEmpty())
+    {
+        sampler.setSample (found.sample.path, found.name);
+        found.shape (sampler);
+    }
+    return found.sample.error;
+}
+
+juce::String dropClips (te::Track& track, const std::vector<ClipSound>& sounds, SamplerPlugin* onto)
+{
+    return dropOnRows (track, (int) sounds.size(), [&] (int i) { return soundOf (sounds[(size_t) i]); }, onto);
 }
 } // namespace wwd

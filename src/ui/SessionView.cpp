@@ -715,6 +715,7 @@ void SessionView::mouseDown (const juce::MouseEvent& e)
         return;
     }
     auto* clip = cellClip (track, scene);
+    selection.setHoldingClip (clip != nullptr && ! pressed.button && ! e.mods.isPopupMenu());
     if (pressed.button && ! e.mods.isPopupMenu())   // it picks the cell too, as a scene's does
     {
         if (clip == nullptr || ! selection.isSelected (*clip))
@@ -779,6 +780,7 @@ void SessionView::mouseDrag (const juce::MouseEvent& e)
 
 void SessionView::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard letGo { [this] { selection.setHoldingClip (false); } };   // last: what it was dropped on still shows
     if (const auto id = std::exchange (held, {}); id.isValid())
         if (auto* clip = te::findClipForID (edit, id))
             releaseCell (*clip);

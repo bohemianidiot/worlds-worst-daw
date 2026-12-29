@@ -56,6 +56,12 @@ juce::Array<te::Track*> Selection::getTracks() const
     return found;
 }
 
+void Selection::setHoldingClip (bool holding)
+{
+    if (std::exchange (holdingClip, holding) && ! holding)
+        sendSynchronousChangeMessage();
+}
+
 void Selection::pickTracks()
 {
     const auto drops = ! clips.isEmpty() || ! points.isEmpty() || range.has_value() || take.isNotEmpty() || timelineItem.isValid() || mark.has_value();

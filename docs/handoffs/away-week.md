@@ -270,7 +270,10 @@ Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch
 - **Item 3, Mixer inserts** (29 December): mixer.md, "Inserts and parts". Devices on every strip (click, light, +, drag, Alt-drag, racks whole, frozen, missing and off shown), parts sized and folded for all strips at once, the mixer's Properties. `placeDevices` in `SongPiece.h` is how a dragged device lands, in the Devices panel too, which gained Alt-drag to copy. The zoom bar is gone: drag a strip's edge.
   - **Measured** in today's *Mixing* at 1,280 by 720 points (150%), from the pictures: a fader's travel is 101 points in Graphite (30 before, counted the same way: the 50 above was the fader with its cap), about 53 in Porcelain and Lava. **Still short of 120** there, with one insert row showing: the Arrangement above can't get any smaller. Session 11's *Mixing*, with the Arrangement behind the Mixer, gives it the height; a mixer of 372 points has 120.
   - **Not tried by hand:** the drags are tested in code, not with a mouse in the running app.
-  - **Next: item 4,** Beat.
+- **Item 4, Beat** (29 December): beat.md, "Clips on rows, fills, and a panel with nothing in it". Audio clips go on a row with their part, level and pitch; a MIDI clip goes as the sound it makes, written as a bounce is. The same on a Sampler. Fills, and `EmptyState`, the button an empty Notes, Audio or Beat panel shows. Sixteen steps fit *Arrange*'s Beat panel at 1,280 by 720 points in all three themes: the names give way.
+  - **Checked in the running app** (`--screens=beat-drop,empty`): both kinds of clip dropped, a fill, each empty panel. **Not tried by hand:** the drag itself, with a mouse from the Arrangement or a cell. The Beat and Devices panels wait for the button to come up before they follow the selection, or the row would be gone.
+  - **CI for item 3 (run 52610288302) failed:** GitHub's compiler refused a line in MixerPortal.cpp that ours allows, fixed in a commit of its own; its Mac job never got a machine.
+  - **Next: item 5,** Audio.
 
 ## 11. Workspaces
 Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
@@ -310,6 +313,11 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **Dragging over a later clip replaces what it covers;** the clip before is never cut. Or stop at the later one too?
   3. **One pen for every window:** Square chosen in Notes is Square in the Arrangement. Or each its own?
   4. **To try:** Square on a volume lane, turning the wheel while you draw.
+- **Beat (item 4, 29 December).**
+  1. **A clip dropped on a row plays on** where it was. Or mute it there, as slicing does?
+  2. **A MIDI clip on a row becomes the sound it makes,** cut off exactly at the clip's end. Let it ring out instead?
+  3. **A fill replaces the row's other steps,** as FL's does. Or only add?
+  4. **To try:** drag a chopped word of a vocal onto a row, then a synth clip onto the next.
 - **The look (session 3).** Open `prototypes/graphics-page/index.html`. Everything on it is a draft; these are the calls worth your eye:
   1. **The ten controls on *Adjust*.** Is one missing that you'd reach for, or one you never would?
   2. **Rounder or squarer?** Panels are 16 px in Porcelain (20 today), 18 in Lava (22 today), square in Graphite. Everything inside follows from that one number.

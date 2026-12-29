@@ -144,6 +144,8 @@ New since the triage (push 2, session D's review): whether Properties start fold
 
 New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor. The transport (29 December): the order in which controls go behind its » button. The mixer's strips (22.4): the order the parts make way for the fader in, how much fader is wanted first (`size.fader`), when Main's loudness folds, whether a drag copies or moves by default.
 
+New (clips on rows, 29 December): whether a clip dropped on a row is muted where it was (it plays on); whether it keeps its level and pitch; whether a written MIDI clip gets its tail; whether rows' names may shrink for the steps.
+
 New (the room rule, 29 December): the share a panel's main thing keeps (60%), and the rule off; whether empty ruler rows fold.
 
 New (copying devices, 29 December): whether a copy on the same track shares the macro or LFO that moves the first (it does) or gets its own.

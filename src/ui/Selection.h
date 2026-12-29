@@ -31,6 +31,11 @@ public:
     void pickTracks();
     void dropTrackPick()             { tracksPicked = false; }   // a click on something that isn't selected at all
     bool areTracksPicked() const     { return tracksPicked && getTrack() != nullptr; }
+    /** While a clip is held by the mouse, panels a clip can be dropped on keep showing the track they had, though the press
+        selected another: it may be on its way there (beat.md "Clips on rows"). Letting go tells everyone. */
+    void setHoldingClip (bool);
+    bool isHoldingClip() const       { return holdingClip; }
+
     /** What a button on a track acts on: every selected track if it's one of several, else it alone. */
     juce::Array<te::Track*> tracksFor (te::Track&) const;
 
@@ -104,6 +109,7 @@ private:
     int pointCount = 0;         // the lane's point count when its points were picked
 
     bool tracksPicked = false;
+    bool holdingClip = false;
 
     void changed()
     {
