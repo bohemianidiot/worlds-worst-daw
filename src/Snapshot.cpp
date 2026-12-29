@@ -1020,6 +1020,17 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
                 }
     });
     add ([this, shoot] { shoot ("browser-search", *getTopLevelComponent()); browser.focusSearch(); });
+    group = "transport";   // the strip full width with a count-in set, then narrow, with what waits behind its button
+    add ([this]
+    {
+        session->song.getEdit().setCountInMode (wwd::te::Edit::CountIn::oneBar);
+        dockHost.showPanel ("arrangement");
+    });
+    add ([shoot, this] { shoot ("transport", *getTopLevelComponent()); });
+    add ([fillScreen] { fillScreen (1280, 800); });
+    add ([this, shoot] { shoot ("transport-narrow", *getTopLevelComponent()); });
+    add ([this, shootPopover] { shootPopover ("transport-rest", "More of the transport"); });
+    add ([this, fillScreen] { session->song.getEdit().setCountInMode (wwd::te::Edit::CountIn::none); fillScreen (1920, 1080); });
     group = "guide";
     add ([this] { dockHost.showPanel ("guide", wwd::DockSide::right); });
     add ([this, shoot]

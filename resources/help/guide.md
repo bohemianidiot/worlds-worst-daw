@@ -14,7 +14,7 @@ On Windows, {menu.file}, {menu.edit} and the others open the menus from the keyb
 No sound? Open {options.settings} and pick your speakers or interface under Audio.
 
 ## The transport {transport}
-The strip across the top plays and records.
+The strip across the top plays and records. Its buttons are pictures: hold the mouse over one to see its name.
 - {transport.play} starts and stops.
 - In a narrow window, the controls that don't fit wait behind the » button at the end.
 - {transport.record} records onto armed tracks. With Loop on it goes round and keeps every pass as a take. Recording over a clip keeps the old one as a take too.
@@ -22,8 +22,8 @@ The strip across the top plays and records.
 - {transport.recordAdds} puts the notes you record into the clip that's there, and you hear them the next time round. Beat tracks always do this.
 - {transport.capture} makes a clip of what you just played on the keys, even though you weren't recording. On a beat track it goes into the pattern.
 - {transport.loop} turns the loop on, round the time, clips or notes you've selected, and off again. Shift-drag on the ruler to choose the stretch, or select clips, time or notes and press {clip.loopPlayback}.
-- {transport.metronome} turns the click on and off. The count-in list gives you bars of click before recording starts. What you play in them is kept, as a pickup before the take.
-- Type in the tempo (BPM) box to change the speed, and pick the time signature from the two lists beside it.
+- {transport.metronome} turns the click on and off. The small button beside it gives you 1 or 2 bars of click before recording starts. What you play in them is kept, as a pickup before the take.
+- Type in the tempo (BPM) box to change the speed, or press Tap in time a few times. The list beside it is the time signature.
 
 ## Arrangement: your song on a timeline {arrangement}
 Each row is a track. Time runs left to right, and the blocks on a track are clips.
@@ -220,7 +220,7 @@ One strip per track, and Main (everything together) on the right.
 2. Choose "+ Track", then "MIDI track", then "Keys" or "Synth" (or any instrument plugin you have).
 3. Turn a few of its knobs in the Devices panel. On Keys, Type changes the instrument.
 4. No MIDI keyboard? Turn on {options.computerKeyboard} in the Options menu: the A to ; keys play notes, and Z and X change octave. While it is on, no letter, number or sign works as a shortcut (Space, Delete and the arrows still do), so turn it off when you have finished playing.
-5. Choose a count-in, click Rec and play. Press {transport.play} to stop.
+5. Choose a count-in, click Record and play. Press {transport.play} to stop.
 6. Double-click the new clip. In the Notes panel, select all the notes and use {edit.quantize} if the timing wobbles. Add or fix notes by hand.
 
 ## 4. Record a sound (optional)

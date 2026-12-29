@@ -22,12 +22,14 @@ This step gets sound out of the audio interface: picking the device (1.1), then 
   - When the device comes back, the app switches back to it.
 
 ### Transport and metronome (1.2)
-- **A transport strip** along the top of the main window:
-  - **Play/Stop** button. **Space** toggles it (DRAFT shortcut).
+- **A transport strip** along the top of the main window (icons and one metre control since 22.4, away week, DRAFT shapes and order):
+  - **Play/Stop** (a triangle, a square while playing), **Record**, **Loop**, **Punch**, **Overdub** and **Capture** are icons, each with a tooltip naming it and its key. A theme that asks for letters in place of icons gets the words. **Space** toggles Play.
   - **Position** in bars.beats.ticks and in min:sec. It counts from bar 1 (there's no timeline until 1.4).
   - **BPM**: 20–300 with two decimals (Tracktion's range; it read 20–999 until 9.3, but the engine never went past 300). Type a value, or drag up and down on it. It shows and sets the tempo in effect at the playhead (timeline.md, 9.3).
-  - **Time signature**: numerator 1–16 over 4 (a song from before 9.3 also lists its own 8), the signature in effect at the playhead. The tempo and signature fields are greyed out while recording.
-  - **Metronome** on/off toggle and a **click volume** control.
+  - **Tap**, beside the BPM (`transport.tapTempo`, so it can have a key or a controller button): tap in time and from the fourth tap the tempo at the playhead follows, to one decimal; the button counts the first three. A pause of two seconds starts again. One undo step for a run of taps. Greyed while recording. The same `TapTempo` as the Audio panel's *Tap*.
+  - **The metre** is one list: 1/4 to 16/4 (a song from before 9.3 in eighths also lists n/8), the signature in effect at the playhead. Tempo and metre are greyed out while recording.
+  - **Metronome:** an icon that turns the click on and off, with a small button beside it for the **count-in** (none, 1 bar, 2 bars; it shows 1 or 2 when one is set), which a right-click on the metronome opens too. The **click volume** slider follows.
+  - **Prior art** (22.4's table): Logic's and Live's control bars are icons, keep the metronome and count-in together (Logic's count-in is in the metronome's menu, Live's beside its metronome), and show the signature as one field; Live has *Tap* beside the tempo. From memory, not re-checked.
 - **The click** uses the engine's built-in pair of samples: the high click on beat 1 of each bar and the low click on the other beats. It plays through the main outputs, and only while playing.
 - **Click volume** goes from 20% to 100%. That's the range the engine allows. The toggle silences the click completely.
 - **What Stop does** is a setting in *Settings ▸ Playback*:
@@ -135,4 +137,4 @@ Link `tracktion::tracktion_engine` into `WorldsWorstDAWTests` (it only links `ju
 5. Both Stop behaviours do what they say.
 
 ## Out of scope
-Count-in and pre-roll (with recording, 2.1), tap tempo, tempo or time-signature changes partway through a song (built in 9.3: timeline.md), choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3, see theme.md), timeline and playhead (1.5), and saving song settings (2.2).
+Count-in and pre-roll (with recording, 2.1), tempo or time-signature changes partway through a song (built in 9.3: timeline.md), choosing custom click sounds in the UI, MIDI click output, more than one interface at a time, the themed look (1.3, see theme.md), timeline and playhead (1.5), and saving song settings (2.2).

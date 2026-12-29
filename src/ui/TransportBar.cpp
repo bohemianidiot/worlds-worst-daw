@@ -27,7 +27,8 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
 {
     watcher.add (*this);
     // Buttons don't take keyboard focus, so Space always reaches the Play/Stop shortcut.
-    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &punchButton, &overdubButton, &backButton, &metronome })
+    for (auto* button : std::initializer_list<juce::Button*> { &playButton, &recordButton, &loopButton, &punchButton,
+                                                                   &overdubButton, &captureButton, &metronome, &tapButton, &countButton, &backButton })
         button->setWantsKeyboardFocus (false);
 
     playButton.onClick = [this] { actions.run ("transport.play"); };
@@ -41,20 +42,28 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
         styleMenu::show (std::move (menu));
     };
     playButton.setTooltip ("Play / Stop{key}. Right-click: where Stop leaves the playhead.");
-    for (const auto& [button, id] : { std::pair (&playButton, "transport.play"), std::pair (&recordButton, "transport.record"), std::pair (&loopButton, "transport.loop") })
+    for (const auto& [button, id] : { std::pair (&playButton, "transport.play"), std::pair (&recordButton, "transport.record"), std::pair (&loopButton, "transport.loop"),
+                                      std::pair (&punchButton, "transport.punch"), std::pair (&overdubButton, "transport.recordAdds"),
+                                      std::pair (&captureButton, "transport.capture"), std::pair (&metronome, "transport.metronome") })
         button->key = [this, id = juce::String (id)] { return actions.shortcutOf != nullptr ? actions.shortcutOf (id) : juce::String(); };
     recordButton.setTooltip ("Record onto armed tracks{key}");
     bpm.setTooltip ("Tempo. Drag up and down, or type a value.");
-    countIn.setTooltip ("Count-in before recording");
-    metronome.setTooltip ("Metronome on or off");
+    metre.setTooltip ("Time signature");
+    metronome.setTooltip ("Metronome: the click on or off{key}. Right-click: count-in.");
+    countButton.setTooltip ("Count-in before recording");
+    captureButton.setTooltip ("Capture: a clip of what you just played, though you weren't recording{key}");
+    tapButton.setTooltip ("Tap tempo: tap in time, and from the fourth tap the tempo follows");
     clickVolume.setTooltip ("Metronome volume");
     recordButton.onClick = [this] { actions.run ("transport.record"); };
     loopButton.setTooltip ("Loop: Play repeats the loop range{key}. Shift-drag in the ruler to set it.");
-    loopButton.icon = "loop";
     loopButton.onClick = [this] { actions.run ("transport.loop"); };
-    punchButton.setTooltip ("Punch: Rec records only inside the loop range. Start a little before it; the rest plays as it was.");
+    captureButton.onClick = [this] { actions.run ("transport.capture"); };
+    tapButton.onClick = [this] { actions.run ("transport.tapTempo"); };
+    countButton.onClick = [this] { showCountIn(); };
+    metronome.onMenu = [this] { showCountIn(); };
+    punchButton.setTooltip ("Punch: Rec records only inside the loop range. Start a little before it; the rest plays as it was.{key}");
     punchButton.onClick = [this] { actions.run ("transport.punch"); };
-    overdubButton.setTooltip ("Overdub: recorded notes go into the clip that's there and play from the next time round, instead of making a new take. Beat tracks always do this.");
+    overdubButton.setTooltip ("Overdub: recorded notes go into the clip that's there and play from the next time round, instead of making a new take. Beat tracks always do this.{key}");
     overdubButton.onClick = [this] { actions.run ("transport.recordAdds"); };
     backButton.setTooltip ("Back to arrangement: every track stops playing its cells in the Session panel and plays its arrangement again.");
     backButton.onClick = [this] { actions.run ("session.backToArrangement"); };
@@ -86,17 +95,9 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
         setTempoAt (edit, edit.getTransport().getPosition(), bpm.getValue());
     };
 
-    for (int n = 1; n <= 16; ++n)
-        numerator.addItem (juce::String (n), n);
-    numerator.onChange = denominator.onChange = [this] { applyTimeSignature(); };
+    metre.onChange = [this] { applyTimeSignature(); };
     showSignature();
-
-    // Item ID = Edit::CountIn value + 1. The app keeps it, for every song.
-    countIn.addItem ("No count-in", (int) te::Edit::CountIn::none + 1);
-    countIn.addItem ("Count-in 1 bar", (int) te::Edit::CountIn::oneBar + 1);
-    countIn.addItem ("Count-in 2 bars", (int) te::Edit::CountIn::twoBar + 1);
-    countIn.setSelectedId ((int) edit.getCountInMode() + 1, juce::dontSendNotification);
-    countIn.onChange = [this] { edit.setCountInMode ((te::Edit::CountIn) (countIn.getSelectedId() - 1)); };
+    showCountInState();
 
     metronome.setToggleState (edit.clickTrackEnabled, juce::dontSendNotification);
     metronome.onClick = [this] { actions.run ("transport.metronome"); };
@@ -108,8 +109,8 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     clickVolume.setValue (edit.getClickTrackVolume() * 100.0, juce::dontSendNotification);
     clickVolume.onValueChange = [this] { edit.clickTrackGain = (float) clickVolume.getValue() / 100.0f; edit.markAsChanged(); };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &playButton, &recordButton, &loopButton, &punchButton, &overdubButton, &position, &bpm, &numerator,
-                                                             &denominator, &countIn, &metronome, &clickVolume })
+    for (auto* c : std::initializer_list<juce::Component*> { &playButton, &recordButton, &loopButton, &punchButton, &overdubButton, &captureButton, &position,
+                                                             &bpm, &tapButton, &metre, &metronome, &countButton, &clickVolume })
         addAndMakeVisible (c);
 
     lookAndFeelChanged();
@@ -144,33 +145,30 @@ void TransportBar::resized()
             w = std::max (w, ThemeText::fitWidth (t, style, text));
         return w;
     };
-    const auto widestItem = [&] (juce::ComboBox& box)
-    {
-        auto w = t.size.button;
-        for (int i = 0; i < box.getNumItems(); ++i)
-            w = std::max (w, ThemeText::fitWidth (t, TextStyle::body, box.getItemText (i)) + 2 * t.space.m + t.space.xs);   // + the arrow
-        return w;
-    };
-
-    const auto button = [&] (const juce::Button& b, TextStyle style = TextStyle::body) { return fit (style, { b.getButtonText() }, t.size.button); };
+    const auto button = [&] (const juce::Button& b) { return fit (TextStyle::body, { b.getButtonText() }, t.size.button); };
+    const auto icon = [&] (const juce::Button& b) { return t.partsOf ("window/icon").icon.letters ? button (b) : t.size.button; };
+    auto widestMetre = t.size.button;
+    for (int i = 0; i < metre.getNumItems(); ++i)
+        widestMetre = std::max (widestMetre, ThemeText::fitWidth (t, TextStyle::body, metre.getItemText (i)) + 2 * t.space.m + t.space.xs);   // + the arrow
 
     // In the order they stand. `leaves`: which goes first when there isn't room for all (what
     // stays keeps its whole width); Play, Rec and the clock never go.
     struct Item { Parts parts; int leaves = 0; int width = 0; };
     std::vector<Item> items {
-        { { { &playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button) } } },
-        { { { &recordButton, button (recordButton) } } },
-        { { { &loopButton, button (loopButton) + t.size.portalIcon + t.space.xs } }, 8 },
-        { { { &punchButton, button (punchButton) } }, 5 },
-        { { { &overdubButton, button (overdubButton) } }, 3 } };
+        { { { &playButton, t.partsOf ("window/icon").icon.letters ? fit (TextStyle::strong, { "Play", "Stop" }, t.size.button) : t.size.button } } },
+        { { { &recordButton, icon (recordButton) } } },
+        { { { &loopButton, icon (loopButton) } }, 9 },
+        { { { &punchButton, icon (punchButton) } }, 5 },
+        { { { &overdubButton, icon (overdubButton) } }, 3 },
+        { { { &captureButton, icon (captureButton) } }, 2 } };
     if (anyPlaysCells (edit))
-        items.push_back ({ { { &backButton, button (backButton) } }, 9 });
+        items.push_back ({ { { &backButton, button (backButton) } }, 10 });
     for (auto& item : std::vector<Item> {
              { { { &position, fit (TextStyle::readout, { "999.9.999   99:99.999" }, t.size.fieldWide) } } },
-             { { { &bpm, fit (TextStyle::readout, { "999.00 BPM" }, t.size.field) } }, 7 },
-             { { { &numerator, widestItem (numerator) }, { &denominator, widestItem (denominator) } }, 4 },
-             { { { &countIn, widestItem (countIn) } }, 2 },
-             { { { &metronome, t.size.switchWidth + t.space.s + fit (TextStyle::body, { metronome.getButtonText() }, 0) } }, 6 },
+             { { { &bpm, fit (TextStyle::readout, { "999.00 BPM" }, t.size.field) } }, 8 },
+             { { { &tapButton, button (tapButton) } }, 6 },
+             { { { &metre, widestMetre } }, 4 },
+             { { { &metronome, icon (metronome) }, { &countButton, t.size.row } }, 7 },
              { { { &clickVolume, t.size.button + clickVolume.getTextBoxWidth() } }, 1 } })
         items.push_back (std::move (item));
 
@@ -267,6 +265,8 @@ void TransportBar::lookAndFeelChanged()
     recordButton.setColour (juce::TextButton::textColourOffId, t.roles.stateRecord);
     recordButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     loopButton.setColour (juce::TextButton::textColourOnId, t.roles.accent);
+    metronome.setColour (juce::TextButton::textColourOnId, t.roles.accent);
+    countButton.setColour (juce::TextButton::textColourOnId, t.roles.accent);
     backButton.setColour (juce::TextButton::textColourOffId, t.roles.accent);
     punchButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
     overdubButton.setColour (juce::TextButton::textColourOnId, t.roles.stateRecord);
@@ -281,6 +281,7 @@ void TransportBar::refresh()
 {
     const bool playing = transport.isPlaying();
     playButton.setButtonText (playing ? "Stop" : "Play");
+    playButton.setIcon (playing ? "stop" : "play");
     playButton.setToggleState (playing, juce::dontSendNotification);
     recordButton.setToggleState (edit.getTransport().isRecording(), juce::dontSendNotification);
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
@@ -296,7 +297,14 @@ void TransportBar::refresh()
     position.setText (formatPosition (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
     // Tempo and signature move time under the clips, so not while recording (timeline.md, as the ruler).
     const auto timeEditable = ! isAnythingRecording (edit);
-    for (auto* c : std::initializer_list<juce::Component*> { &bpm, &numerator, &denominator })
+    captureButton.setEnabled (timeEditable);
+    if (const auto taps = transport.tapCount (juce::Time::getMillisecondCounterHiRes() / 1000.0); taps != shownTaps)
+    {
+        shownTaps = taps;
+        tapButton.setButtonText (taps > 0 && taps < TapTempo::enough ? juce::String (taps) : juce::String ("Tap"));
+    }
+    showCountInState();
+    for (auto* c : std::initializer_list<juce::Component*> { &bpm, &tapButton, &metre })
         if (c->isEnabled() != timeEditable)
             c->setEnabled (timeEditable);
     if (! bpm.isMouseButtonDown() && ! bpm.hasKeyboardFocus (true))   // not while you're changing it
@@ -306,24 +314,53 @@ void TransportBar::refresh()
 
 void TransportBar::applyTimeSignature()
 {
+    const auto id = metre.getSelectedId();
+    if (id == 0)
+        return;
     edit.getUndoManager().beginNewTransaction();
-    setSignatureAt (edit, edit.getTransport().getPosition(), numerator.getSelectedId(), denominator.getSelectedId());
+    setSignatureAt (edit, edit.getTransport().getPosition(), id % 100, id > 100 ? 8 : 4);
 }
 
 void TransportBar::showSignature()
 {
     // The signature at the playhead. New ones are x/4 (timeline.md decision 5); a song from before 9.3 in 6/8 lists
-    // its 8 too, until it's changed.
+    // the eighths too, until it's changed.
+    if (metre.isPopupActive())
+        return;
     const auto& sig = signatureChangeAt (edit, edit.getTransport().getPosition());
-    if (! numerator.isPopupActive())
-        numerator.setSelectedId (sig.numerator, juce::dontSendNotification);
-    if (! denominator.isPopupActive() && denominator.getSelectedId() != sig.denominator)
+    const auto eighths = sig.denominator.get() == 8;
+    if (const auto items = eighths ? 32 : 16; metre.getNumItems() != items)
     {
-        denominator.clear (juce::dontSendNotification);
-        denominator.addItem ("4", 4);
-        if (sig.denominator != 4)
-            denominator.addItem (juce::String (sig.denominator.get()), sig.denominator);
-        denominator.setSelectedId (sig.denominator, juce::dontSendNotification);
+        metre.clear (juce::dontSendNotification);
+        for (const auto denominator : { 4, 8 })
+            for (int n = 1; n <= 16 && (denominator == 4 || eighths); ++n)
+                metre.addItem (juce::String (n) + "/" + juce::String (denominator), n + (denominator == 8 ? 100 : 0));
     }
+    metre.setSelectedId (sig.numerator.get() + (eighths ? 100 : 0), juce::dontSendNotification);
+}
+
+void TransportBar::showCountInState()
+{
+    const auto bars = (int) edit.getCountInMode();
+    const auto text = bars == (int) te::Edit::CountIn::none ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xbe"))
+                                                            : juce::String (bars == (int) te::Edit::CountIn::oneBar ? 1 : 2);
+    if (countButton.getButtonText() != text)
+        countButton.setButtonText (text);
+    countButton.setToggleState (bars != (int) te::Edit::CountIn::none, juce::dontSendNotification);
+}
+
+void TransportBar::showCountIn()
+{
+    juce::PopupMenu menu;   // DRAFT wording
+    for (const auto& [mode, name] : { std::pair (te::Edit::CountIn::none, "No count-in"), std::pair (te::Edit::CountIn::oneBar, "Count-in 1 bar"),
+                                      std::pair (te::Edit::CountIn::twoBar, "Count-in 2 bars") })
+        menu.addItem (name, true, edit.getCountInMode() == mode, [this, self = juce::Component::SafePointer<TransportBar> (this), mode = mode]
+        {
+            if (self == nullptr)
+                return;
+            edit.setCountInMode (mode);   // the app keeps it, for every song
+            showCountInState();
+        });
+    styleMenu::show (std::move (menu));
 }
 } // namespace wwd

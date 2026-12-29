@@ -142,7 +142,7 @@ Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, sessi
 
 New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly. Session E: whether clicking a knob gives it the keys. Session F: how loud a new chain in a rack starts; whether *+ Modulation* adds to the track or the whole song. Away week, Audio: whether taking an offered tempo turns Follow tempo on; how near a tap snaps to whole bars.
 
-New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor. The transport (29 December): the order in which controls go behind its » button. The mixer's strips (22.4): the order the parts make way for the fader in, how much fader is wanted first (`size.fader`), when Main's loudness folds, whether a drag copies or moves by default.
+New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor. The transport (29 December): the order in which controls go behind its » button. The transport's icons or words (today only a theme chooses), and how many taps Tap needs and how it rounds. The mixer's strips (22.4): the order the parts make way for the fader in, how much fader is wanted first (`size.fader`), when Main's loudness folds, whether a drag copies or moves by default.
 
 New (clips on rows, 29 December): whether a clip dropped on a row is muted where it was (it plays on); whether it keeps its level and pitch; whether a written MIDI clip gets its tail; whether rows' names may shrink for the steps.
 

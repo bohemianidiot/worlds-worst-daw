@@ -126,9 +126,69 @@ Icon star()
     return icon;
 }
 
+Icon play()
+{
+    Icon icon;
+    line (icon.solid, { { 0.22f, 0.12f }, { 0.88f, 0.5f }, { 0.22f, 0.88f } });
+    icon.solid.closeSubPath();
+    return icon;
+}
+
+Icon stop()
+{
+    Icon icon;
+    icon.solid.addRoundedRectangle (0.2f, 0.2f, 0.6f, 0.6f, 0.06f);
+    return icon;
+}
+
+/** A dot between brackets: record, but only inside them. */
+Icon punch()
+{
+    Icon icon;
+    line (icon.line, { { 0.24f, 0.14f }, { 0.08f, 0.14f }, { 0.08f, 0.86f }, { 0.24f, 0.86f } });
+    line (icon.line, { { 0.76f, 0.14f }, { 0.92f, 0.14f }, { 0.92f, 0.86f }, { 0.76f, 0.86f } });
+    icon.solid.addEllipse (0.3f, 0.3f, 0.4f, 0.4f);
+    return icon;
+}
+
+/** A dot with a plus: more into what's there. */
+Icon overdub()
+{
+    Icon icon;
+    icon.solid.addEllipse (0.04f, 0.3f, 0.5f, 0.5f);
+    line (icon.line, { { 0.6f, 0.28f }, { 0.96f, 0.28f } });
+    line (icon.line, { { 0.78f, 0.1f }, { 0.78f, 0.46f } });
+    return icon;
+}
+
+/** Four corners round a dot: take what was just there. */
+Icon capture()
+{
+    Icon icon;
+    line (icon.line, { { 0.08f, 0.32f }, { 0.08f, 0.08f }, { 0.32f, 0.08f } });
+    line (icon.line, { { 0.68f, 0.08f }, { 0.92f, 0.08f }, { 0.92f, 0.32f } });
+    line (icon.line, { { 0.92f, 0.68f }, { 0.92f, 0.92f }, { 0.68f, 0.92f } });
+    line (icon.line, { { 0.32f, 0.92f }, { 0.08f, 0.92f }, { 0.08f, 0.68f } });
+    icon.solid.addEllipse (0.34f, 0.34f, 0.32f, 0.32f);
+    return icon;
+}
+
+/** A metronome: its case and its swinging arm. */
+Icon metronome()
+{
+    Icon icon;
+    line (icon.line, { { 0.34f, 0.06f }, { 0.66f, 0.06f }, { 0.84f, 0.94f }, { 0.16f, 0.94f } });
+    icon.line.closeSubPath();
+    line (icon.line, { { 0.5f, 0.68f }, { 0.82f, 0.22f } });
+    line (icon.line, { { 0.22f, 0.68f }, { 0.78f, 0.68f } });
+    return icon;
+}
+
 const std::pair<const char*, Icon (*)()> stock[] = { { "record", record }, { "mute", mute }, { "solo", solo }, { "input", input },
                                                      { "automation", automation }, { "takes", takes }, { "bus", bus }, { "loop", loop },
-                                                     { "star", star } };
+                                                     { "star", star },
+                                                     { "play", play }, { "stop", stop }, { "punch", punch }, { "overdub", overdub },
+                                                     { "capture", capture }, { "metronome", metronome } };
 } // namespace
 
 const juce::StringArray& iconNames()

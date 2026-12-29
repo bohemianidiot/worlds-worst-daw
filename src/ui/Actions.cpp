@@ -199,6 +199,7 @@ std::vector<ActionInfo> makeList()
         { "transport.punch", "Punch", "Transport", "Records only inside the loop range, from wherever you press Record", {} },
         { "transport.recordAdds", "Overdub", "Transport", "Recorded notes go into the clip that's there, and play from the next time round", {} },
         { "transport.capture", "Capture what I just played", "Transport", "Makes a clip of the notes you just played on the armed track, though you weren't recording", {} },
+        { "transport.tapTempo", "Tap tempo", "Transport", "Tap in time: from the fourth tap the tempo at the playhead follows", {} },
         { "transport.metronome", "Metronome", "Transport", "Turns the click on or off", {} },
         { "transport.stopReturns", "Stop returns to where Play began", "Transport", "Stop puts the playhead back where playback started", {} },
         { "transport.stopStays", "Stop stays where stopped", "Transport", "Stop leaves the playhead where it is; Stop again goes to the start", {} },

@@ -1,4 +1,5 @@
 #include "Transport.h"
+#include "Timeline.h"
 #include "AppSettings.h"
 #include "Beat.h"
 
@@ -37,6 +38,22 @@ void movePlayhead (te::Edit& edit, te::TimePosition time)
     if (auto* cells = CellRecorder::of (edit))
         cells->endNow();
     edit.getTransport().setPosition (time);
+}
+
+void Transport::tapTempo (double now)
+{
+    if (isRecording())
+        return;
+    const auto bpm = taps.tap (now);
+    if (! bpm)
+        return;
+    auto& um = edit.getUndoManager();
+    const juce::String step ("Tap tempo");
+    // The taps of one run are one undo step: each takes the last one's back first, if nothing was done since.
+    if (taps.count (now) > TapTempo::enough && um.getUndoDescription() == step)
+        um.undo();
+    um.beginNewTransaction (step);
+    setTempoAt (edit, edit.getTransport().getPosition(), std::round (*bpm * 10.0) / 10.0);
 }
 
 void Transport::toggleRecord()

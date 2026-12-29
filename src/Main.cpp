@@ -1082,6 +1082,7 @@ private:
             clips.isEmpty() ? statusBar.showNotice ("Nothing to capture: play some notes on an armed MIDI track first")
                             : session->selection.selectClips (clips);
         }, notRecording);
+        a.handle ("transport.tapTempo", [this] { session->transport.tapTempo (juce::Time::getMillisecondCounterHiRes() / 1000.0); }, notRecording);
         a.handle ("transport.metronome", [edit] { edit().clickTrackEnabled = ! edit().clickTrackEnabled.get(); edit().markAsChanged(); }, nullptr,
                   [this, edit] { return session != nullptr && edit().clickTrackEnabled.get(); });
         auto& storage = audioEngine.getStorage();

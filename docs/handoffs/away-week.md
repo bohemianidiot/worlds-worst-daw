@@ -33,11 +33,11 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
-| 10 | One piece of song, and the major windows revisited | Opus | items 1 to 5 done 2026-12-29; next: item 6, Browser (section 10, "How it went") |
+| 10 | One piece of song, and the major windows revisited | Opus | **done** 2026-12-29, items 1 to 7 (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
-**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 10, 8, 11, 9, 6.4, 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
+**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 8, 11, 9, 6.4, 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
 - **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
 - **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
 - **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
@@ -276,6 +276,10 @@ Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch
 - **Item 5, Audio** (29 December): time-and-pitch.md, "Finding its tempo" and "Reverse". The offer is a button under *Its tempo* ("4 bars at 92"), from the length and the hits (`src/engine/LoopTempo.h`); both readings when half and double fit. Tested on written loops of 1, 2, 4 and 8 bars, every 5.5 BPM from 70 to 180, and on one-shots, a held note, loose hits and an untrimmed loop, which get none. *Tap* is beside *Half* and *Double*; `TapTempo` is there for item 7. *Reverse* writes the sound backwards as a file of its own and mirrors loop and markers through `ClipTime.h`, so slices and pictures needed nothing (a clip's picture now follows its file).
   - **Checked in the running app** (`--screens=audio-offer`): offered, taken, reversed, one tap. **Not tried by hand:** tapping along to a playing loop, and real loops from a pack; the test loops are made of clean hits. The longest reversed so far is a few seconds; the window waits while the file is written.
   - **Next: item 6,** Browser.
+- **Item 6, Browser** (29 December): browser.md, "Keeping and seeing sounds". *This song* and *Favourites* head the places, a star keeps a sound, preset, MIDI file or song, Down in the search box steps into the results. Arrows already played in the tree. The tree now keeps 60% of the panel and the places scroll above it: at 1,280 by 720 points in Porcelain and Lava it had no height at all before. **Short there:** two places show at once, and *+ Add folder* is a scroll away (it's in the panel's menu too); the places can't be dragged taller.
+  - **Checked in the running app** (`--screens=browser*`): the three places, arrows, a star, search. **Not tried by hand:** clicking a star with a mouse.
+- **Item 7, Transport** (29 December): audio-engine.md, "Transport and metronome". Icons (and *Capture* is now there), *Tap* beside the tempo, one metre list, the count-in beside the metronome. In *Arrange* at 1,280 by 720 points Punch, Overdub, Capture, the metre and the click's volume wait behind *»*.
+  - **Checked in the running app** (`--screens=transport*`). **Not tried by hand:** tapping along to a song.
 
 ## 11. Workspaces
 Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
@@ -408,3 +412,4 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   3. **The offer is only in the Audio panel** (Properties and the right-click). Should a dropped loop say it where it lands?
   4. **A tap within 3% of a tempo that gives whole bars** becomes that one; any other becomes a whole number.
   5. **Reverse leaves the fades where they are,** at the clip's start and end. Or should they turn round with the sound?
+- **Browser and transport (29 December), DRAFT:** one star, no tags or colours; *This song* is what's in the song's `assets/` folder, used or not; the transport's icon shapes and their order; Tap rounds to one decimal and follows from the fourth tap.

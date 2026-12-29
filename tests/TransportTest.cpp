@@ -206,6 +206,25 @@ public:
         expectWithinAbsoluteError (tc.getPosition().inSeconds(), 0.0, 0.001);
         expect (t.storage->get (wwd::settings::stopBehaviour) == wwd::StopBehaviour::returnToStart, "kept in the settings file");
 
+        beginTest ("Tap tempo: from the fourth tap the tempo follows, to one decimal, one undo step for the run");
+        {
+            const auto before = wwd::tempoAt (*edit, {});
+            for (const auto at : { 10.0, 10.5, 11.0 })
+                transport.tapTempo (at);
+            expectEquals (transport.tapCount (11.0), 3);
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, {}), before, 0.001);
+            transport.tapTempo (11.5);
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, {}), 120.0, 0.001);
+            for (const auto at : { 20.0, 20.4, 20.8, 21.2, 21.6 })   // after a pause, a new run
+            {
+                edit->getUndoManager().beginNewTransaction();   // as the engine's timer does between taps
+                transport.tapTempo (at);
+            }
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, {}), 150.0, 0.001);
+            edit->getUndoManager().undo();
+            expectWithinAbsoluteError (wwd::tempoAt (*edit, {}), 120.0, 0.001);
+        }
+
         beginTest ("Home goes to the start, stopped or playing; Stop then returns there");
         t.storage->set (wwd::settings::stopBehaviour, wwd::StopBehaviour::returnToPlayStart);
         tc.setPosition (3s);

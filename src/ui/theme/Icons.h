@@ -4,7 +4,8 @@
 
 namespace wwd
 {
-/** The app's icons by name (theme-engine.md "Icons"): record, mute, solo, input, automation, takes, bus, loop, star. A theme
+/** The app's icons by name (theme-engine.md "Icons"): record, mute, solo, input, automation, takes, bus, loop, star, play,
+    stop, punch, overdub, capture, metronome. A theme
     can draw any of them its own way (`icons.<name>`, SVG path data in a 16-unit box; "fill:" before it fills it instead
     of stroking it). DRAFT shapes. */
 const juce::StringArray& iconNames();

@@ -4,6 +4,7 @@
 #include "engine/Transport.h"
 #include "Actions.h"
 #include "SongWatcher.h"
+#include "theme/Icons.h"
 
 namespace wwd
 {
@@ -28,22 +29,25 @@ private:
 
     /** A button whose right-click opens a menu, if it has one, instead of clicking it, and whose tooltip names its
         action's key as it is now. */
-    struct MenuButton final : IconTextButton
+    struct MenuButton final : IconButton
     {
-        using IconTextButton::IconTextButton;
+        using IconButton::IconButton;
         std::function<void()> onMenu;
         std::function<juce::String()> key;
         juce::String getTooltip() override { return TextButton::getTooltip().replace ("{key}", key != nullptr && key().isNotEmpty() ? " (" + key() + ")" : juce::String()); }
         void mouseDown (const juce::MouseEvent& e) override { if (e.mods.isPopupMenu() && onMenu != nullptr) onMenu(); else TextButton::mouseDown (e); }
         void mouseUp (const juce::MouseEvent& e) override { if (! (e.mods.isPopupMenu() && onMenu != nullptr)) TextButton::mouseUp (e); }
     };
-    MenuButton playButton { "Play" }, recordButton { "Rec" }, loopButton { "Loop" };
-    juce::TextButton punchButton { "Punch" }, overdubButton { "Overdub" };
+    // Icons; the words are what a theme that asks for letters shows.
+    MenuButton playButton { "play", "Play" }, recordButton { "record", "Rec" }, loopButton { "loop", "Loop" },
+               punchButton { "punch", "Punch" }, overdubButton { "overdub", "Overdub" }, captureButton { "capture", "Capture" },
+               metronome { "metronome", "Click" };
+    juce::TextButton tapButton { "Tap" }, countButton;   // beside the tempo, and beside the metronome
     juce::TextButton backButton { "Back" };   // to the arrangement; there while any track plays its cells
     juce::Label position;
     juce::Slider bpm, clickVolume;
-    juce::ComboBox numerator, denominator, countIn;
-    juce::ToggleButton metronome { "Metronome" };
+    juce::ComboBox metre;   // item id: the beats in a bar, plus 100 in eighths
+    int shownTaps = -1;
 
     juce::TextButton more { juce::String (juce::CharPointer_UTF8 ("\xc2\xbb")) };
     using Parts = std::vector<std::pair<juce::Component*, int>>;   // controls that stay together, and how wide each is
@@ -57,7 +61,9 @@ private:
     void frame() override { if (isShowing()) refresh(); }
     void refresh();                 // position and play state, every frame
     void applyTimeSignature();
-    void showSignature();   // the signature at the playhead, in the two lists
+    void showSignature();   // the signature at the playhead, in its list
+    void showCountIn();     // the menu of them
+    void showCountInState();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TransportBar)
 };

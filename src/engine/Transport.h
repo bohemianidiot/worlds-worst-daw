@@ -1,5 +1,6 @@
 #pragma once
 
+#include "LoopTempo.h"
 #include "Recorder.h"
 
 namespace wwd
@@ -51,11 +52,18 @@ public:
     void toggleRecord();
     bool isRecording() const        { return isAnythingRecording (edit); }
 
+    /** One tap, at `now` in seconds (audio-engine.md "Transport and metronome"): from the fourth, the tempo at the
+        playhead follows, one undo step for a run. Nothing while recording. */
+    void tapTempo (double now);
+    /** Taps so far in this run, 0 once they've stopped. */
+    int tapCount (double now) const     { return taps.count (now); }
+
 private:
     te::Edit& edit;
     AppPropertyStorage& storage;
     Recorder& recorder;
     te::TimePosition playStart;
+    TapTempo taps;
 };
 
 /** Moves the playhead by hand: every click, drag and jump comes through here. Nothing while the timeline records. A take
