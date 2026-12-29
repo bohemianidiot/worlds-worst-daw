@@ -1,6 +1,6 @@
 # Stock devices: effects, instruments, MIDI effects (roadmap 11.2, 11.3, 11.5, 11.6; much of 16.1–16.3)
 
-Status: **DRAFT by Claude**, 2026-12-23, written and built in the overnight run ([handoffs/overnight-build.md](../handoffs/overnight-build.md)). Not yet heard by Stephen. Every range, default and name is a taste item.
+Status: **DRAFT by Claude**, 2026-12-23, written and built in the overnight run ([handoffs/overnight-build.md](../handoffs/overnight-build.md)). Not yet heard by Stephen. Every range, default and name is a taste item. How each looks: [device-kit.md](device-kit.md).
 
 ## Purpose
 A song needs a synth, keys, a reverb, a delay and an arpeggiator before it needs any plugin. Until now the only stock sounds were the Sampler, Utility, EQ, compressor and limiter, so racks, presets and modulation had nothing to be built against (decisions.md 2026-12-14, breadth before depth).
