@@ -14,10 +14,28 @@ namespace
 const juce::Identifier addingID ("wwdRecordAdds");
 constexpr double earlySeconds = 0.15;   // a note played this much before recording starts still counts, at its start
 constexpr double overlapSeconds = 0.01;
+constexpr auto punchLeadIn = te::TimeDuration::fromSeconds (1.0);   // DRAFT: how far before the range a punch from past it starts
 
 bool overlapping (te::TimeRange a, te::TimeRange b)
 {
     return a.getIntersectionWith (b).getLength().inSeconds() > overlapSeconds;
+}
+
+/** Trims a recorded clip to the part of `range` it has anything for: Tracktion starts it at the range though recording
+    began later, and makes it half a second long however short the recording. False if nothing is left. */
+bool keepInside (te::Clip& clip, te::TimeRange range)
+{
+    auto wanted = clip.getEditTimeRange().getIntersectionWith (range);
+    if (auto* audio = dynamic_cast<te::WaveAudioClip*> (&clip))
+    {
+        const auto start = clip.getPosition().getStartOfSource();
+        wanted = wanted.getIntersectionWith ({ start, te::TimeDuration::fromSeconds (te::AudioFile (clip.edit.engine, audio->getCurrentSourceFile()).getLength()) });
+    }
+    if (wanted.getLength().inSeconds() <= overlapSeconds)
+        return false;
+    clip.setStart (wanted.getStart(), true, false);
+    clip.setEnd (wanted.getEnd(), true);
+    return true;
 }
 } // namespace
 
@@ -57,6 +75,14 @@ void Recorder::setHearClipsUnder (bool hear)
         device->mergeRecordings = hear;
 }
 
+/** Whether audio already on a track is silent while a punch records over it. At the end of the recording it would mean
+    "clear the whole range before the clip lands", however little was recorded: finished() clears what the clip covers. */
+void Recorder::setSilencesUnder (bool silence)
+{
+    for (auto* device : edit.engine.getDeviceManager().getWaveInputDevices())
+        device->setMergeMode (device->getMergeModes()[silence ? 1 : 0]);
+}
+
 void Recorder::start()
 {
     auto& transport = edit.getTransport();
@@ -79,19 +105,34 @@ void Recorder::start()
                     addsAny = true;
                 }
     setHearClipsUnder (addsAny || punch);
-    for (auto* device : edit.engine.getDeviceManager().getWaveInputDevices())
-        device->setMergeMode (device->getMergeModes()[punch ? 1 : 0]);   // 1, replace: the clips under a punch are silent inside its range
+    setSilencesUnder (punch);
 
     edit.engine.getDeviceManager().setMidiDeviceScanIntervalSeconds (0);   // off until ended()
     edit.getUndoManager().beginNewTransaction();
-    const auto from = transport.getPosition();
-    applyInputQuantize (edit, from);
-    if (punch && transport.looping.get())
-    {
-        transport.looping = false;   // the range is the punch's this time
-        loopWasOn = true;
-    }
     const auto playing = transport.isPlaying();
+    auto from = transport.getPosition();
+    if (auto* context = transport.getCurrentPlaybackContext(); playing && context != nullptr)
+        from = context->getPosition();   // the transport's own is a moment old
+    if (punch)
+    {
+        loopWasOn = transport.looping.get();
+        const auto past = from >= range.getEnd() - te::TimeDuration::fromSeconds (0.5);   // Tracktion's shortest punch
+        if (past)
+            from = std::max (te::TimePosition(), range.getStart() - punchLeadIn);
+        // Tracktion waits for the range in time that runs on as a loop goes round, so after one round it never comes:
+        // playing begins again, straight through.
+        const auto again = playing && (past || loopWasOn);
+        if (again)
+            transport.stop (false, false);
+        if (loopWasOn)
+            transport.looping = false;
+        if (past || again)
+            transport.setPosition (from);
+        if (again)
+            transport.play (false);
+        punched = te::TimeRange (std::max (from, range.getStart()), range.getEnd());
+    }
+    applyInputQuantize (edit, from);
     if (loop.has_value() && (transport.isPlaying() || range.getLength() < te::TimeDuration::fromSeconds (2.0)))
     {
         // Tracktion won't start a recording round a loop under 2 s, but it will join one that plays; and it counts the
@@ -178,10 +219,10 @@ void Recorder::ended()
                     thinControllers (*midi);
     adding.clear();
     loop.reset();
+    punched.reset();
     before.clear();
     setHearClipsUnder (false);
-    for (auto* device : edit.engine.getDeviceManager().getWaveInputDevices())
-        device->setMergeMode (device->getMergeModes()[0]);
+    setSilencesUnder (false);
     if (std::exchange (loopWasOn, false))
         edit.getTransport().looping = true;
     oneUndoStep.reset();
@@ -192,6 +233,7 @@ void Recorder::aboutToFinish (te::EditItemID id)
     if (cells.owns (id))
         return cells.aboutToFinish (id);
     setHearClipsUnder (false);   // from here it would mean "merge into the clip"
+    setSilencesUnder (false);
     auto& states = before[id];
     states.clear();
     if (auto* track = te::findAudioTrackForID (edit, id))
@@ -217,6 +259,11 @@ juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::Refere
             continue;
         done.add (clip);
         if (isAddingTo (id))   // its notes are in the clips already
+        {
+            clip->removeFromParent();
+            continue;
+        }
+        if (punched.has_value() && ! keepInside (*clip, *punched))
         {
             clip->removeFromParent();
             continue;

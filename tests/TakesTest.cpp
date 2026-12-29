@@ -259,6 +259,102 @@ private:
     }
 
     /** The app's own path, with audio coming in: Rec, some seconds played, Stop. */
+    /** What a track plays at a time: the level its audio clip there has in its file, or -1 where there's no clip. */
+    static float levelAt (te::AudioTrack& track, double seconds)
+    {
+        auto level = -1.0f;
+        for (auto* clip : track.getClips())
+            if (auto* audio = dynamic_cast<te::WaveAudioClip*> (clip); audio != nullptr && clip->getEditTimeRange().contains (at (seconds)))
+            {
+                std::unique_ptr<juce::AudioFormatReader> reader (te::AudioFileUtils::createReaderFor (track.edit.engine, audio->getCurrentSourceFile()));
+                juce::AudioBuffer<float> one (1, 1);
+                one.clear();
+                if (reader != nullptr)
+                    reader->read (&one, 0, 1, (juce::int64) ((at (seconds) - clip->getPosition().getStartOfSource()).inSeconds() * reader->sampleRate), true, false);
+                level = std::max (level, one.getSample (0, 0));
+            }
+        return level;
+    }
+
+    /** Roadmap 10, "Punch over existing audio leaves a hole": from anywhere, playing or not, Loop on or off, only what was
+        recorded replaces what was there. */
+    void punchingOverAudio (Song& song, Transport& transport, te::test_utilities::EnginePlayer& player, te::AudioTrack& track)
+    {
+        beginTest ("Punch over audio, from before, inside and past the range, playing or not, with Loop on or off: no hole, and Undo brings it back");
+        auto& edit = song.getEdit();
+        const auto roll = [&player] (double seconds, float level)
+        {
+            juce::AudioBuffer<float> input (2, (int) (seconds * 48000.0));
+            for (int c = 0; c < 2; ++c)
+                juce::FloatVectorOperations::fill (input.getWritePointer (c), level, input.getNumSamples());
+            player.process (input);
+        };
+        const auto clear = [&]
+        {
+            te::deleteRegionOfTracks (edit, range (55.0, 80.0), false, te::CloseGap::no, nullptr);
+            for (const auto& lane : takes::lanesOf (track))
+                takes::remove (track, lane);
+        };
+        for (const auto looping : { false, true })
+            for (const auto playing : { false, true })
+                for (const auto from : { 60.5, 64.0, 65.0, 69.0 })
+                {
+                    const auto what = juce::String (looping ? "loop, " : "") + (playing ? "playing, " : "") + "from " + juce::String (from);
+                    edit.getTransport().looping = false;
+                    song.getRecorder().setPunch (false);
+                    clear();
+                    transport.jumpTo (at (60.0));
+                    roll (0.1, 0.0f);
+                    transport.toggleRecord();
+                    roll (10.0, 0.5f);
+                    transport.stop();
+                    expectWithinAbsoluteError (levelAt (track, 65.0), 0.5f, 0.01f, what);
+
+                    edit.getTransport().setLoopRange (range (64.0, 67.0));
+                    edit.getTransport().looping = looping;
+                    song.getRecorder().setPunch (true);
+                    transport.jumpTo (at (from));
+                    roll (0.1, 0.0f);
+                    if (playing)
+                    {
+                        transport.play();
+                        roll (looping ? 4.0 : 0.5, 0.0f);   // more than once round
+                    }
+                    const auto pressed = edit.getTransport().getCurrentPlaybackContext()->getPosition().inSeconds();
+                    transport.toggleRecord();
+                    roll (9.0, 0.25f);
+                    transport.stop();
+                    expect (edit.getTransport().looping.get() == looping, what);
+                    for (auto seconds = 60.05; seconds < 69.9; seconds += 0.1)
+                    {
+                        const auto recorded = seconds > (pressed > 66.9 ? 64.0 : std::max (64.0, pressed)) + 0.05 && seconds < 67.0;
+                        if (std::abs (seconds - 64.0) > 0.06 && std::abs (seconds - 67.0) > 0.06 && std::abs (seconds - pressed) > 0.1)
+                            expectWithinAbsoluteError (levelAt (track, seconds), recorded ? 0.25f : 0.5f, 0.01f, what + " at " + juce::String (seconds));
+                    }
+                    wwd::undo (edit);
+                    expectWithinAbsoluteError (levelAt (track, 65.5), 0.5f, 0.01f, what + ", undone");
+                }
+
+        beginTest ("Punch stopped before the range, or just inside it, takes only what it recorded");
+        transport.jumpTo (at (62.0));
+        roll (0.1, 0.0f);
+        edit.getTransport().looping = false;
+        const auto clipsBefore = track.getClips().size();
+        transport.toggleRecord();
+        roll (1.0, 0.25f);
+        transport.stop();
+        expectEquals (track.getClips().size(), clipsBefore);
+        transport.jumpTo (at (64.0));
+        roll (0.1, 0.0f);
+        transport.toggleRecord();
+        roll (0.2, 0.25f);
+        transport.stop();
+        expectWithinAbsoluteError (levelAt (track, 64.1), 0.25f, 0.01f);
+        expectWithinAbsoluteError (levelAt (track, 64.3), 0.5f, 0.01f);
+        song.getRecorder().setPunch (false);
+        clear();
+    }
+
     void recording (test::TestEngine& t)
     {
         Song song (t.engine, t.folder.getChildFile ("Songs/Rec/Rec.wwdsong"));
@@ -345,6 +441,8 @@ private:
         expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 21.0, 0.01);
         expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getEnd().inSeconds(), 22.0, 0.01);
         song.getRecorder().setPunch (false);
+
+        punchingOverAudio (song, transport, player, track);
 
         beginTest ("A count-in doesn't move the take: it starts at the playhead");
         edit.setCountInMode (te::Edit::CountIn::oneBar);

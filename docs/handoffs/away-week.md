@@ -185,7 +185,7 @@ Fix these before going on with section 6. Reproduce each first; if it turns out 
 
 **P1, costliest first** (one commit and test each):
 1. *(built 2026-12-29, to playtest)* Command palette crash (below).
-2. *Punch over existing audio leaves a hole* (10-daily-driver.md).
+2. *(built 2026-12-29, to playtest)* *Punch over existing audio leaves a hole* (10-daily-driver.md).
 3. *Recording with Loop on, and pickups* (10-daily-driver.md).
 
 **P2, small ones:**

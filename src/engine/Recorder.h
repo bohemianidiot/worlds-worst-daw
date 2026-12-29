@@ -48,7 +48,8 @@ public:
 private:
     te::Edit& edit;
     CellRecorder cells { edit };
-    std::optional<te::TimeRange> loop;   // while recording round the loop
+    std::optional<te::TimeRange> loop;      // while recording round the loop
+    std::optional<te::TimeRange> punched;   // while punching: the part of the range there's time to record
     std::map<te::EditItemID, std::vector<juce::ValueTree>> before;
     bool loopWasOn = false;                                              // punching turns it off meanwhile
     std::unique_ptr<te::Edit::UndoTransactionInhibitor> oneUndoStep;     // or each pause in the playing starts another
@@ -69,6 +70,7 @@ private:
     te::MidiClip* clipFor (te::AudioTrack&, te::TimePosition);
     static double contentBeat (te::MidiClip&, te::TimePosition);
     void setHearClipsUnder (bool);
+    void setSilencesUnder (bool);
     void timerCallback() override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Recorder)
