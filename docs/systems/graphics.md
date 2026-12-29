@@ -180,7 +180,16 @@ when light { background: #EEF1F6 }                   // only in light mode
 
 While you type, the last good value of a half-written line stays on screen (300 ms after the last key it counts as finished). Completion offers keys, names and choices from the register; hovering a key shows its plain name, range and default.
 
-**The reference** (`resources/help/looks.md`, in the Guide) is written from the register by a test-checked tool, so it's never stale.
+**The reference** is a group of the Guide, *Writing a look*, made from the register each time the Guide is (`look::reference`), so it's never stale.
+
+**As built (6.3):** `src/ui/LookCode`, on JUCE's code editor; what it offers and says is `src/ui/theme/LookWords.cpp`, tested without a window.
+- ***Code*** stands beside the tabs (and is the action `look.code`). It opens under the controls, or beside them once the panel is wide enough for both; drag its header to move it, the line between to size it. Open or not, where and how big is kept.
+- **Under the controls,** the two lines on cost and readability make room for it.
+- **Nothing typed is lost or misplaced:** `ThemeManager` holds it until it's worn, and wears it first when a control, Undo, Drop changes, Save or another theme comes sooner.
+- **What you type** is one step of the look's Undo for a run of keys, and Ctrl/Cmd+Z in *Your changes* is that undo. In a theme's own text it is the text's.
+- **A theme of yours** is written to its file as you type, so *Undo* at the foot doesn't reach it. Its name stays: *Save as* gives another. A theme from before `.look` files is read-only until it's saved.
+- **What it offers:** arrows choose, Enter or Tab takes, Esc closes, Ctrl+Space asks. It opens on a letter or after a colon.
+- **DRAFT looks,** in the panel's own plain colours: keys in the accent, texts and colours in the warning colour, numbers in Play's green; a line with a problem washed red, the line a control just wrote washed in the accent for a second and a half. Text style `code`: the numbers' font, small, never in capitals.
 
 ### The register
 One table in code (`src/ui/theme/Register`), one row a property: key, plain name, type, range or choices, other words to find it by, what it costs, and which things have it. Everything above is made from it. **Adding something to the look is adding a row.** The page's own register is the starting list (`PAGE`, `WINDOW`, `SURFACE_MAIN`, `SURFACE_FINE`, `OWN`, `THINGS` in its script); its key names are the design, DRAFT.
@@ -324,7 +333,7 @@ A theme from a stranger is read by our parser and nothing else. SVG marks give t
 ## Connections
 | Shared system | Answer |
 | --- | --- |
-| Named actions | Built: `view.look`, `look.undo`, `look.drop`, `look.saveAs`, `look.next`, `look.previous`. `look.pick`. With their steps: `look.code`, `look.share`, `look.install`. `look.use:<name>` for each theme, so a theme can sit on a key, waits: the action list is fixed when the app starts, and themes aren't. *Style…* stays one item in the right-click menu |
+| Named actions | Built: `view.look`, `look.undo`, `look.drop`, `look.saveAs`, `look.next`, `look.previous`, `look.pick`, `look.code`. With their steps: `look.share`, `look.install`. `look.use:<name>` for each theme, so a theme can sit on a key, waits: the action list is fixed when the app starts, and themes aren't. *Style…* stays one item in the right-click menu |
 | App settings | `graphics.theme`, `graphics.effects` (Auto, Full, Still, Plain glass, Flat). The mode is the theme's line, except *System*, which reads the OS |
 | Styles | This is that system. A new visual adds a part or a register row in the same commit; the reviewer checks |
 | Held keys | Ctrl on a slider is fine, as everywhere |
@@ -381,6 +390,6 @@ Each is a commit that leaves the app working.
 **Session 6**
 - [x] 6.1 **The Look panel** (built 2026-12-27)**:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts. Stephen's five notes on it, 2026-12-29: rows that unfold, fonts, drawn as the page is, the button in Settings, roomier card headers.
 - [x] 6.2 **Everything** (built 2026-12-29)**:** search, *Pick a part*, the inspector, and *Style…* back in right-click menus.
-- [ ] 6.3 **Code:** live editor, problems, completion, the reference.
+- [x] 6.3 **Code** (built 2026-12-29)**:** live editor, problems, completion, the reference.
 - [ ] 6.4 **Packs.**
 - [ ] 6.5 **Themes retuned,** Porcelain with colour (decided 2026-12-23), each inside its limits. CLAUDE.md's "Every new visual is a style" and `docs/systems/README.md`'s Styles row pointed here, the three old specs marked as history.

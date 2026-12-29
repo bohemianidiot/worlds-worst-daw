@@ -690,8 +690,57 @@ private:
         }
     }
 
+    void code()
+    {
+        beginTest ("The code: your changes and a theme of yours can be written as text; the app's own can't");
+        using Source = wwd::ThemeManager::Source;
+        TempSettings s;
+        wwd::ThemeManager manager (s.storage);
+        manager.writeText (Source::changes, "// mine\naccent: #FF0000\ncorners: 7px of\n");
+        manager.reload();
+        expect (manager.getTheme().roles.accent == juce::Colour (0xffff0000), "a line that works does, beside one that doesn't");
+        expectEquals ((int) manager.problemsIn (Source::changes).size(), 1);
+        expectEquals (manager.problemsIn (Source::changes).front().line, 3);
+        expect (manager.problemsIn (Source::theme).empty());
+        manager.set ("accent", "#00FF00");
+        expect (manager.textOf (Source::changes).startsWith ("// mine\naccent: #00FF00\n"), "a control changes its own line");
+        manager.undo();
+        manager.undo();
+        expect (manager.textOf (Source::changes).isEmpty(), "typing is a step for Undo");
+        (void) manager.takeNotice();
+        manager.writeText (Source::theme, "accent: #FF0000");
+        expect (! manager.canWriteTheme() && manager.takeNotice().contains ("Save as"));
+
+        manager.typeText (Source::changes, "accent: #0000FF\n");
+        manager.set ("corners", "3");
+        expect (manager.textOf (Source::changes).startsWith ("accent: #0000FF\n") && manager.textOf (Source::changes).contains ("corners: 3"), "a control moved before it was worn");
+        manager.undo();
+        manager.undo();
+        manager.typeText (Source::changes, "accent: #0000FF\n");
+        manager.selectTheme ("Lava");
+        expect (! manager.hasChanges ("Lava") && manager.hasChanges ("Graphite"), "it's the theme's it was typed for");
+        manager.selectTheme ("Graphite");
+        manager.typeText (Source::changes, "accent: #00FFFF\n");
+        manager.dropChanges();
+        expect (manager.textOf (Source::changes).isEmpty() && ! manager.isTyping());
+        expect (manager.textOf (Source::theme).contains ("theme \"Graphite\""));
+
+        expectEquals (manager.saveAs ("Mine"), juce::String());
+        expect (manager.canWriteTheme());
+        manager.writeText (Source::theme, "theme \"Other\" from Graphite\ncorners: 11\n");
+        manager.reload();
+        expectEquals (manager.getSelectedTheme(), juce::String ("Mine"));
+        expectEquals (manager.textOf (Source::theme), juce::String ("theme \"Mine\" from Graphite\ncorners: 11\n"), "its name stays");
+        expectEquals (manager.getTheme().material (MaterialRole::panel).radius, 11.0f);
+        manager.writeText (Source::theme, "theme \"Mine\" from Lava\n");
+        expectEquals (manager.textOf (Source::theme), juce::String ("theme \"Mine\" from Lava\n"));
+        expect (manager.getTheme().gap > 0, "resting on another theme now");
+    }
+
     void saving()
     {
+        code();
+
         beginTest ("Save as, Save, Delete and a new theme");
         TempSettings s;
         wwd::ThemeManager manager (s.storage);

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Actions.h"
+#include "InnerDock.h"
+#include "LookRow.h"
 #include "Panel.h"
 #include "SearchField.h"
 #include "StyleMenu.h"
@@ -8,9 +10,8 @@
 
 namespace wwd
 {
+class LookCode;
 class LookEverything;
-class LookRow;
-namespace lookParts { class Segments; }
 
 /** The Look panel's content (docs/systems/graphics.md "The Look panel"), docked like any other panel and in Settings ▸
     Appearance: Themes (the mode and a picture of each theme), Adjust (ten controls, then the theme's own), Everything (any
@@ -20,6 +21,7 @@ namespace lookParts { class Segments; }
 class LookPage final : public juce::Component,
                        public ActionScope,
                        public MinimumContent,
+                       public ShowsCode,
                        private juce::ChangeListener,
                        private juce::Timer
 {
@@ -40,6 +42,10 @@ public:
     void find (const juce::String& words);
     /** The next click anywhere in the app shows that part here; a second call, or Esc, ends it. */
     void pickPart();
+    /** The look as text, beside the controls or under them. */
+    void showCode (bool);
+    bool isCodeShown() const override { return codeOpen; }
+    LookCode& getCode() { return *code; }
 
     juce::Point<int> minimumContent() const override;
     void paint (juce::Graphics&) override;
@@ -59,6 +65,16 @@ private:
     std::unique_ptr<Gallery> gallery;
     std::unique_ptr<Adjust> adjust;
     std::unique_ptr<LookEverything> everything;
+    std::unique_ptr<LookCode> code;
+    juce::TextButton codeButton { "Code" };
+    PartEdge codeEdge;
+    InnerDock codeDock;
+    bool codeOpen = false;
+    std::optional<DockSide> codeSide;            // right or bottom; not said: beside the controls where there's room
+    double codeShare = 0.4;                     // of the panel (DRAFT)
+    DockSide sideOfCode() const;
+    juce::Rectangle<int> codeArea (DockSide) const;
+    void keepCode();
     juce::TextButton undo { "Undo" }, drop { "Drop changes" }, save { "Save" }, saveNew;
     juce::String cost, readable;
     bool measured = false;                       // cost and readable are the look's as it is now

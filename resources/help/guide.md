@@ -168,6 +168,7 @@ One strip per track, and Main (everything together) on the right.
 - A dot beside a name means you've changed it, and the arrow at its right puts the theme's own back. Double-click a number to type one.
 - Your changes stay with each theme, also after you close the app, until you press "Drop changes". "Save as..." makes a theme of your own from what you see, and "Save" puts later changes into it.
 - "Undo" steps back through the look, one step for a whole drag. {edit.undo} does the same while you're in this panel, and never touches your song there. (In Settings, use the button: there {edit.undo} is the song's.)
+- "Code" beside the tabs shows the same look as text. Each control writes a line there, and a line you type moves the control. A line that doesn't work turns red and is skipped; the reason is underneath, and a click on it takes you there. Rest the mouse on a word to read what it does. The second tab is the theme itself: yours can be changed there, the app's own can be read. Every word there is, is listed under "Writing a look" at the end of this guide.
 - The bottom of the panel says how hard the look is to draw, and whether any text is hard to read.
 - Themes are files: "Open the folder" shows yours. Put one there and it appears in the list. Themes you made before this version open as they were.
 

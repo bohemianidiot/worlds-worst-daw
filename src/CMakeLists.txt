@@ -80,6 +80,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/Actions.cpp
     ui/FontList.cpp
     ui/LookPage.cpp
+    ui/LookCode.cpp
     ui/LookEverything.cpp
     ui/ColourPicker.cpp
     ui/CommandPalette.cpp
@@ -156,6 +157,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/TransportBar.cpp
     ui/theme/Elements.cpp
     ui/theme/Look.cpp
+    ui/theme/LookWords.cpp
     ui/theme/KeepingUp.cpp
     ui/theme/LookPaint.cpp
     ui/theme/Register.cpp

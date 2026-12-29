@@ -245,6 +245,7 @@ std::vector<ActionInfo> makeList()
         { "look.undo", "Undo a change to the look", "Look", "Steps back through your changes to the look, never the song's", {} },
         { "look.drop", "Drop changes to the look", "Look", "Back to the theme as it was", {} },
         { "look.pick", "Pick a part to style", "Look", "Then click anything in the app: the Look panel shows what it's made of", {} },
+        { "look.code", "The look as code", "Look", "Your changes and the theme as text, beside the controls", {} },
         { "look.saveAs", "Save the look as a theme...", "Look", "A theme of your own, from this one and your changes", {} },
         { "view.routing", "Routing...", "View", "Opens the routing matrix", {} },
         { "view.maximise", "Maximise panel", "View", "The focused panel fills the window; again to put it back", { key (juce::KeyPress::tabKey) } },

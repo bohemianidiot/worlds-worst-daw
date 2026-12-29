@@ -33,6 +33,7 @@ ThemeManager::ThemeManager (AppPropertyStorage& s)
 ThemeManager::~ThemeManager()
 {
     juce::Desktop::getInstance().removeDarkModeSettingListener (this);
+    wearTyped();
     writeChanges();
     endTrial();   // closed as it should be
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -374,6 +375,7 @@ void ThemeManager::notice (const juce::String& message)
 //==============================================================================
 void ThemeManager::selectTheme (const juce::String& name)
 {
+    wearTyped();
     closedInTheme.clear();   // another was picked: that answers it
     if (name != getSelectedTheme())
     {
@@ -520,27 +522,81 @@ void ThemeManager::change (const juce::String& text, const juce::String& what)
 
 void ThemeManager::set (const juce::String& key, const juce::String& value, const juce::String& panel)
 {
+    wearTyped();
     change (look::withLine (changesTo (getSelectedTheme()).text, key, panel, value, worn->isDark() ? "dark" : "light"), panel + ">" + key);
 }
 
 void ThemeManager::setName (const juce::String& name, const juce::String& value)
 {
+    wearTyped();
     change (look::withName (changesTo (getSelectedTheme()).text, name, value), "let " + name);
 }
 
 void ThemeManager::clear (const juce::String& key, const juce::String& panel)
 {
+    wearTyped();
     change (look::withoutLine (changesTo (getSelectedTheme()).text, key, panel, worn->isDark() ? "dark" : "light"), {});
 }
 
 void ThemeManager::clearName (const juce::String& name)
 {
+    wearTyped();
     change (look::withoutName (changesTo (getSelectedTheme()).text, name), {});
 }
 
 bool ThemeManager::isNameChanged (const juce::String& name) const
 {
     return look::read (changesTo (getSelectedTheme()).text).findName (name) != nullptr;
+}
+
+juce::String ThemeManager::textOf (Source source) const
+{
+    return source == Source::changes ? changesTo (getSelectedTheme()).text : sheets.back().text.replace ("\r\n", "\n");
+}
+
+bool ThemeManager::canWriteTheme() const
+{
+    const auto user = findUser (getSelectedTheme());
+    return user.has_value() && user->file.hasFileExtension ("look") && sheets.back().name == getSelectedTheme();
+}
+
+void ThemeManager::writeText (Source source, const juce::String& text)
+{
+    if (source == Source::changes)
+        return change (text, "code");
+    if (! canWriteTheme())
+        return notice (getSelectedTheme() + " can't be changed here. Use Save as.");
+    const auto file = findUser (getSelectedTheme())->file;
+    const auto named = look::titled (text, getSelectedTheme(), {});
+    if (! writeWhole (file, file.loadFileAsString().contains ("\r\n") ? named.replace ("\n", "\r\n") : named))
+        return notice (notSaved);
+    auto now = look::read (named);
+    if (now.from != sheets.back().from)
+        return reload();   // it rests on another theme
+    for (auto& stamp : watched)
+        if (stamp.file == file)
+            stamp = stampsOf ({ file }).front();
+    sheets.back() = std::move (now);
+    triggerAsyncUpdate();
+}
+
+void ThemeManager::typeText (Source source, const juce::String& text)
+{
+    typed = Typed { source, text };
+    typedTimer.startTimer (300);
+}
+
+void ThemeManager::wearTyped()
+{
+    typedTimer.stopTimer();
+    if (const auto t = std::exchange (typed, std::nullopt))
+        writeText (t->source, t->text);
+}
+
+std::vector<look::Problem> ThemeManager::problemsIn (Source source) const
+{
+    auto found = worn->problems();
+    return found[found.size() - (source == Source::changes ? 1 : 2)];
 }
 
 void ThemeManager::hold (bool on)
@@ -551,6 +607,7 @@ void ThemeManager::hold (bool on)
 
 void ThemeManager::undo()
 {
+    wearTyped();
     if (history.empty())
         return;
     const auto step = history.back();
@@ -571,6 +628,7 @@ bool ThemeManager::hasChanges (const juce::String& theme) const
 
 void ThemeManager::dropChanges()
 {
+    wearTyped();
     // The mode is how you wear it, so it stays.
     juce::String kept;
     for (const auto& l : look::read (changesTo (getSelectedTheme()).text).lines)
@@ -601,6 +659,7 @@ juce::String ThemeManager::cantBeCalled (const juce::String& name) const
 
 juce::String ThemeManager::save()
 {
+    wearTyped();
     const auto name = getSelectedTheme();
     const auto user = findUser (name);
     if (! user.has_value())
@@ -621,6 +680,7 @@ juce::String ThemeManager::save()
 
 juce::String ThemeManager::saveAs (const juce::String& raw)
 {
+    wearTyped();
     const auto name = raw.trim();
     if (const auto problem = cantBeCalled (name); problem.isNotEmpty())
         return problem;
@@ -648,6 +708,7 @@ juce::String ThemeManager::saveAs (const juce::String& raw)
 
 void ThemeManager::deleteSelected()
 {
+    wearTyped();
     const auto name = getSelectedTheme();
     if (const auto user = findUser (name); user.has_value())
         for (const auto* ending : { "look", "json" })   // both, or the old one would come back
@@ -661,6 +722,7 @@ void ThemeManager::deleteSelected()
 
 juce::String ThemeManager::newTheme (const juce::String& raw)
 {
+    wearTyped();
     const auto name = raw.trim();
     if (const auto problem = cantBeCalled (name); problem.isNotEmpty())
         return problem;

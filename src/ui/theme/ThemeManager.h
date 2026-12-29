@@ -107,6 +107,19 @@ public:
     /** Whether you've changed a name. (For a setting: getLook().lineFor (key, panel, true).) */
     bool isNameChanged (const juce::String& name) const;
 
+    /** Your changes, or the theme itself, as the code they are. Writing yours is a step for Undo; the theme's goes in its
+        file (its name stays: Save as gives another). What can't be written is a notice. */
+    enum class Source { changes, theme };
+    juce::String textOf (Source) const;
+    void writeText (Source, const juce::String& text);
+    /** The same a moment after the last call, or before anything else changes the look, so neither is lost. */
+    void typeText (Source, const juce::String& text);
+    bool isTyping() const { return typed.has_value(); }
+    void wearTyped();
+    /** Whether the theme itself can be written: one of yours, in a `.look` file. */
+    bool canWriteTheme() const;
+    std::vector<look::Problem> problemsIn (Source) const;
+
     /** While held, every change is one step for Undo: a drag. */
     void hold (bool);
     bool canUndo() const { return ! history.empty(); }
@@ -184,6 +197,10 @@ private:
     juce::File changesFile (const juce::String& theme) const;
     void change (const juce::String& text, const juce::String& what);
     void writeChanges();
+
+    struct Typed { Source source; juce::String text; };
+    std::optional<Typed> typed;             // not worn yet
+    juce::TimedCallback typedTimer { [this] { wearTyped(); } };
 
     struct Step { juce::String theme, text; };
     std::vector<Step> history;

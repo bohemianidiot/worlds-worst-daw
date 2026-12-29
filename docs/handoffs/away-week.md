@@ -27,7 +27,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
-| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1 and 6.2 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next: 6.3; section 6, "Start 6.3 here" |
+| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2 and 6.3 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.5, then 6.4; section 6, "Start 6.5 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | not started |
@@ -167,14 +167,15 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
   - **Row types never seen before** (switches, choices, marks, mixed fills) were looked at in Graphite and Porcelain at 150 %.
   - **The review found a crash** (*Pick a part* over a drawn part's edge), fixed; the picture run now moves over the whole window.
   - **Not tried:** picking with a real mouse, in a popped-out window, or on a Mac.
-  - **A recording test fails under load, here too:** *Takes*, "Stopped by the engine, a loop with a count-in" (`TakesTest.cpp`, "still to come"), in both runs of the whole suite in 12 parts at once, and passes alone. Its count-in runs in real time while Rec starts, so a busy computer overruns it. Not from this step; not fixed.
+  - **A recording test fails under load, here too:** *Takes*, "Stopped by the engine, a loop with a count-in" (`TakesTest.cpp`, "still to come"), in two of three runs of the whole suite in 12 parts at once, and passes alone. Its count-in runs in real time while Rec starts, so a busy computer overruns it. Not from this step; not fixed.
+- **6.3** (the same chat): *Code* beside the tabs of the Look panel (action `look.code`): your changes and the theme as text, live both ways, with suggestions, problems you can click and plain words on hover. The Guide ends with *Writing a look*, every setting there is, made from the register. graphics.md, "As built (6.3)".
+  - **Tried by the picture run,** through the editor's own keys: typing, a suggestion taken with Enter, a control writing its line, a bad line, both tabs, under and beside the controls. **Not tried by hand:** dragging it to the other side, its edge, the hover words, copy and paste, Ctrl/Cmd+Z in it, and all of it on a Mac.
 
-**Start 6.3 here** (the design is settled; graphics.md, "Code", says what it does)
-- **`src/ui/LookCode.{h,cpp}`** on JUCE's `CodeEditorComponent` (already in the build, no new dependency): *Your changes* and the theme's own text, the second read-only for shipped themes. It docks right of the controls or below them, by an edge you drag.
-- Typing applies 300 ms after the last key; a control's change goes into the text with `CodeDocument::applyChanges`, and its line lights. Ctrl/Cmd+Z in *Your changes* is the look's own undo.
-- Completion, a key's plain words on hover, and the reference in the guide all come from the register: words in `src/ui/theme/LookWords.cpp`, `resources/help/looks.md` written from it and held to it by a test. Braces are tokens in guide text.
+**Start 6.5 here** (then 6.4, the first to leave for later)
+- **6.5 is taste, so everything in it is DRAFT:** the eight themes in `resources/themes/look/*.look` retuned inside their limits, Porcelain with colour (decisions.md, 23 December; its accent and tracks are drafted on the page). Then docs: CLAUDE.md's "Every new visual is a style" and `docs/systems/README.md`'s Styles row point to graphics.md, and theme.md, theme-engine.md and theme-adoption.md are marked as history.
+- **Work in the app, not in files:** run it with `--settings=<temp folder>`, open *Look* and *Code*; *Save as…* writes a `.look` to copy from. `ThemeTest` and `--check-themes` hold readability and drawing cost.
 - `fromOld` still needs `graphite.json` and the presets as data (section 5).
-- **Pictures:** group `look` (and `settings*`). `press` and `shootPopover` in Snapshot.cpp press and shoot by a button's words. A new settings folder with no sound output chosen can hang on ASIO; write *Windows Audio* and an output into its `Settings.xml` first. No tests at the same time.
+- **Pictures:** group `look` (and `settings*`). `press` and `shootPopover` in Snapshot.cpp press and shoot by a button's words. A new settings folder with no sound output chosen can hang on ASIO; write *Windows Audio* and an output into its `Settings.xml` first. The `look` group takes about a minute and a half a theme. No tests at the same time.
 - The page itself: Edge headless, `index.html#theme=Lava&depth=3&pick=strip&z=mixer&still=1`, 1280 by 720 at 1.5.
 
 **Stephen's notes on the page and the Lava picture** *(all five built 2026-12-29, to playtest)* (2026-12-27, passed on by the conductor: minor, fine for later). The designs are the conductor's, DRAFT:
@@ -311,3 +312,8 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **What a part follows** is a row of buttons (*Strips*, then *Cards*): change it there and everything that follows changes. Clear, or confusing?
   3. **Six settings, then *finer settings*.** Right ones first?
   4. **In a small window** a panel you ask for floats when there's no room beside the song. Right?
+- **Code (29 December).** *Look*, the *Code* button. DRAFT, yours to call:
+  1. **Try it:** move a slider and watch its line light up; then change the number in the line and watch the slider.
+  2. **Under the controls** in a narrow panel, beside them in a wide one. Or always beside, with the panel growing when it opens?
+  3. **Its colours** (names teal, numbers green, texts and colours orange) and how long a line stays lit (a second and a half).
+  4. **A theme of your own** is written as you type, with no Save. Or only when you say so?

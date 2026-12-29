@@ -2,15 +2,15 @@
 
 namespace wwd::look
 {
-namespace
-{
-struct Wrong { juce::String text; };   // thrown inside this file only: a value that can't be worked out
-
 const juce::StringArray& functions()
 {
     static const juce::StringArray list { "mix", "lighter", "darker", "readable", "min", "max", "nest", "gradient", "radial", "light", "spread", "mark" };
     return list;
 }
+
+namespace
+{
+struct Wrong { juce::String text; };   // thrown inside this file only: a value that can't be worked out
 
 /** Words with a meaning already: a name can't be one. */
 bool isTaken (const juce::String& word)
@@ -47,6 +47,7 @@ public:
         while (skipToStatement())
             statement();
         sheet.open = (int) blocks.size();
+        sheet.inside = prefix();
         if (! blocks.empty())
             bad ("A { is never closed", blocks.back().line);
     }
@@ -1139,6 +1140,14 @@ std::vector<Look::Control> Look::controls() const
             }
             catch (const Wrong&) {}   // its line says so in problems()
         }
+    return out;
+}
+
+std::vector<std::pair<juce::String, juce::String>> Look::namesSaid() const
+{
+    std::vector<std::pair<juce::String, juce::String>> out;
+    for (const auto& [name, where] : names)
+        out.push_back ({ name, where.first->value });
     return out;
 }
 

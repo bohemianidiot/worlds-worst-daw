@@ -265,7 +265,7 @@ public:
     /** `--snapshot` (Snapshot.h): the screenshot mode drives this app's own parts. */
     void snapshot (const juce::File& folder, const juce::StringArray& screens)
     {
-        snapshotRun.reset (new Snapshot { *this, session, audioEngine, actions, palette, workspaces, dockHost, browser, settings, guide, look, frameTime,
+        snapshotRun.reset (new Snapshot { *this, session, audioEngine, actions, palette, workspaces, dockHost, browser, settings, guide, look, themeManager, frameTime,
                                           [this] { openSettings(); }, [this] { showWorkspace(); } });
         snapshotRun->run (folder, screens);
     }
@@ -1115,6 +1115,12 @@ private:
             dockHost.showPanel ("look", wwd::DockSide::right);
             look.pickPart();
         });
+        a.handle ("look.code", [this]
+        {
+            const auto show = ! look.isCodeShown() || ! dockHost.isOpen ("look");
+            dockHost.showPanel ("look", wwd::DockSide::right);
+            look.showCode (show);
+        }, nullptr, [this] { return look.isCodeShown() && dockHost.isOpen ("look"); });
         a.handle ("look.saveAs", [this] { look.saveAs(); });
         a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
         a.handle ("view.maximise", [this]

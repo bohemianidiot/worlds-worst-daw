@@ -4,7 +4,7 @@ namespace wwd::ThemeText
 {
 juce::String spelled (const Theme& t, TextStyle style, const juce::String& text)
 {
-    if (style == TextStyle::readout)
+    if (style == TextStyle::readout || style == TextStyle::code)
         return text;
     return t.type.uppercase ? text.toUpperCase() : t.type.lowercase ? text.toLowerCase() : text;
 }

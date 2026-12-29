@@ -1148,7 +1148,7 @@ juce::String titled (const juce::String& text, const juce::String& name, const j
     const auto clean = [] (const juce::String& n) { return n.replaceCharacter ('"', '\'').quoted(); };
     auto lines = juce::StringArray::fromLines (text);
     for (auto& l : lines)
-        if (l.trimStart().startsWith ("theme "))
+        if ((l.trim() + " ").startsWith ("theme "))
         {
             const auto rest = l.fromFirstOccurrenceOf ("\"", false, false).fromFirstOccurrenceOf ("\"", false, false);
             l = "theme " + clean (name) + rest;

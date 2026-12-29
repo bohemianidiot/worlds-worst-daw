@@ -1,7 +1,7 @@
 #include "LookPage.h"
 #include "AskForName.h"
+#include "LookCode.h"
 #include "LookEverything.h"
-#include "LookRow.h"
 
 namespace wwd
 {
@@ -11,6 +11,7 @@ namespace
 {
 constexpr const char* lastTab = "look.tab";
 constexpr const char* openRows = "look.open";
+constexpr const char* codePlace = "look.code";   // "open right 0.4"
 const juce::StringArray tabNames { "themes", "adjust", "everything" };   // as kept in the settings
 
 /** What each theme that comes with the app is like (DRAFT words). */
@@ -415,6 +416,42 @@ LookPage::LookPage (ThemeManager& tm, bool onItsOwn)
     };
     search.onTextChange = [this] { everything->find (search.getText()); };
     view.setScrollBarsShown (true, false);
+    code = std::make_unique<LookCode> (themes);
+    code->onClose = [this] { showCode (false); };
+    code->onDrag = [this] (const juce::MouseEvent& e)
+    {
+        codeDock.drag (e, [this]
+        {
+            return std::vector<InnerDock::Place> { { DockSide::right, codeArea (DockSide::right), "Beside the controls" },
+                                                   { DockSide::bottom, codeArea (DockSide::bottom), "Under the controls" } };
+        });
+    };
+    code->onDrop = [this]
+    {
+        if (const auto side = codeDock.drop())
+        {
+            codeSide = side;
+            keepCode();
+            resized();
+        }
+    };
+    codeEdge.onDrag = [this] (int at)
+    {
+        const auto area = inside();
+        const auto isRight = sideOfCode() == DockSide::right;
+        codeShare = juce::jlimit (0.15, 0.85, isRight ? (double) (area.getRight() - at) / std::max (1, area.getWidth())
+                                                      : (double) (area.getBottom() - at) / std::max (1, area.getHeight()));
+        keepCode();
+        resized();
+    };
+    const auto kept = juce::StringArray::fromTokens (themes.getStorage().getPortalState (codePlace), " ", {});
+    codeOpen = kept[0] == "open";
+    if (kept[1] == "right" || kept[1] == "bottom")
+        codeSide = kept[1] == "right" ? DockSide::right : DockSide::bottom;
+    if (const auto share = kept[2].getDoubleValue(); share > 0)
+        codeShare = juce::jlimit (0.15, 0.85, share);
+    codeButton.setTooltip ("The look as text, to read and write");
+    codeButton.onClick = [this] { showCode (! codeOpen); };
     undo.onClick = [this] { themes.undo(); };
     drop.setTooltip ("Back to the theme as it was. Undo brings them back");
     drop.onClick = [this] { themes.dropChanges(); };
@@ -422,8 +459,9 @@ LookPage::LookPage (ThemeManager& tm, bool onItsOwn)
     save.onClick = [this] { say (themes.save()); };
     saveNew.setTooltip ("A theme of your own, from this one and your changes");
     saveNew.onClick = [this] { saveAs(); };
-    for (auto* c : std::initializer_list<juce::Component*> { tabs.get(), &search, &view, &undo, &drop, &save, &saveNew })
+    for (auto* c : std::initializer_list<juce::Component*> { tabs.get(), &search, &view, &undo, &drop, &save, &saveNew, &codeButton, code.get(), &codeEdge })
         addAndMakeVisible (c);
+    addChildComponent (codeDock);
     handle ("edit.undo", [this] { themes.undo(); }, [this] { return themes.canUndo(); });
     handle ("edit.redo", [] {}, [] { return false; });   // the song's stays out of here
     themes.addChangeListener (this);
@@ -479,6 +517,35 @@ void LookPage::pickPart()
     });
 }
 
+void LookPage::showCode (bool show)
+{
+    codeOpen = show;
+    keepCode();
+    refresh();
+}
+
+void LookPage::keepCode()
+{
+    const auto side = ! codeSide.has_value() ? "auto" : *codeSide == DockSide::right ? "right" : "bottom";
+    themes.getStorage().setPortalState (codePlace, juce::String (codeOpen ? "open " : "closed ") + side + " " + juce::String (codeShare, 3));
+}
+
+/** Where it is: where you put it, or beside the controls once both have the width they need. */
+DockSide LookPage::sideOfCode() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return codeSide.value_or (inside().getWidth() >= t.size.caption * 6 ? DockSide::right : DockSide::bottom);
+}
+
+juce::Rectangle<int> LookPage::codeArea (DockSide side) const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = inside();
+    if (side == DockSide::right)
+        return area.removeFromRight (std::max (std::min (t.size.caption * 3 / 2, area.getWidth() / 2), std::min (juce::roundToInt (area.getWidth() * codeShare), area.getWidth() - 2 * t.size.caption)));
+    return area.removeFromBottom (std::max (std::min (t.size.row * 5, area.getHeight() / 2), std::min (juce::roundToInt (area.getHeight() * codeShare), area.getHeight() - 9 * t.size.row)));
+}
+
 void LookPage::saveAs()
 {
     const auto from = themes.getSelectedTheme();
@@ -506,6 +573,9 @@ void LookPage::refresh()
     gallery->refresh();
     adjust->refresh();
     everything->refresh();
+    codeButton.setToggleState (codeOpen, juce::dontSendNotification);
+    if (codeOpen)
+        code->refresh();
     undo.setEnabled (themes.canUndo());
     const auto changed = themes.hasChanges (themes.getSelectedTheme());
     for (auto* b : { &drop, &save })
@@ -579,7 +649,7 @@ std::vector<juce::TextButton*> LookPage::footButtons()
 juce::Point<int> LookPage::minimumContent() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    return { t.size.caption * 2, t.size.row * 10 };
+    return { t.size.caption * 2, t.size.row * (codeOpen && codeSide != DockSide::right ? 15 : 10) };
 }
 
 void LookPage::paint (juce::Graphics& g)
@@ -587,6 +657,8 @@ void LookPage::paint (juce::Graphics& g)
     const auto& t = ThemeLookAndFeel::theme (*this);
     if (framed)
         paintMaterial (g, getLocalBounds().toFloat(), t.material (MaterialRole::card), { t, this });
+    if (footText.isEmpty())
+        return;
     g.setColour (t.roles.divider);
     g.fillRect (footText.withHeight (t.line).translated (0, -t.space.s));
     if (! measured && ! isTimerRunning())
@@ -603,7 +675,28 @@ void LookPage::resized()
     auto area = inside();
     if (area.isEmpty())
         return;
-    tabs->setBounds (area.removeFromTop (t.size.row + t.space.xs));
+    code->setVisible (codeOpen);
+    codeEdge.setVisible (codeOpen);
+    codeDock.setBounds (getLocalBounds());
+    if (codeOpen)
+    {
+        const auto side = sideOfCode();
+        const auto isRight = side == DockSide::right;
+        const auto place = codeArea (side);
+        if (isRight)
+            area.setRight (place.getX() - t.space.m);
+        else
+            area.setBottom (place.getY() - t.space.m);
+        code->setBounds (place);
+        codeEdge.setStacked (! isRight);
+        codeEdge.setBounds (isRight ? place.withX (area.getRight()).withWidth (t.space.m) : place.withY (area.getBottom()).withHeight (t.space.m));
+        codeEdge.toFront (false);
+    }
+    auto top = area.removeFromTop (t.size.row + t.space.xs);
+    const auto codeWidth = std::min (top.getWidth() / 4, ThemeText::fitWidth (t, TextStyle::button, codeButton.getButtonText()));
+    codeButton.setBounds (top.removeFromRight (codeWidth).withSizeKeepingCentre (codeWidth, t.size.row));
+    top.removeFromRight (t.space.s);
+    tabs->setBounds (top);
     area.removeFromTop (t.space.m);
     if (search.isVisible())
     {
@@ -630,7 +723,9 @@ void LookPage::resized()
         }
     }
     area.removeFromBottom (t.space.s);
-    footText = area.removeFromBottom (2 * (t.size.row - t.space.xs));
+    footText = {};
+    if (! codeOpen || sideOfCode() == DockSide::right)   // under the controls, the code needs its room
+        footText = area.removeFromBottom (2 * (t.size.row - t.space.xs));
     area.removeFromBottom (2 * t.space.s);
 
     view.setBounds (area);

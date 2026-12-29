@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AppSession.h"
+#include "ui/LookCode.h"
 #include "ui/LookPage.h"
 
 /** The app's screenshot mode (docs/systems/build.md), with the parts of the app it drives, under the app's own names. */
@@ -17,6 +18,7 @@ struct Snapshot
     wwd::SettingsPage& settings;
     wwd::GuideView& guide;
     wwd::LookPage& look;
+    wwd::ThemeManager& themes;
     wwd::FrameTimeOverlay& frameTime;
     std::function<void()> openSettings, showWorkspace;
     juce::TimedCallback repaintEveryFrame { [this]   // for timing frames: everything drawn again, the panels' pictures too

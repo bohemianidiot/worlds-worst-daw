@@ -40,6 +40,7 @@ struct Sheet
     std::vector<Problem> problems;
     bool mine = false;     // your changes, which beat the theme
     int open = 0;          // blocks never closed
+    juce::String inside;   // what a key written at the very end would start with: "button." inside button { }
 
     const Name* findName (const juce::String&) const;
     bool hasWhen (const juce::String& mode) const;
@@ -102,6 +103,9 @@ public:
     struct Control { Name name; double value, low, high; bool percent; };
     std::vector<Control> controls() const;
 
+    /** Every name said with `let`, with its value as written. */
+    std::vector<std::pair<juce::String, juce::String>> namesSaid() const;
+
     /** Problems in each sheet, by line; every line is worked out once for this. */
     std::vector<std::vector<Problem>> problems() const;
 
@@ -160,6 +164,23 @@ juce::String fromOld (const std::vector<ThemeFile>& chain, const juce::var& draf
 juce::String withChanges (const std::vector<Sheet>& under, const juce::String& own, const Sheet& changes);
 /** `text` with this name in its first line; without a first line, it gets one. */
 juce::String titled (const juce::String& text, const juce::String& name, const juce::String& from);
+
+/** The functions a value can use. */
+const juce::StringArray& functions();
+
+/** What could be typed at `caret`, the likeliest first: keys and parts at a line's start, then names, choices and functions
+    after its colon. `from`: where the word being typed starts. */
+struct Completions
+{
+    struct Item { juce::String insert, shown, note; };
+    int from = 0;
+    std::vector<Item> items;
+};
+Completions complete (const Look&, const juce::String& text, int caret);
+/** A setting in plain words: "Mixer strips, Corners: 0 to 32, or round. In Graphite 3." */
+juce::String explain (const Row&);
+/** Every setting and part, as sections of the in-app guide. */
+juce::String reference();
 
 /** A value as the language writes it: "#3FC1C9", "45%", "raised". */
 juce::String written (const Value&, Type);

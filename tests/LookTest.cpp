@@ -397,7 +397,42 @@ public:
         const auto open = read (withLine ("card {\n  corners: 4", "accent", {}, "#ABCDEF", "dark"));
         expect (open.problems.empty() && open.lines.back().key == "accent", open.text);
 
-beginTest ("The first line, who made it, and odd text");
+beginTest ("The code offers what can stand at the caret");
+        const auto offers = [] (const juce::String& before, const juce::String& rest = {})
+        {
+            const auto l = look ("let heat = 40%\n");
+            juce::StringArray out;
+            for (const auto& i : complete (l, before + rest, before.length()).items)
+                out.add (i.insert);
+            return out;
+        };
+        expect (offers ("cor").contains ("corners: "));
+        expect (offers ("str").contains ("strip."));
+        expect (offers ("strip.cor") == juce::StringArray { "strip.corners: " }, offers ("strip.cor").joinIntoString ("|"));
+        expect (offers ("button {\n  glo", "\n}\n").contains ("glow: "), "in a block, without the part's name");
+        expect (! offers ("button {\n  glo", "\n}\n").contains ("button.glow: "));
+        expect (offers ("in mix").contains ("mixer"));
+        expect (offers ("strip.corners: ").contains ("round"));
+        expect (offers ("glass: he").contains ("heat"), "a name of the theme's");
+        expect (offers ("strip.shape: ra").contains ("raised"));
+        expect (offers ("strip.fill: mi").contains ("mix ("));
+        expect (offers ("// cor").isEmpty());
+        expect (offers ("text.font: \"In").isEmpty());
+        for (const auto& r : rows())
+            if (r.thing == nullptr)
+                expect (offers (r.key.dropLastCharacters (1)).contains (r.key + ": "), r.key);
+
+        beginTest ("The code says what a setting is, and the guide lists every one");
+        expect (explain (*findRow ("strip.corners")).startsWith ("Mixer strips, Corners: "), explain (*findRow ("strip.corners")));
+        expect (explain (*findRow ("strip.corners")).contains ("or round"));
+        const auto all = reference();
+        expect (! all.containsAnyOf ("{}"), "braces are the guide's own");
+        for (const auto& setting : windowSettings())
+            expect (all.contains ("- " + juce::String (setting.key) + ": "), setting.key);
+        for (const auto& t : things())
+            expect (all.contains (juce::String ("- ") + t.key + ": ") || all.contains (juce::String ("- ") + t.key + "."), t.key);
+
+        beginTest ("The first line, who made it, and odd text");
         const auto s = read ("theme \"Night Bus\" from Graphite\nby \"Sam\"   version 1.2   licence \"CC BY 4.0\"\n");
         expectEquals (s.name + "|" + s.from + "|" + s.by + "|" + s.version + "|" + s.licence, juce::String ("Night Bus|Graphite|Sam|1.2|CC BY 4.0"));
         expect (s.problems.empty());

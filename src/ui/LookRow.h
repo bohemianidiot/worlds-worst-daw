@@ -138,6 +138,13 @@ public:
 inline juce::String percent (double v) { return juce::String (juce::roundToInt (v * 100)) + "%"; }
 } // namespace lookParts
 
+/** Whatever holds the rows says whether the code is open: then each shows what it's called there. */
+struct ShowsCode
+{
+    virtual ~ShowsCode() = default;
+    virtual bool isCodeShown() const = 0;
+};
+
 /** One setting's row: a dot when you've changed it, its name, its control, and an arrow back to the theme's own. */
 class LookRow final : public juce::Component
 {
@@ -229,7 +236,7 @@ public:
     int height() const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return t.size.row + t.space.s + t.space.xs + (reason.isNotEmpty() ? t.size.row - t.space.xs : 0);
+        return t.size.row + t.space.s + t.space.xs + (reason.isNotEmpty() || showsCode() ? t.size.row - t.space.xs : 0);
     }
 
     void paint (juce::Graphics& g) override
@@ -250,9 +257,15 @@ public:
         if (fold != nullptr)
             paintChevron (g, t, { (float) line.getX() + ThemeText::width (t, TextStyle::body, label) + (float) t.space.m, (float) line.getCentreY() },
                           fold->getToggleState() ? Chevron::down : Chevron::right, fold->isOver() ? t.roles.textPrimary : t.roles.textMuted);
+        g.setColour (t.roles.textMuted);
+        if (showsCode())
+        {
+            const auto under = getLocalBounds().withTrimmedTop (t.size.row - t.space.xs).withLeft (line.getX()).withRight (reason.isEmpty() ? getWidth() : control->getX());
+            ThemeText::draw (g, t, TextStyle::code, (panel.isNotEmpty() ? "in " + panel + "  " : juce::String()) + (row != nullptr ? key : "let " + key),
+                             under.toFloat(), juce::Justification::topLeft);
+        }
         if (reason.isNotEmpty())
         {
-            g.setColour (t.roles.textMuted);
             ThemeText::draw (g, t, TextStyle::small, reason, getLocalBounds().withTrimmedTop (t.size.row).withLeft (control->getX()).toFloat(), juce::Justification::topLeft);
         }
     }
@@ -324,6 +337,12 @@ private:
     juce::String reason;                      // why it does nothing here
     int column = 0;
     bool changed = false, changedBehind = false, indented = false;
+
+    bool showsCode() const
+    {
+        const auto* p = findParentComponentOfClass<ShowsCode>();
+        return p != nullptr && p->isCodeShown();
+    }
 
     void write (const juce::String& value)
     {

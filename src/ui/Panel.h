@@ -46,11 +46,23 @@ void paintGrip (juce::Graphics&, const Theme&, juce::Rectangle<float> area, juce
 /** The edge between two parts of a panel, to drag: laid over it by its owner, which hears where it's dragged to. */
 struct PartEdge final : juce::Component
 {
-    std::function<void (int x)> onDrag;   // in the owner's coordinates
+    std::function<void (int at)> onDrag;   // in the owner's coordinates: x, or y for parts one above the other
     int from = 0;
-    PartEdge() { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); }
-    void mouseDown (const juce::MouseEvent&) override { from = getX(); }
-    void mouseDrag (const juce::MouseEvent& e) override { onDrag (from + e.getEventRelativeTo (getParentComponent()).getDistanceFromDragStartX()); }
+    PartEdge() { setStacked (false); }
+    void setStacked (bool is)
+    {
+        stacked = is;
+        setMouseCursor (is ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::LeftRightResizeCursor);
+    }
+    void mouseDown (const juce::MouseEvent&) override { from = stacked ? getY() : getX(); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        const auto by = e.getEventRelativeTo (getParentComponent()).getOffsetFromDragStart();
+        onDrag (from + (stacked ? by.y : by.x));
+    }
+
+private:
+    bool stacked = false;
 };
 
 /** The container for a zone (theme-adoption.md "Panels and layout"): it is the zone's root, paints the zone's panel

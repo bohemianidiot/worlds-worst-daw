@@ -131,6 +131,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/Selection.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Elements.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Look.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/LookWords.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/KeepingUp.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/LookPaint.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Register.cpp

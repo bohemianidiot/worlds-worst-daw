@@ -1,6 +1,7 @@
 #include "GuideView.h"
 #include "Panel.h"
 #include "engine/AudioEngine.h"
+#include "theme/Look.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
 #include <BinaryData.h>
@@ -37,7 +38,7 @@ class GuideView::Column final : public juce::Component
 public:
     Column (const Actions& a, AppPropertyStorage& s)
         : actions (a), storage (s),
-          sections (parseGuide (juce::String::fromUTF8 (BinaryData::guide_md, BinaryData::guide_mdSize)))
+          sections (parseGuide (juce::String::fromUTF8 (BinaryData::guide_md, BinaryData::guide_mdSize) + "\n" + look::reference()))
     {
         const auto stored = storage.getPortalState (stateName);
         const auto open = juce::StringArray::fromLines (stored);

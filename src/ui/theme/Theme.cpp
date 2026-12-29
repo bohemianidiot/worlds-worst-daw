@@ -2283,6 +2283,7 @@ juce::Font Theme::font (TextStyle style) const
         case TextStyle::label:   return make (type.fonts.ui, type.sizes.label, type.scale.ui, false);
         case TextStyle::title:   return make (type.fonts.head, type.sizes.title, type.scale.head, true);
         case TextStyle::strong:  return make (type.fonts.ui, type.sizes.body, type.scale.ui, true);
+        case TextStyle::code:    return make (type.fonts.readout, type.sizes.small, 1.0f, false);
         case TextStyle::readout: return make (type.fonts.readout, type.sizes.body, type.scale.num, false);
         case TextStyle::list:    return make (type.fonts.list, type.sizes.body, type.scale.list, false);
         case TextStyle::button:  return make (type.fonts.button, type.sizes.body, type.scale.button, false);

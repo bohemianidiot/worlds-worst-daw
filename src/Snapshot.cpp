@@ -753,8 +753,8 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
             press ? under->mouseUp (e) : under->mouseMove (e);
         };
         if (! click)   // everything on screen has to answer
-            for (int y = 0; y < window.getHeight(); y += 16)
-                for (int x = 0; x < window.getWidth(); x += 16)
+            for (int y = 0; y < window.getHeight(); y += 32)
+                for (int x = 0; x < window.getWidth(); x += 32)
                     over ({ x, y }, false);
         if (auto* c = strip (window); c != nullptr)
             over (window.getLocalPoint (c, juce::Point<int> (c->getWidth() / 2, c->getHeight() - 8)), click);
@@ -774,8 +774,41 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot] { shoot ("look-icons", *getTopLevelComponent()); });
     add ([this] { look.find ("background"); });
     add ([this, shoot] { shoot ("look-fills", *getTopLevelComponent()); });
+    add ([this]   // the code under the controls, with a line that doesn't work; then a control writes one, and a word is being typed
+    {
+        look.showPart ({ wwd::look::findThing ("strip"), {}, {} });
+        look.showCode (true);
+        themes.writeText (wwd::ThemeManager::Source::changes, "// Each control writes a line here\ncorners: 14\nclip.wave: magent\n");
+        themes.reload();
+    });
     add ([this]
     {
+        themes.set ("strip.outline", "2");
+        themes.reload();
+    });
+    add ([this, shoot] { shoot ("look-code", *getTopLevelComponent()); });
+    add ([this]   // the first of what "str" offers, then what it has that starts with "ou"
+    {
+        const auto letters = [this] (const char* word)
+        {
+            for (; *word != 0; ++word)
+                look.getCode().press ({ *word, {}, (juce::juce_wchar) *word });
+        };
+        look.getCode().press (juce::KeyPress (juce::KeyPress::endKey));
+        letters ("str");
+        look.getCode().press (juce::KeyPress (juce::KeyPress::returnKey));
+        letters ("ou");
+    });
+    add ([this, shoot] { shoot ("look-code-offers", *getTopLevelComponent()); });
+    add ([this] { look.getCode().show (wwd::ThemeManager::Source::theme); });
+    add ([this, shoot] { shoot ("look-code-theme", *getTopLevelComponent()); });
+    add ([this] { dockHost.toggleMaximised ("look"); });
+    add ([this, shoot] { shoot ("look-code-beside", *getTopLevelComponent()); });
+    add ([this]
+    {
+        dockHost.toggleMaximised ("look");
+        look.showCode (false);
+        themes.dropChanges();
         for (const auto* key : { "corners", "depth", "text.font" })
             look.unfold (key, false);
         dockHost.closePanel ("look");

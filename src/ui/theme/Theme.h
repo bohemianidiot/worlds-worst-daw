@@ -245,6 +245,7 @@ enum class TextStyle
     title,     // headings: panel, device and track names (strong)
     strong,    // the Play label
     readout,   // numbers that change while you watch (fixed-width)
+    code,      // a line of a look's code, and a setting's name there (fixed-width)
     list,      // lists and files (the browser)
     button     // buttons and tabs
 };
