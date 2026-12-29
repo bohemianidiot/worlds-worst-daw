@@ -56,7 +56,7 @@ const char* NotesView::elementAt (juce::Point<int> p) const
     if (spanEdgeAt (p) != Drag::none)   // the selection box's outline and stretch tabs
         return "arrangement/notes/range";
     Drag mode = Drag::none;
-    if (auto onLine = false; tool == Tool::line && gridArea().contains (p) && lineTarget (p, onLine) != nullptr && onLine)
+    if (auto onLine = false; toolSet.get() == Tool::line && gridArea().contains (p) && lineTarget (p, onLine) != nullptr && onLine)
         return "arrangement/notes/pitchLine";
     if (gridArea().contains (p))
         return noteAt (p, mode) != nullptr ? "arrangement/notes/note" : "arrangement/grid";
@@ -456,7 +456,7 @@ void NotesView::paint (juce::Graphics& g)
 void NotesView::paintLines (juce::Graphics& g) const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    const auto editing = tool == Tool::line && shownClip() != nullptr;
+    const auto editing = toolSet.get() == Tool::line && shownClip() != nullptr;
     const auto colour = t.partsOf (lines.element).selection.colour.value_or (t.roles.automationLine);
     for (const auto& s : stages)
     {

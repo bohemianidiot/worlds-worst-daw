@@ -5,7 +5,7 @@
 #include "ui/LaneStack.h"
 #include "ui/InnerDock.h"
 #include "ui/NotesLayout.h"
-#include "ui/NoteTools.h"
+#include "ui/Tools.h"
 #include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
 
@@ -285,7 +285,7 @@ public:
         }
 
         beginTest ("A tool's pointer has its hotspot in points, the same at every display scale (outside the picture, macOS can't use it)");
-        for (const auto tool : { wwd::NoteTool::draw, wwd::NoteTool::split, wwd::NoteTool::erase })
+        for (const auto tool : { wwd::Tool::draw, wwd::Tool::split, wwd::Tool::erase })
         {
             const auto usual = wwd::toolPointer (lookAndFeel.getTheme(), tool, 1.0f).hotspot;
             for (const auto scale : { 1.0f, 1.5f, 2.0f })
@@ -294,6 +294,30 @@ public:
                 expect (drawn.image.getScaledBounds().toNearestInt().contains (drawn.hotspot));
                 expect (drawn.hotspot.getDistanceFrom (usual) <= 1, "rounding only");
             }
+        }
+
+        beginTest ("A window's tools: an action or a button changes the one in hand, and Esc puts it down (tools.md)");
+        {
+            wwd::ActionScope app;
+            wwd::Actions actions (app);
+            actions.onRun = [] {};
+            juce::Component window;
+            wwd::ToolSet tools { window, actions, { { wwd::Tool::pointer, "notes.pointerTool" }, { wwd::Tool::split, "notes.splitTool" } } };
+            int changes = 0;
+            tools.onChange = [&] { ++changes; };
+            expect (! tools.putDown(), "the Pointer is in hand already");
+            tools.choose (tools.items[1]);
+            expect (tools.get() == wwd::Tool::split && tools.action().id == juce::String ("notes.splitTool"));
+            tools.keysChanged();
+            expect (tools.get() == wwd::Tool::split, "no key was held, so nothing was borrowed");
+            wwd::ToolRow row (tools);
+            row.setSize (400, 30);
+            expect (dynamic_cast<juce::Button*> (row.getChildComponent (1))->getToggleState(), "its button is lit");
+            dynamic_cast<juce::Button*> (row.getChildComponent (0))->onClick();
+            expect (tools.get() == wwd::Tool::pointer);
+            tools.choose (tools.items[1]);
+            expect (tools.putDown() && tools.get() == wwd::Tool::pointer);
+            expectEquals (changes, 4);
         }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }

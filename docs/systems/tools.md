@@ -1,6 +1,6 @@
 # Tools in every window that needs them
 
-Status: **DRAFT, not built** (2026-12-26, away week session 2; roadmap 22.2, built in session 7). Buildable; keys, icons and which tools ship are taste.
+Status: **DRAFT, step 1 of 6 built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
 
 ## Purpose
 The Notes panel has a set of tools; no other window has any. In the Arrangement everything is a gesture of the pointer, a key or a right-click, and three common edits have no gesture at all: marking a stretch of time *inside* a clip, sliding what a clip plays without moving it, and stretching a clip by its edge. Stephen asked for tools wherever they're needed, the Arrangement first (2026-12-24).
@@ -22,7 +22,7 @@ Sources: [Fender Studio Pro: Arrange View mouse tools](https://fenderstudioproma
 
 ## Behaviour
 ### One tool row for every window
-`ToolRow`, taken out of `NotesView` (session 4 put it in `NotesViewToolRow.h`, still a part of `NotesView`): the same buttons, pointers, tap and hold, Esc to the Pointer, the variants' triangle, and options in Properties under **Tool**. A window hands it a list of tools. Each window remembers its own current tool, for the session only. Where a window has a tool Notes has too, it keeps the **same letter**.
+`ToolRow` (src/ui/Tools.h, with `ToolSet`: a window's list of tools, the one in hand, its keys and its pointer), taken out of `NotesView`: the same buttons, pointers, tap and hold, Esc to the Pointer, the variants' triangle, and options in Properties under **Tool**. A window hands it a list of tools. Each window remembers its own current tool, for the session only. Where a window has a tool Notes has too, it keeps the **same letter**.
 
 ### The Arrangement
 The row sits in the corner above the track headers, on the bar-number line, with the grid button beside it: it takes no height.
@@ -77,7 +77,7 @@ Clip gain drawn as a line (22.8); a Bend tool for pitch in audio; number keys fo
 - *Playtest:* editing a real vocal with Range, Split and Slip; whether the upper-half setting should be on.
 
 ## Steps
-1. `ToolRow` shared; Notes on it, nothing changed on screen.
+1. *(built 2026-12-29)* `ToolRow` shared; Notes on it, nothing changed on screen.
 2. Arrangement: Pointer, Range, Split, Erase.
 3. Clip mute and its tool; Join.
 4. Draw, with the pens on automation lanes.

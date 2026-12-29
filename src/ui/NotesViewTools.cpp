@@ -1,5 +1,5 @@
 #include "NotesView.h"
-#include "NotesViewToolRow.h"
+#include "NotesToolStrip.h"
 #include "DragFeel.h"
 #include "GrooveShape.h"
 #include "ColourMenu.h"
@@ -69,71 +69,7 @@ int NotesView::newNoteVelocity (int index) const
 
 LaneStack::Press NotesView::lanePress() const
 {
-    return tool == Tool::draw ? LaneStack::Press::draw : tool == Tool::erase ? LaneStack::Press::erase : LaneStack::Press::edit;
+    return toolSet.get() == Tool::draw ? LaneStack::Press::draw : toolSet.get() == Tool::erase ? LaneStack::Press::erase : LaneStack::Press::edit;
 }
 
-juce::MouseCursor NotesView::pointerFor (Tool t) const
-{
-    const auto& theme = ThemeLookAndFeel::theme (*this);
-    const auto scale = (float) juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds())->scale;
-    if (cursorTool != t || cursorInk != theme.roles.textPrimary || cursorHalo != theme.roles.surface || cursorScale != scale)
-    {
-        const auto drawn = toolPointer (theme, t, scale);
-        cursor = juce::MouseCursor (drawn.image, drawn.hotspot);
-        cursorTool = t;
-        cursorInk = theme.roles.textPrimary;
-        cursorHalo = theme.roles.surface;
-        cursorScale = scale;
-    }
-    return cursor;
-}
-
-//==============================================================================
-// Tools and ranges
-
-void NotesView::setTool (Tool t)
-{
-    tool = t;
-    if (tool != Tool::line)
-        clearLine();
-    toolRow->refresh();
-    portal->refresh();   // Now shows this tool's options
-    actions.onRun();     // menus' ticks
-    juce::Desktop::getInstance().getMainMouseSource().triggerFakeMove();   // its pointer at once, before the mouse moves
-    repaint();
-}
-
-bool NotesView::isActionKeyDown (const juce::String& id) const
-{
-    if (actions.keysOf == nullptr)
-        return false;
-    const auto mods = juce::ModifierKeys::getCurrentModifiersRealtime().withoutMouseButtons();
-    for (const auto& k : actions.keysOf (id))
-        if (juce::KeyPress::isKeyCurrentlyDown (k.getKeyCode()) && k.getModifiers().withoutMouseButtons() == mods)
-            return true;
-    return false;
-}
-
-void NotesView::chooseTool (Tool t, const juce::String& id)
-{
-    // Run by its key: remember the tool before, in case the key is held (key repeats change nothing). From a menu,
-    // a button or the palette nothing is held, and the tool simply changes.
-    const auto held = isActionKeyDown (id);
-    if (held && borrow.id == id)
-        return;
-    const auto before = borrow.id.isNotEmpty() ? borrow.before : tool;   // a second key while one is held: back to the first's
-    borrow = held ? Borrow { id, before, juce::Time::getMillisecondCounter() } : Borrow {};
-    setTool (t);
-}
-
-bool NotesView::keyStateChanged (bool)
-{
-    if (borrow.id.isNotEmpty() && ! isActionKeyDown (borrow.id))
-    {
-        if (juce::Time::getMillisecondCounter() - borrow.since >= holdMs)
-            setTool (borrow.before);   // a borrow: let go, back to the tool before
-        borrow = {};
-    }
-    return false;
-}
 } // namespace wwd

@@ -1,0 +1,257 @@
+#include "Tools.h"
+#include "theme/ThemeLookAndFeel.h"
+
+namespace wwd
+{
+juce::Path toolIcon (Tool tool)
+{
+    juce::Path p;
+    switch (tool)
+    {
+        case Tool::pointer:   // an arrow
+            p.startNewSubPath (0.25f, 0.1f); p.lineTo (0.25f, 0.85f); p.lineTo (0.45f, 0.65f); p.lineTo (0.6f, 0.95f);
+            p.lineTo (0.7f, 0.9f); p.lineTo (0.55f, 0.6f); p.lineTo (0.8f, 0.6f); p.closeSubPath();
+            break;
+        case Tool::draw:      // a pencil
+            p.startNewSubPath (0.15f, 0.85f); p.lineTo (0.2f, 0.65f); p.lineTo (0.7f, 0.15f); p.lineTo (0.85f, 0.3f);
+            p.lineTo (0.35f, 0.8f); p.closeSubPath();
+            break;
+        case Tool::split:     // a razor blade (cut edge, slot) over the line it cuts along
+            p.startNewSubPath (0.1f, 0.65f); p.lineTo (0.1f, 0.35f); p.lineTo (0.9f, 0.35f); p.lineTo (0.9f, 0.65f); p.closeSubPath();
+            p.addRectangle (0.3f, 0.45f, 0.4f, 0.1f);
+            p.startNewSubPath (0.5f, 0.05f); p.lineTo (0.5f, 0.25f);
+            p.startNewSubPath (0.5f, 0.75f); p.lineTo (0.5f, 0.95f);
+            break;
+        case Tool::erase:     // an eraser
+            p.startNewSubPath (0.1f, 0.6f); p.lineTo (0.5f, 0.2f); p.lineTo (0.9f, 0.6f); p.lineTo (0.65f, 0.85f);
+            p.lineTo (0.35f, 0.85f); p.closeSubPath();
+            p.startNewSubPath (0.3f, 0.4f); p.lineTo (0.7f, 0.8f);
+            break;
+        case Tool::line:      // a line rising between two points
+            p.addRectangle (0.08f, 0.68f, 0.18f, 0.18f);
+            p.startNewSubPath (0.26f, 0.77f); p.cubicTo (0.65f, 0.77f, 0.35f, 0.23f, 0.74f, 0.23f);
+            p.addRectangle (0.74f, 0.14f, 0.18f, 0.18f);
+            break;
+    }
+    return p;
+}
+
+ToolPointer toolPointer (const Theme& t, Tool tool, float scale)
+{
+    const auto logical = (float) (t.size.row + t.size.row / 4);
+    const auto side = juce::roundToInt (logical * scale);
+    const auto pad = (float) t.space.xs * scale;
+    const auto span = (float) side - 2 * pad;
+    juce::Image image (juce::Image::ARGB, side, side, true);
+    {
+        juce::Graphics g (image);
+        auto icon = toolIcon (tool);
+        icon.applyTransform (juce::AffineTransform::scale (span).translated (pad, pad));
+        g.setColour (t.roles.surface);
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 3.0f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (t.roles.textPrimary);
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    // In points, not the picture's pixels: a hotspot outside its size in points is one macOS can't use.
+    const auto at = [&] (float x, float y) { return (juce::Point<float> (pad + span * x, pad + span * y) / scale).roundToInt(); };
+    const auto hot = tool == Tool::draw ? at (0.15f, 0.85f)    // the pencil's point
+                   : tool == Tool::erase ? at (0.5f, 0.8f)     // the eraser's edge
+                   : at (0.5f, 0.5f);                                  // the blade's cut
+    return { juce::ScaledImage (image, scale), hot };
+}
+
+//==============================================================================
+void ToolSet::set (Tool t)
+{
+    tool = t;
+    if (onChange != nullptr)
+        onChange();
+    actions.onRun();   // menus' ticks
+    juce::Desktop::getInstance().getMainMouseSource().triggerFakeMove();   // its pointer at once, before the mouse moves
+    component.repaint();
+}
+
+bool ToolSet::isKeyDown (const juce::String& id) const
+{
+    if (actions.keysOf == nullptr)
+        return false;
+    const auto mods = juce::ModifierKeys::getCurrentModifiersRealtime().withoutMouseButtons();
+    for (const auto& k : actions.keysOf (id))
+        if (juce::KeyPress::isKeyCurrentlyDown (k.getKeyCode()) && k.getModifiers().withoutMouseButtons() == mods)
+            return true;
+    return false;
+}
+
+void ToolSet::choose (const Item& item)
+{
+    // Run by its key: remember the tool before, in case the key is held (key repeats change nothing).
+    const auto held = isKeyDown (item.action);
+    if (held && borrow.id == item.action)
+        return;
+    const auto before = borrow.id.isNotEmpty() ? borrow.before : tool;   // a second key while one is held: back to the first's
+    borrow = held ? Borrow { item.action, before, juce::Time::getMillisecondCounter() } : Borrow {};
+    set (item.tool);
+}
+
+void ToolSet::keysChanged()
+{
+    if (borrow.id.isEmpty() || isKeyDown (borrow.id))
+        return;
+    if (juce::Time::getMillisecondCounter() - borrow.since >= holdMs)
+        set (borrow.before);   // a borrow: let go, back to the tool before
+    borrow = {};
+}
+
+bool ToolSet::putDown()
+{
+    if (tool == Tool::pointer)
+        return false;
+    set (Tool::pointer);
+    return true;
+}
+
+juce::MouseCursor ToolSet::pointerOf (Tool t) const
+{
+    const auto& theme = ThemeLookAndFeel::theme (component);
+    const auto scale = (float) juce::Desktop::getInstance().getDisplays().getDisplayForRect (component.getScreenBounds())->scale;
+    const auto ink = theme.roles.textPrimary, halo = theme.roles.surface;
+    if (! drawn.has_value() || drawn->tool != t || drawn->ink != ink || drawn->halo != halo || drawn->scale != scale)
+    {
+        const auto picture = toolPointer (theme, t, scale);
+        drawn = Drawn { t, ink, halo, scale, juce::MouseCursor (picture.image, picture.hotspot) };
+    }
+    return drawn->cursor;
+}
+
+const ActionInfo& ToolSet::action() const
+{
+    for (const auto& item : items)
+        if (item.tool == tool)
+            return *findAction (item.action);
+    jassertfalse;   // a tool this window doesn't have
+    return *findAction (items.front().action);
+}
+
+juce::String ToolSet::tipFor (const Item& item) const
+{
+    const auto* info = findAction (item.action);
+    const auto key = actions.shortcutOf != nullptr ? actions.shortcutOf (info->id) : juce::String();
+    return info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + info->description + ". Its options are in Properties.";
+}
+
+//==============================================================================
+/** A tool's button. A tool with variants opens them on a press held 400 ms (Adobe's tool groups; DRAFT time) and shows
+    a small mark in its corner that says so; one without has no mark. A right-click never opens variants. */
+class ToolRow::Button final : public juce::TextButton, private juce::Timer
+{
+public:
+    explicit Button (Tool t) : tool (t) { setWantsKeyboardFocus (false); }
+
+    std::function<void()> onVariants;
+    /** True once, after a held press opened the menu: the click that ends it changes nothing. */
+    bool takeHeld() { return std::exchange (held, false); }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        held = false;
+        if (e.mods.isPopupMenu())   // a right-click never switches the tool or opens variants
+            return;
+        if (onVariants != nullptr)
+            startTimer (400);
+        juce::TextButton::mouseDown (e);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        stopTimer();
+        if (e.mods.isPopupMenu())
+            return;
+        juce::TextButton::mouseUp (e);
+    }
+
+    void paintButton (juce::Graphics& g, bool highlighted, bool down) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto on = getToggleState();
+        getLookAndFeel().drawButtonBackground (g, *this, findColour (on ? buttonOnColourId : buttonColourId), highlighted, down);
+        const auto area = getLocalBounds().toFloat().reduced ((float) t.space.xs);
+        const auto side = std::min (area.getWidth(), area.getHeight());
+        auto icon = toolIcon (tool);
+        icon.applyTransform (juce::AffineTransform::scale (side).translated (area.getCentreX() - side / 2, area.getCentreY() - side / 2));
+        g.setColour (ThemeLookAndFeel::buttonInk (*this, down));
+        g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (onVariants != nullptr)   // the variants mark: a small triangle in the bottom-right corner, in the icon's colour
+        {
+            const auto r = getLocalBounds().toFloat().reduced ((float) t.space.xxs);
+            const auto m = (float) t.space.xs + (float) t.line;
+            juce::Path mark;
+            mark.addTriangle (r.getRight(), r.getBottom() - m, r.getRight(), r.getBottom(), r.getRight() - m, r.getBottom());
+            g.fillPath (mark);
+        }
+    }
+
+    const Tool tool;
+
+private:
+    bool held = false;
+
+    void timerCallback() override
+    {
+        stopTimer();
+        if (isDown() && onVariants != nullptr)
+        {
+            held = true;
+            onVariants();
+        }
+    }
+};
+
+ToolRow::ToolRow (ToolSet& t) : tools (t)
+{
+    setInterceptsMouseClicks (false, true);
+    for (const auto& item : tools.items)
+    {
+        auto* b = buttons.add (new Button (item.tool));
+        b->onClick = [this, b] { if (! b->takeHeld()) tools.set (b->tool); };
+        addAndMakeVisible (b);
+    }
+    refresh();
+}
+
+ToolRow::~ToolRow() = default;
+
+void ToolRow::refresh()
+{
+    for (int i = 0; i < buttons.size(); ++i)
+    {
+        buttons[i]->setToggleState (tools.get() == buttons[i]->tool, juce::dontSendNotification);
+        buttons[i]->setTooltip (tools.tipFor (tools.items[(size_t) i]) + (buttons[i]->onVariants != nullptr ? " Hold for more tools." : juce::String()));
+    }
+    repaint();
+}
+
+void ToolRow::setColumn (bool is)
+{
+    column = is;
+    resized();
+}
+
+int ToolRow::end() const { return column ? buttons.getLast()->getBottom() : buttons.getLast()->getRight(); }
+
+void ToolRow::resized()
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto area = getLocalBounds();
+    for (auto* b : buttons)
+        if (column)
+        {
+            b->setBounds (area.removeFromTop (area.getWidth()));
+            area.removeFromTop (t.space.xxs);
+        }
+        else
+        {
+            b->setBounds (area.removeFromLeft (area.getHeight() + t.space.s));
+            area.removeFromLeft (t.space.xxs);
+        }
+}
+} // namespace wwd

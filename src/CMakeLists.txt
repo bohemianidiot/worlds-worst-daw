@@ -137,7 +137,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/NotesViewTools.cpp
     ui/NotesPortal.cpp
     ui/NoteToolOptions.cpp
-    ui/NoteTools.cpp
+    ui/Tools.cpp
     ui/OperationCard.cpp
     ui/GrooveShape.cpp
     ui/GrooveButton.cpp

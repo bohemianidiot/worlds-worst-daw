@@ -1,5 +1,5 @@
 #include "NotesView.h"
-#include "NotesViewToolRow.h"
+#include "NotesToolStrip.h"
 #include "DragFeel.h"
 #include "GrooveShape.h"
 #include "ColourMenu.h"
@@ -90,8 +90,15 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     handle ("notes.extractGroove", [this, editedClip] { begin(); extractGroove (*editedClip(), adjustments->grooveTake()); }, hasAnyNotes);
     handle ("notes.commitGroove", [this, editedClip] { begin(); commitGroove (*editedClip(), pass); refresh(); },
             [editedClip] { return editedClip() != nullptr && ! grooveOf (*editedClip()).isOff(); });
-    for (const auto& info : toolList)
-        handle (info.action, [this, info] { chooseTool (info.tool, info.action); }, hasSource, [this, info] { return tool == info.tool; });
+    for (const auto& item : toolSet.items)
+        handle (item.action, [this, &item] { toolSet.choose (item); }, hasSource, [this, &item] { return toolSet.get() == item.tool; });
+    toolSet.onChange = [this]
+    {
+        if (toolSet.get() != Tool::line)
+            clearLine();
+        toolStrip->refresh();
+        portal->refresh();   // Now shows this tool's options
+    };
     // The pen's shape for lanes (the Draw button's menu, the palette, a key).
     const auto choosePen = [this] (PenShape shape)
     {
@@ -193,7 +200,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         const auto bb = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + (source != nullptr ? source->songOffset() : 0.0))));
         return juce::String (bb.bars + 1) + "." + juce::String (bb.getWholeBeats() + 1);
     };
-    host.toolPointer = [this] (bool draw) { return pointerFor (draw ? Tool::draw : Tool::erase); };
+    host.toolPointer = [this] (bool draw) { return toolSet.pointerOf (draw ? Tool::draw : Tool::erase); };
     host.tools = [this]() -> NoteToolOptions& { return tools; };
     laneStack = std::make_unique<LaneStack> (*this, actions, *this, std::move (host));
     NoteAdjustments::Host panelHost;
@@ -257,8 +264,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
     adjustments->onChanged = [this] { portal->refresh(); };
     adjustments->onTabsChanged = [this] { portal->setTabs (adjustments->tabs()); };
     addChildComponent (*portal);
-    toolRow = std::make_unique<ToolRow> (*this);
-    addChildComponent (*toolRow);
+    toolStrip = std::make_unique<ToolStrip> (*this);
+    addChildComponent (*toolStrip);
     addChildComponent (dock);
 
     watcher.add (*this);
@@ -326,8 +333,8 @@ void NotesView::refresh()
     gridButton.setButtonText (gridName (gridOf (edit)));
     hint.setVisible (source == nullptr);
     gridButton.setVisible (source != nullptr);
-    toolRow->setVisible (source != nullptr);
-    toolRow->refresh();
+    toolStrip->setVisible (source != nullptr);
+    toolStrip->refresh();
     laneStack->refresh();
     adjustments->refresh();
     if (portal != nullptr)
@@ -463,8 +470,8 @@ void NotesView::applyLayout()
     laneStack->setFolded (layout.lanesFolded);
     portal->setVisible (source != nullptr && layout.propertiesShown);
     resized();
-    toolRow->resized();   // its side or fold may change without its size
-    toolRow->repaint();
+    toolStrip->resized();   // its side or fold may change without its size
+    toolStrip->repaint();
     repaint();
 }
 
@@ -797,7 +804,7 @@ void NotesView::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     areas = areasFor (layout);
     gridButton.setBounds (areas.corner.reduced (t.space.xxs));
-    toolRow->setBounds (areas.tools);
+    toolStrip->setBounds (areas.tools);
     portal->setBounds (areas.properties);
     laneStack->setBounds (areas.lanes, areas.keys.getWidth(), layout.lanes == DockSide::top);
     dock.setBounds (getLocalBounds());

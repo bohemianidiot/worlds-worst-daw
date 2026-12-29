@@ -7,7 +7,7 @@
 #include "InnerDock.h"
 #include "LaneStack.h"
 #include "NotesLayout.h"
-#include "NoteTools.h"
+#include "Tools.h"
 #include "Actions.h"
 #include "GridMenu.h"
 #include "NoteSelection.h"
@@ -69,9 +69,8 @@ public:
     /** Where a selection's box goes: out to the grid (default) or to the notes' own edges (9.11 e; the app's `boxToNotes`). */
     bool alignToNotes() const { return settingOf (edit.engine, settings::notesBoxToNotes); }
 
-    using Tool = NoteTool;
-    Tool getTool() const { return tool; }
-    void setTool (Tool);
+    using Tool = wwd::Tool;
+    void setTool (Tool t) { toolSet.set (t); }
     /** A time selection (a ruler drag): the notes it catches become the selection, and the span is pinned. */
     void selectTime (NoteSpan);
 
@@ -110,12 +109,12 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
-    bool keyStateChanged (bool isKeyDown) override;
+    bool keyStateChanged (bool) override { toolSet.keysChanged(); return false; }
 
 private:
     enum class Drag { none, draw, move, resizeEnd, resizeStart, box, velocity, velocityLine, velocityErase, keys, ruler, loopMove, loopStart, loopEnd,
                       paint, split, erase, spanStart, spanEnd, velocityDraw, clipStart, clipEnd, playhead, line };
-    class ToolRow;
+    class ToolStrip;
 
     te::Edit& edit;
     Selection& selection;
@@ -156,7 +155,9 @@ private:
     /** The written note that plays this value in a stalk lane, or as near it as 1 to 127 written gets. */
     static Note playingAt (const NoteStages&, int kind, int value);
     static int stalkDefault (int kind);
-    std::unique_ptr<ToolRow> toolRow;
+    ToolSet toolSet { *this, actions, { { Tool::pointer, "notes.pointerTool" }, { Tool::draw, "notes.drawTool" }, { Tool::split, "notes.splitTool" },
+                                        { Tool::erase, "notes.eraseTool" }, { Tool::line, "notes.lineTool" } } };
+    std::unique_ptr<ToolStrip> toolStrip;
     /** The lanes under (or over) the notes: Velocity, Release and the clip's controllers. */
     std::unique_ptr<LaneStack> laneStack;
     /** The edited MIDI clip whose controllers show and ranges carry; null for a beat clip (its rows' Samplers). */
@@ -165,15 +166,6 @@ private:
     CurvePoints velocityPath;
     juce::int64 penSeed = 0;
 
-    mutable juce::MouseCursor cursor;           // the current tool's pointer, drawn from the theme (rebuilt when the tool or its colours change)
-    mutable Tool cursorTool = Tool::pointer;
-    mutable juce::Colour cursorInk, cursorHalo;
-    mutable float cursorScale = 1.0f;
-    juce::MouseCursor pointerFor (Tool) const;
-    Tool tool = Tool::pointer;          // the session's, not saved (DRAFT)
-    /** A tool key held down: let go after `holdMs`, it goes back to the tool before (Bitwig's borrow). */
-    struct Borrow { juce::String id; Tool before = Tool::pointer; juce::uint32 since = 0; } borrow;
-    static constexpr juce::uint32 holdMs = 250;   // DRAFT
     static constexpr int clickSlop = 3;           // pixels a press may move and still be a click
     static constexpr int defaultVelocity = 100;   // DRAFT: what Reset and Erase put a velocity back to
     /** The tools' options (Properties' Now), and what to do after one changed: saved, and everything showing it again. */
@@ -191,8 +183,6 @@ private:
     double newNoteLength (double beat) const;
     int newNoteVelocity (int index = 0) const;
     int lastVelocity = defaultVelocity;           // the last note clicked, drawn or changed: *Last used*
-    void chooseTool (Tool, const juce::String& actionId);
-    bool isActionKeyDown (const juce::String& actionId) const;
 
     /** The span's pin (session state): a time selection, or a span an edit set; it holds while `selected` is the
         notes it was made with. */
@@ -413,7 +403,7 @@ private:
         if (timeHeld)   // after an undo or any outside change, a time selection's notes are what's in it now
             selectTime (pin.span);
     }
-    void focusLost (FocusChangeType) override { borrow = {}; }
+    void focusLost (FocusChangeType) override { toolSet.stopBorrowing(); }
     void frame() override { if (isShowing()) { updatePlayhead(); followPass(); updateSplitHover(); portal->poll(); } }
     void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
 

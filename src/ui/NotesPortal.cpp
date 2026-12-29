@@ -63,7 +63,7 @@ std::vector<PortalBlock> NotesView::describeNow()
         PortalBlock b;
         b.id = id;
         b.heading = [name] { return name; };
-        b.shown = [this, t] { return tool == t; };
+        b.shown = [this, t] { return toolSet.get() == t; };
         return b;
     };
 
@@ -176,8 +176,8 @@ PortalBlock NotesView::describeQuickActions()
         button ("Duplicate", "edit.duplicate", hasSpan, "Copies what's selected to right after itself"),
         button ("Delete", "edit.delete", hasSpan, "Deletes what's selected"),
         loopIt,
-        button ("Glide", "notes.glide", [this] { return tool == Tool::line && ! notes.empty(); }),
-        button ("Clear lines", "notes.clearLines", [this] { return tool == Tool::line && hasLines(); }),
+        button ("Glide", "notes.glide", [this] { return toolSet.get() == Tool::line && ! notes.empty(); }),
+        button ("Clear lines", "notes.clearLines", [this] { return toolSet.get() == Tool::line && hasLines(); }),
         button ("Invert", "notes.invertSelection", [this] { return ! selected.empty(); }),
     };
     b.rows = { row };

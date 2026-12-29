@@ -1,5 +1,5 @@
 #include "NotesView.h"
-#include "NotesViewToolRow.h"
+#include "NotesToolStrip.h"
 #include "DragFeel.h"
 #include "GrooveShape.h"
 #include "ColourMenu.h"
@@ -78,7 +78,7 @@ void NotesView::updateSplitHover()
 {
     SplitHover now;
     const auto p = getMouseXYRelative();
-    if (tool == Tool::split && source != nullptr && drag == Drag::none && isMouseOver() && gridArea().contains (p))
+    if (toolSet.get() == Tool::split && source != nullptr && drag == Drag::none && isMouseOver() && gridArea().contains (p))
     {
         const auto all = cutsEvery (juce::ModifierKeys::getCurrentModifiersRealtime().isShiftDown());
         const auto beat = splitBeatAt (p);
@@ -123,7 +123,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     }
     const auto overLanes = laneStack->area().contains (e.getPosition());
     const auto stalks = laneStack->stalkLaneAt (e.getPosition());
-    if (source != nullptr && tool == Tool::erase && (overLanes ? ! erasesLanes() : gridArea().contains (e.getPosition()) && ! erasesNotes()))
+    if (source != nullptr && toolSet.get() == Tool::erase && (overLanes ? ! erasesLanes() : gridArea().contains (e.getPosition()) && ! erasesNotes()))
     {
         laneStack->mouseExit();
         setMouseCursor (juce::MouseCursor::NormalCursor);
@@ -148,27 +148,24 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setTooltip ("Drag to stretch the selected notes in time; the other side holds still. Snaps to the grid; hold Alt for free.");
         return;
     }
-    if (auto onLine = false; tool == Tool::line && gridArea().contains (e.getPosition()))
+    if (auto onLine = false; toolSet.get() == Tool::line && gridArea().contains (e.getPosition()))
     {
         if (const auto* n = lineTarget (e.getPosition(), onLine); n != nullptr && (onLine || ! n->adjusted.line.empty()))
         {
             const auto lane = laneOf (n->adjusted.id);
             const auto geo = lineGeometry (*n);
             const auto tip = lines.mouseMove (e, *lane, geo);
-            setMouseCursor (onLine ? lines.cursorAt (*lane, geo, e.getPosition()) : pointerFor (tool));
+            setMouseCursor (onLine ? lines.cursorAt (*lane, geo, e.getPosition()) : toolSet.pointer());
             setTooltip (onLine ? tip : "Press and drag to add a point to this note's line.");
             return;
         }
         lines.mouseExit();
     }
-    if (gridArea().contains (e.getPosition()) && tool != Tool::pointer && ! (tool == Tool::draw && noteAt (e.getPosition(), mode) != nullptr))
+    if (gridArea().contains (e.getPosition()) && toolSet.get() != Tool::pointer && ! (toolSet.get() == Tool::draw && noteAt (e.getPosition(), mode) != nullptr))
     {
         // Each tool's own pointer, drawn from the theme (9.10 f).
-        setMouseCursor (pointerFor (tool));
-        for (const auto& info : toolList)
-            if (info.tool == tool)
-                setTooltip (findAction (info.action)->description + (tool == Tool::draw ? " (drag to set its length)" : "")
-                            + ". Esc goes back to the Pointer.");
+        setMouseCursor (toolSet.pointer());
+        setTooltip (toolSet.action().description + (toolSet.get() == Tool::draw ? " (drag to set its length)" : "") + ". Esc goes back to the Pointer.");
         return;
     }
     if (const auto* n = gridArea().contains (e.getPosition()) ? noteAt (e.getPosition(), mode) : nullptr)
@@ -199,8 +196,8 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
         setTooltip (rowName (yToPitch (e.y)) + ". Click to hear it.");
     else if (stalks.has_value())
     {
-        if (tool == Tool::draw || tool == Tool::erase)
-            setMouseCursor (pointerFor (tool));
+        if (toolSet.get() == Tool::draw || toolSet.get() == Tool::erase)
+            setMouseCursor (toolSet.pointer());
         setTooltip (juce::String (*stalks == lanes::velocity ? "Velocity" : "Release: how fast each note is let go (most instruments ignore it)")
                     + ": drag a note's stalk up or down, or drag across to draw a line. Right-click to reset it.");
     }
@@ -285,7 +282,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
 
     if (laneStack->area().contains (p) && ! stalks.has_value())   // a controller lane: the tool decides (curve gestures, Draw's pen, Erase)
     {
-        if (tool == Tool::erase && ! erasesLanes() && ! e.mods.isPopupMenu())
+        if (toolSet.get() == Tool::erase && ! erasesLanes() && ! e.mods.isPopupMenu())
             return;
         selected.clear();   // points are one selection, notes another
         clearSpan();
@@ -302,7 +299,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     if (stalks.has_value())
     {
         stalkKind = *stalks;
-        if (tool == Tool::draw)   // the pen's shape sets the stalks it crosses
+        if (toolSet.get() == Tool::draw)   // the pen's shape sets the stalks it crosses
         {
             const auto inner = stalkArea().toFloat();
             const auto beat = std::max (0.0, xToBeat ((float) e.x));
@@ -312,7 +309,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             drag = Drag::velocityDraw;
             return;
         }
-        if (tool == Tool::erase)
+        if (toolSet.get() == Tool::erase)
         {
             if (! erasesLanes())
                 return;
@@ -344,7 +341,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
     }
     if (! gridArea().contains (p))
         return;
-    if (tool == Tool::line && pressLine (e))
+    if (toolSet.get() == Tool::line && pressLine (e))
         return;
 
     if (e.mods.isPopupMenu())
@@ -357,7 +354,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    switch (tool)
+    switch (toolSet.get())
     {
         case Tool::split:
             drag = Drag::split;
@@ -394,7 +391,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             break;
     }
 
-    if (e.getNumberOfClicks() == 2 && hit == nullptr && tool == Tool::pointer)
+    if (e.getNumberOfClicks() == 2 && hit == nullptr && toolSet.get() == Tool::pointer)
     {
         drawNote (e);   // ghosts included: they're behind the grid, not in its way (playtest 2026-12-11)
         return;
@@ -876,7 +873,7 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
     if (key == juce::KeyPress::escapeKey && source != nullptr)
     {
         // Esc: clears the selection, else goes back to the Pointer.
-        borrow = {};
+        toolSet.stopBorrowing();
         if (! linePoints.isEmpty())
         {
             clearLine();
@@ -890,12 +887,7 @@ bool NotesView::keyPressed (const juce::KeyPress& key)
             refresh();   // Properties says what's selected
             return true;
         }
-        if (tool != Tool::pointer)
-        {
-            setTool (Tool::pointer);
-            return true;
-        }
-        return false;
+        return toolSet.putDown();
     }
     if (source == nullptr || selected.empty())
         return false;

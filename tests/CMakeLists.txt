@@ -176,7 +176,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/DevicePanel.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ParameterRows.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NoteToolOptions.cpp
-    ${PROJECT_SOURCE_DIR}/src/ui/NoteTools.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/Tools.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NotesPortal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NotesView.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/NotesViewEdits.cpp

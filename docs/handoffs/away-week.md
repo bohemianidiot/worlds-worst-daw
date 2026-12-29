@@ -30,7 +30,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2, 6.3 and 6.5 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.4; section 6, "Start 6.4 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
-| 7 | Tools for every window that needs them | Opus | not started |
+| 7 | Tools for every window that needs them | Opus | **step 1 of 6 done** 2026-12-29 (the shared tool row). Next, in a fresh chat: step 2, the Arrangement; section 7, "Start step 2 here" |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | not started |
@@ -111,7 +111,7 @@ Draw it as a page to click through in `prototypes/graphics-page/`.
 The rebuilds proposed in `roadmap.md`: `NotesView.cpp`, `ArrangementView.cpp`, and the screenshot mode out of `Main.cpp`. He hadn't accepted them by name; "improve the cohesive design" is read as a yes. Code moves, behaviour doesn't: one commit for each part, tests green after each, screenshots the same before and after. Report net lines.
 
 **How it went:**
-- **Parts:** `NotesView.cpp` 968 lines, with `NotesViewTools`, `Mouse`, `Paint`, `Lanes`, `Edits` and the tool row in `NotesViewToolRow.h` (still part of `NotesView`: tools.md step 1 frees it). `ArrangementView.cpp` 549, with `ArrangementViewHeaders` (.h and .cpp), `Paint`, `Mouse`, `Takes`, `Drops`, `Actions`. The screenshot mode is `Snapshot.cpp`; `Main.cpp` is 1,976; `AppSession.h` holds what both use. New screens go in `Snapshot.cpp`.
+- **Parts:** `NotesView.cpp` 968 lines, with `NotesViewTools`, `Mouse`, `Paint`, `Lanes`, `Edits` and the tool row (since then in `Tools.h`, shared). `ArrangementView.cpp` 549, with `ArrangementViewHeaders` (.h and .cpp), `Paint`, `Mouse`, `Takes`, `Drops`, `Actions`. The screenshot mode is `Snapshot.cpp`; `Main.cpp` is 1,976; `AppSession.h` holds what both use. New screens go in `Snapshot.cpp`.
 - **Checked:** whole functions moved; tests pass after each part on Windows (Debug), and on both systems at `9c05c95` (run 52041072180; the two earlier parts' runs were cancelled by the next push). Screenshots differ from the old app's by no more than two runs of the old app differ from each other. No reviewer run: nothing to review in a move.
 - **Found, filed** (10-daily-driver.md 14): the screenshot run crashes after the *tracks* screens, before and after the split.
 
@@ -173,7 +173,7 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 
 - **6.5** (a chat of its own): the eight themes retuned, all DRAFT: graphics.md, "The shipped themes".
   - **One line is left, and needs Stephen's yes:** CLAUDE.md's "Every new visual is a style" still names the old Style tab and theme-engine.md; so does `.claude/agents/reviewer.md` ("Look"). Auto mode stopped the change to CLAUDE.md.
-  - **Playing costs about 1 ms more than on the 26th in every theme,** not from the retune; cause not looked for. Numbers: 14-look.md, "After 6.5".
+  - **Playing looked about 1 ms slower than on the 26th; it isn't** (session 7: old builds run again beside new ones draw the same). Why it looked so: 14-look.md, "After 6.5".
   - A theme file in the settings folder that says `from "Graphite"` rests on the Graphite inside the app, so a change to Graphite needs a build before a picture shows it.
   - **Not tried:** a Mac's screen, and the retuned Session, Beat, Settings and Browser views (the tests cover their readability, nobody looked).
 
@@ -231,6 +231,18 @@ Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a c
 - **The tools fit the corner** above the track headers at 1,280 points wide, in Porcelain too, and add no height.
 - **If short of room,** step 6 (Audio) and Stretch can wait; Range, Split, Mute and Join can't.
 **Done:** the spec's tests; the shared-systems line "Tools and options" points at `ToolRow`; a tools table in the Guide.
+
+**How it went**
+- **First, the slowdown filed on the 29th: there isn't one.** Old builds run again beside new ones draw the same; 14-look.md, "After 6.5", has the numbers and why it looked so.
+- **Step 1:** `src/ui/Tools.h` holds `Tool` (every window's tools, with icon and pointer), `ToolSet` (a window's list, the tool in hand, tap and hold, Esc, the pointer) and `ToolRow` (the buttons). The Notes panel's grip and fold are its own, in `NotesToolStrip.h`. Nothing changed on screen: 23 Notes screens in Graphite and Porcelain, old build against new, differ no more than the old build from itself.
+
+**Start step 2 here** (nothing of it is written yet)
+- A window makes a `ToolSet` with its list, gives each item's action to `choose`, passes on `keyStateChanged`, a lost focus and Esc, and sets `onChange` (NotesView.h and .cpp are the example). New tools go in `Tool`, `toolIcon` and, if the working point isn't the middle, `toolPointer`.
+- **The corner** is `gridButton`'s, in `ArrangementView::resized`: `size.trackHeader` wide, `size.ruler` high, for the row and the grid button. `ToolRow` makes its buttons a little wider than high; look at the fit first.
+- **The mouse:** `ArrangementView::mouseDown`, `mouseDrag`, `mouseUp` and `mouseMove` (ArrangementViewMouse.cpp), with `clipAt` (ArrangementView.cpp) saying what's under it. *Range* is today's `Drag::range` and `selectRangeTo`, started over clips too.
+- **Variants:** `ToolRow`'s button opens them on a hold already (`onVariants`), but nothing sets it, as before; the button is private to Tools.cpp, so step 5 gives a tool in the list its variants and `ToolRow` sets it.
+- **The same letter for the same tool in every window** needs its test in step 2, when there are two lists to walk.
+- **Side by side pictures of two builds:** `--settings=<temp folder> --snapshot=<folder> --screens=notes*`, several apps at once. For timings one at a time.
 
 ## 8 and 9. Devices
 Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: decisions.md 2026-12-23 "How devices look", `prototypes/device-looks/`, and 14-look.md: "Each control's form fits its job", "Devices rearrange when their panel is tall", Porcelain's colours. Write the spec first (`stock-devices.md` or a page of its own), with what well-loved plugins do for each kind of device. Session 8 builds the kit (pictures you drag, switches, steppers, type pickers, faders with meters, dials) and one device of each kind; session 9 does every other one. All controls stay reachable, automatable, mappable and modulated; songs open unchanged; pictures cost nothing when nothing moves and never touch the audio thread.
