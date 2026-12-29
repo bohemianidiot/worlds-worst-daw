@@ -20,6 +20,10 @@ bool savingBattery();
     which has no such query. */
 bool otherAppFullscreen();
 
+/** A picture drawn to the window is read after paint() has returned, straight from its own memory (the Mac's layers draw
+    in the background, and JUCE hands them the pixels uncopied). So one that will be changed has to be drawn from a copy. */
+bool readsPicturesLater();
+
 /** Makes the window's native title bar dark or light, whatever the OS theme is. */
 void setDarkTitleBar (juce::ComponentPeer& peer, bool dark);
 

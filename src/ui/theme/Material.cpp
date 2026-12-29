@@ -877,19 +877,8 @@ void paintSelection (juce::Graphics& g, const Theme& t, juce::Rectangle<float> a
         return;
     const auto colour = part.colour.value_or (usual.value_or (selectionColour (t)));
     const auto box = area.reduced (part.width / 2);
-    const auto corner = std::max (0.0f, radius - part.width / 2);
     juce::Path outline;
-    outline.addRoundedRectangle (box, corner);
-    if (part.glow > 0.0f)   // round the line, on both sides of it: a filled glow would lie over what's selected
-    {
-        const PixelGrid grid (g, nullptr);
-        const auto r = grid.snap (box);
-        const auto soft = colour.withMultipliedAlpha (0.6f);
-        paintOutside (g, grid, r, { nullptr, {}, Material::Glow { part.glow, 0.6f, 1.0f, colour }, corner, 0.0f, 1.0f, {} });
-        juce::Graphics::ScopedSaveState state (g);
-        g.reduceClipRegion (outline);
-        paintMask (g, grid, r, corner, part.glow, true, {}, soft);
-    }
+    outline.addRoundedRectangle (box, std::max (0.0f, radius - part.width / 2));
     g.setColour (colour);
     g.strokePath (outline, juce::PathStrokeType (part.width));
 }

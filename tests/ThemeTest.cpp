@@ -234,6 +234,13 @@ public:
             expect (r.theme.material (MaterialRole::card).fill.colours.front().usesBackdrop());
         }
 
+        beginTest ("A selection's glow in an older theme is read without a word (it isn't drawn any more), and the rest of its look is kept");
+        {
+            const auto r = overGraphite (R"({ "parts": { "selection": { "glow": 8, "width": 2 } }, "elements": { "arrangement/range": { "glow": 8 } } })");
+            expectEquals (r.problems.joinIntoString ("|"), juce::String());
+            expectEquals (r.theme.parts.selection.width, 2.0f);
+        }
+
         beginTest ("An unknown font is a problem");
         {
             const auto r = overGraphite (R"({ "type": { "fonts": { "ui": "No Such Font 123" } } })");

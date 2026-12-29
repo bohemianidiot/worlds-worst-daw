@@ -175,8 +175,9 @@ struct Parts
     /** A panel's slim header strip, track headers and the corner above them (DRAFT defaults: today's Graphite). */
     struct Header { MaterialRole material = MaterialRole::card; bool divider = true; } header;
     struct Ruler { MaterialRole material = MaterialRole::inset; bool ticks = true; } ruler;
-    /** The outline around the selected track, strip or row, on that thing's own shape. Unset colour: the accent. */
-    struct Selection { float width = 1.0f, glow = 0.0f; std::optional<juce::Colour> colour; } selection;
+    /** The outline around the selected track, strip or row, on that thing's own shape, and the edges of a stretch of time.
+        Never blurred, so it has no glow. Unset colour: the accent. */
+    struct Selection { float width = 1.0f; std::optional<juce::Colour> colour; } selection;
     /** Width 0: size.scrollbar. A negative radius: fully round. Unset colour: edge (text.faint while hovered). */
     struct Scrollbar { float width = 0.0f, radius = -1.0f; std::optional<juce::Colour> colour; } scrollbar;
     /** Fader and slider grooves: their material, and a width (0: size.sliderTrack). Caps follow the material's radius. */

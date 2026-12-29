@@ -897,7 +897,8 @@ const Key partKeys[] = {
     { "list/dividers", Kind::boolean },
     { "header/material", Kind::choice, 0, 0, materialChoices }, { "header/divider", Kind::boolean },
     { "ruler/material", Kind::choice, 0, 0, materialChoices }, { "ruler/ticks", Kind::boolean },
-    { "selection/width", Kind::number, 0, 6 }, { "selection/color", Kind::colour }, { "selection/glow", Kind::number, 0, 24 },
+    { "selection/width", Kind::number, 0, 6 }, { "selection/color", Kind::colour },
+    { "selection/glow", Kind::number, 0, 24 },   // in themes from before 2026-12-29: read, and draws nothing
     { "scrollbar/width", Kind::number, 0, 24 }, { "scrollbar/radius", Kind::number, -1, 12 }, { "scrollbar/color", Kind::colour },
     { "fader/track", Kind::choice, 0, 0, materialChoices }, { "fader/width", Kind::number, 0, 24 },
     { "float/outline", Kind::colour }, { "float/shadow", Kind::number, 0, 48 }, { "float/offset", Kind::number, 0, 24 },
@@ -2040,7 +2041,7 @@ private:
         };
         out.header = { role (get (P, "header/material"), out.header.material), flag (get (P, "header/divider"), true) };
         out.ruler = { role (get (P, "ruler/material"), out.ruler.material), flag (get (P, "ruler/ticks"), true) };
-        out.selection = { number (get (P, "selection/width"), 1.0f), number (get (P, "selection/glow"), 0.0f), colour ("selection/color") };
+        out.selection = { number (get (P, "selection/width"), 1.0f), colour ("selection/color") };
         out.scrollbar = { number (get (P, "scrollbar/width"), 0.0f), number (get (P, "scrollbar/radius"), -1.0f), colour ("scrollbar/color") };
         out.fader = { role (get (P, "fader/track"), out.fader.track), number (get (P, "fader/width"), 0.0f) };
         out.tab = { role (get (P, "tab/back"), out.tab.back), flag (get (P, "tab/outline"), true), number (get (P, "tab/focus"), out.tab.focus) };

@@ -21,6 +21,8 @@ bool savingBattery()
     return false;
 }
 
+bool readsPicturesLater() { return true; }
+
 bool otherAppFullscreen()
 {
     return false;

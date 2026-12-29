@@ -28,9 +28,9 @@ void eachMaterial (Theme& t, Change change)
         change (m);
 }
 
-std::array<float*, 7> glowsOf (Parts& p)
+std::array<float*, 6> glowsOf (Parts& p)
 {
-    return { &p.clip.glow, &p.track.mark.glow, &p.meter.glow, &p.playhead.glow, &p.handle.glow, &p.curve.glow, &p.selection.glow };
+    return { &p.clip.glow, &p.track.mark.glow, &p.meter.glow, &p.playhead.glow, &p.handle.glow, &p.curve.glow };
 }
 
 void withoutGlow (Parts& p)

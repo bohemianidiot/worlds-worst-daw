@@ -1,4 +1,5 @@
 #include "PanelPicture.h"
+#include "platform/Platform.h"
 #include "theme/RenderCaches.h"
 
 namespace wwd
@@ -13,6 +14,18 @@ void clear (juce::Graphics& g, juce::Rectangle<int> area)
     context.setFill (juce::Colours::transparentBlack);
     context.fillRect (area, true);
     context.setFill (juce::Colours::black);
+}
+
+/** Draws the part of a picture that `g` wants, `toLocal` taking the picture's pixels there. The picture is changed in place
+    at the next paint, so where the screen may still be reading it by then, the part goes out as a copy: else what's being
+    drawn again shows half wiped (the Beat panel's flicker on the Mac, 2026-12-27). */
+void drawPicture (juce::Graphics& g, const juce::Image& picture, const juce::AffineTransform& toLocal)
+{
+    if (! platform::readsPicturesLater())
+        return g.drawImageTransformed (picture, toLocal);
+    const auto part = g.getClipBounds().toFloat().transformedBy (toLocal.inverted()).getSmallestIntegerContainer().expanded (2).getIntersection (picture.getBounds());
+    if (! part.isEmpty())
+        g.drawImageTransformed (picture.getClippedImage (part).createCopy(), juce::AffineTransform::translation (part.getPosition()).followedBy (toLocal));
 }
 
 const juce::ImageType& imageType (bool onCpu)
@@ -100,10 +113,10 @@ void PanelPicture::lay (juce::Graphics& g, juce::Graphics::ResamplingQuality qua
     if (glow.isValid())
     {
         g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
-        g.drawImageTransformed (glow, juce::AffineTransform::scale ((float) quarter).followedBy (toLocal));
+        drawPicture (g, glow, juce::AffineTransform::scale ((float) quarter).followedBy (toLocal));
     }
     g.setImageResamplingQuality (quality);
-    g.drawImageTransformed (art, toLocal);
+    drawPicture (g, art, toLocal);
 }
 
 void PanelPicture::paintLast (juce::Graphics& g)

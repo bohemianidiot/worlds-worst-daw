@@ -143,7 +143,6 @@ const std::vector<Thing>& things()
     static const std::vector<Setting> selectionRows {
         { "color", "Colour", T::colour, 0, 0, nullptr, "selected outline", main, "./color" },
         { "width", "Width", T::number, 0, 6, nullptr, "selected", main, "./width" },
-        { "glow", "Glow", T::number, 0, 24, nullptr, "neon", main, "./glow", 1 },
     };
     const auto with = [] (std::vector<Setting> rows, std::initializer_list<Setting> more)
     {

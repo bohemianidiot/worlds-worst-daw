@@ -73,7 +73,7 @@ std::vector<ElementInfo> build()
         { "arrangement/audio/sound", "Sound up close", Zone::arrangement, std::nullopt, "clip", "lines" },
         { "arrangement/audio/marker", "Warp marker", Zone::arrangement, std::nullopt, "handle", "diamond, line, glow" },
         { "arrangement/automation", "Automation lane", Zone::arrangement, std::nullopt, "curve", "line, points, fill, glow" },
-        { "arrangement/range", "Time range", Zone::arrangement, std::nullopt, "selection", "edges, glow" },
+        { "arrangement/range", "Time range", Zone::arrangement, std::nullopt, "selection", "edges" },
         { "arrangement/take", "Take", Zone::arrangement, std::nullopt, "clip", "fill, lines, outline" },
         { "arrangement/automation/handle", "Bend handle", Zone::arrangement, std::nullopt, "handle", "diamond, glow" },
         { "arrangement/marker", "Marker", Zone::arrangement, std::nullopt, "clip", "fill, outline, text" },

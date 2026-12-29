@@ -129,7 +129,6 @@ meter {
   clip: red
   peak: text.color
 }
-selection.glow: 8
 header.on.fill: #FFFFFF@66.7%
 ring.track: #000000@10%
 list {

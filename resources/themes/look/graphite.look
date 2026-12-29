@@ -120,7 +120,6 @@ meter {
 selection {
   color: auto
   width: 1
-  glow: 0
 }
 curve {
   width: 1.5

@@ -156,7 +156,7 @@ private:
             number (n + " meter", p.meter.width, q.meter.width);           number (n + " ticks", (float) p.meter.ticks, (float) q.meter.ticks);
             number (n + " meter glow", p.meter.glow, q.meter.glow);        number (n + " playhead", p.playhead.width, q.playhead.width);
             number (n + " playhead glow", p.playhead.glow, q.playhead.glow); number (n + " ring", p.knobArc.width, q.knobArc.width);
-            number (n + " selection glow", p.selection.glow, q.selection.glow); number (n + " icon", p.icon.weight, q.icon.weight);
+            number (n + " icon", p.icon.weight, q.icon.weight);
             number (n + " grid lines", (float) p.gridLines, (float) q.gridLines); number (n + " guides", p.screenGuides, q.screenGuides);
             number (n + " divider", p.header.divider, q.header.divider);   number (n + " float", p.floating.darkness, q.floating.darkness);
         };
@@ -259,6 +259,9 @@ public:
         }
         expectEquals (written (*look ("in tracks, notes { card.fill: #111111 }").get (*findThing ("card"), "fill", "notes"), Type::fill), juce::String ("#111111"));
         expectEquals (written (*look ("button.fill: #111111\nsource.corners: 2").get (*findThing ("source"), "corners", {}, true), Type::corner), juce::String ("2"));
+
+        beginTest ("An older theme's glow on a selection is read without a word");
+        expect (look ("selection.glow: 8\nrange { glow: 4 }").problems().back().empty());
 
         beginTest ("Problems say the line and what to do, and the rest goes on");
         says ("accent: magent\nlet magenta = #FF00FF", 2, "There is no colour called \"magent\". Did you mean \"magenta\"?");

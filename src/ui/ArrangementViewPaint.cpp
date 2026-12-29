@@ -345,7 +345,6 @@ void ArrangementView::paint (juce::Graphics& g)
             const auto& look = t.partsOf ("arrangement/range").selection;
             const auto colour = look.colour.value_or (t.roles.accent);
             const auto edge = std::max (lw, look.width);
-            paintGlow (g, area, 0.0f, colour, look.glow);
             g.setColour (colour);
             g.fillRect (area.withWidth (edge));
             if (! range->isCursor())

@@ -29,6 +29,8 @@ bool savingBattery()
     return GetSystemPowerStatus (&status) && status.SystemStatusFlag == 1;
 }
 
+bool readsPicturesLater() { return false; }
+
 bool otherAppFullscreen()
 {
     QUERY_USER_NOTIFICATION_STATE state {};

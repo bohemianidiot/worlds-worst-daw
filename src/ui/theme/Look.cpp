@@ -232,6 +232,10 @@ private:
         if (colon <= 0)
             return bad ("This line isn't \"name: value\"");
         const auto key = prefix() + text.substring (0, colon).trim();
+        // Settings a theme from before 2026-12-29 can hold, and that draw nothing now: a selection's glow blurred it.
+        static const juce::StringArray gone { "selection.glow", "range.glow", "adjusted.glow", "pitch.line.glow", "lane.dot.glow", "changed.glow" };
+        if (gone.contains (key))
+            return;
         if (findRow (key) == nullptr)
             return bad ("There is no setting called \"" + key + "\"" + hint (key, allKeys()));
         auto from = colon + 1;

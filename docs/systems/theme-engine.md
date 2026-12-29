@@ -195,7 +195,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `list` | `dividers` true / false | lines between list rows (the browser, menus of items) |
   | `header` | `material` (a role, default `card`), `divider` true / false | track headers and the corner above them (theme-adoption.md) |
   | `ruler` | `material` (default `inset`), `ticks` true / false | the arrangement's ruler |
-  | `selection` | `width` (0 hides it), `color` (default `accent`, moved towards white or black until it reads 3:1 on the panel; one you set is kept), `glow` | the outline on the selected track, strip or row, on its own shape |
+  | `selection` | `width` (0 hides it), `color` (default `accent`, moved towards white or black until it reads 3:1 on the panel; one you set is kept) | the outline on the selected track, strip or row, on its own shape, and the edges of a stretch of time or the edit cursor. **Crisp in every theme** (Stephen, 2026-12-27): it had a `glow`, which Porcelain used and which blurred it; an older theme that has one still opens |
   | `scrollbar` | `width`, the whole bar as `size.scrollbar` is (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs |
   | `fader` | `track` (a role, default `inset`), `width` (0: `size.sliderTrack`) | fader and slider grooves; their ends follow the material's radius |
   | `curve` | `width` (in `line`s), `point` (px; 0: `size.fadeHandle`), `fill` 0-1 (the colour under it), `glow` | automation and note-lane curves (element `arrangement/automation`) |
@@ -360,7 +360,7 @@ This replaces theme.md's "no cached images" line with a sharper rule:
 - Each frame repaints the whole window, but only the background, each panel's glass and the panels' pictures (below) are drawn. This is the moving background's cost on the Appearance page.
 
 ### Panels are pictures (graphics.md 5.2)
-Where a panel is glass, the background moves, or bloom or tint covers whole panels, each panel keeps its content (everything but its own surface) as a picture, `PanelPicture`, and draws again only the parts that asked for a repaint. The window's frame is then the background, each panel's surface and its picture.
+Where a panel is glass, the background moves, or bloom or tint covers whole panels, each panel keeps its content (everything but its own surface) as a picture, `PanelPicture`, and draws again only the parts that asked for a repaint. The window's frame is then the background, each panel's surface and its picture. On the Mac the window reads a picture after painting has returned, so it's given a copy of the part it draws (`platform::readsPicturesLater`, 2026-12-29); else the next change shows half drawn.
 - The picture is in physical pixels on the window's own pixel grid, laid pixel for pixel, so text and 1 px lines are the same pixels as if drawn straight to the window.
 - Anywhere else a panel is drawn straight to the window: with nothing moving behind it a picture saves nothing, and keeping it up to date cost Graphite about 1 ms a frame while playing.
 - Moving the panel or resizing the window draws its picture afresh, as colours come from the background where it sits.

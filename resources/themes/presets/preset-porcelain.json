@@ -76,9 +76,6 @@
         "shape": "dot",
         "colour": "track"
       }
-    },
-    "selection": {
-      "glow": 8
     }
   },
   "type": {
