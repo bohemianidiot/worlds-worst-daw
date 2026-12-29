@@ -98,6 +98,27 @@ public:
             expectEquals (ran, juce::String ("panel delete"));
         }
 
+        beginTest ("The app can forward an action to a panel: with no check of its own it can always run, with no panel it can't");
+        {
+            wwd::ActionScope app, panel;
+            const wwd::ActionScope* there = nullptr;
+            wwd::Actions actions (app);
+            juce::String ran;
+            bool can = false;
+            panel.handle ("session.addScene", [&ran] { ran << "scene"; });
+            panel.handle ("session.launchCell", [&ran] { ran << "cell"; }, [&can] { return can; }, [] { return true; });
+            for (auto* id : { "session.addScene", "session.launchCell", "session.stopTrack" })
+                app.forward (id, [&there] { return there; }, [&ran] { ran << "shown "; });
+            expect (! actions.run ("session.addScene") && ! actions.isTicked ("session.launchCell"), "no panel");
+            there = &panel;
+            expect (actions.run ("session.addScene"));
+            expectEquals (ran, juce::String ("shown scene"));
+            expect (! actions.isTicked ("session.addScene") && actions.isTicked ("session.launchCell"));
+            expect (! actions.isEnabled ("session.launchCell") && ! actions.isEnabled ("session.stopTrack"));
+            can = true;
+            expect (actions.isEnabled ("session.launchCell"));
+        }
+
         beginTest ("A disabled handler doesn't run; ticks and names come from the handler; runs are remembered, newest first");
         {
             wwd::ActionScope app;

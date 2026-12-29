@@ -279,6 +279,11 @@ public:
             steps->push_back ([this, id] { dockHost.showPanel (id); });
         steps->push_back ([this] { openSettings(); });
         steps->push_back ([this] { actions.run ("view.palette"); });
+        steps->push_back ([this]   // every row of the palette, not only the ones in sight
+        {
+            for (const auto& a : wwd::allActions())
+                juce::ignoreUnused (actions.isEnabled (a.id, nullptr), actions.isTicked (a.id, nullptr), actions.nameOf (a.id, nullptr));
+        });
         steps->push_back ([this, onShown]
         {
             palette.close();
@@ -916,12 +921,8 @@ private:
             }, [selectedTrack, kind = of] { return selectedTrack() != nullptr && wwd::canHaveSource (*selectedTrack(), kind); });
         // The Devices panel's own, from any panel: on the device, rack or source outlined there.
         for (const auto& one : wwd::DevicePanel::everywhere())
-        {
-            const auto handler = [this, id = juce::String (one.id)] { return session != nullptr ? session->devicePanel.handlerFor (id) : nullptr; };
-            a.handle (one.id, [this, handler, opens = one.opens] { if (opens) dockHost.showPanel ("devices"); handler()->run(); },
-                      [handler] { const auto* h = handler(); return h != nullptr && (h->enabled == nullptr || h->enabled()); },
-                      [handler] { const auto* h = handler(); return h != nullptr && h->ticked != nullptr && h->ticked(); });
-        }
+            a.forward (one.id, [this] { return session != nullptr ? &session->devicePanel : nullptr; },
+                       [this, opens = one.opens] { if (opens) dockHost.showPanel ("devices"); });
         a.handle ("automation.learn", [this]
         {
             auto& learn = session->song.getControlLearn();
@@ -1024,8 +1025,7 @@ private:
         for (int i = 1; i <= 8; ++i)
             a.handle ("session.launchScene" + juce::String (i), [edit, i] { wwd::launchScene (edit(), i - 1); });
         for (auto* id : { "session.launchCell", "session.recordCell", "session.launchScene", "session.stopTrack", "session.addScene", "session.duplicateScene", "session.deleteScene" })
-            a.handle (id, [this, id] { session->grid.handlerFor (id)->run(); },
-                      [this, id] { return session != nullptr && session->grid.handlerFor (id)->enabled(); });
+            a.forward (id, [this] { return session != nullptr ? &session->grid : nullptr; });
         a.handle ("transport.play", [this] { session->transport.togglePlay(); });
         a.handle ("transport.goToStart", [this] { session->transport.jumpTo ({}); });
         a.handle ("transport.record", [this] { session->transport.toggleRecord(); });

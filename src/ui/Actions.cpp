@@ -312,6 +312,18 @@ const ActionHandler* ActionScope::handlerFor (const juce::String& id) const
     return it != handlers.end() ? &it->second : nullptr;
 }
 
+void ActionScope::forward (const juce::String& id, std::function<const ActionScope*()> to, std::function<void()> first)
+{
+    const auto there = [id, to = std::move (to)]
+    {
+        const auto* scope = to();
+        return scope != nullptr ? scope->handlerFor (id) : nullptr;
+    };
+    handle (id, [there, first = std::move (first)] { if (first != nullptr) first(); there()->run(); },
+            [there] { const auto* h = there(); return h != nullptr && (h->enabled == nullptr || h->enabled()); },
+            [there] { const auto* h = there(); return h != nullptr && h->ticked != nullptr && h->ticked(); });
+}
+
 const ActionHandler* Actions::handlerFor (const juce::String& id, ActionScope* in) const
 {
     if (in != nullptr)

@@ -184,7 +184,7 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
 Fix these before going on with section 6. Reproduce each first; if it turns out to be how the app is meant to work and he used it another way, say so and file the confusion instead. Each is written up in full where named; mark it *(built, to playtest)* there.
 
 **P1, costliest first** (one commit and test each):
-1. Command palette crash (below; cause known).
+1. *(built 2026-12-29, to playtest)* Command palette crash (below).
 2. *Punch over existing audio leaves a hole* (10-daily-driver.md).
 3. *Recording with Loop on, and pickups* (10-daily-driver.md).
 
@@ -197,7 +197,7 @@ Fix these before going on with section 6. Reproduce each first; if it turns out 
 
 Everything else he noted that day (variations, the Audio panel, modulation targets, collapsing devices, the Session view, moving the playhead) is design work: it stays in its milestone.
 
-**Crash in the command palette (Stephen, 2026-12-27; cause found by reading the code, not yet fixed).** Fix it before the notes above.
+**Crash in the command palette (Stephen, 2026-12-27; cause found by reading the code).** *(Built 2026-12-29, to playtest: `ActionScope::forward` asks for the Session grid's and the Devices panel's actions in one way, where no check means yes; `--check-start` now asks about every action in the list.)*
 - Seen twice on the Mac, scrolling the palette: `libc++abi: terminating due to uncaught exception of type std::__1::bad_function_call`.
 - Cause: `src/Main.cpp`, the loop that forwards the Session grid's actions, calls `session->grid.handlerFor (id)->enabled()` directly. `session.addScene` is registered with no check (`SessionView.cpp`), so that call is to an empty function. It happens when its row is drawn and the Session grid doesn't have the keys. Not particular to the Mac or to a theme.
 - Fix: ask through `actions.isEnabled (id, &session->grid)`, where no check already means yes.

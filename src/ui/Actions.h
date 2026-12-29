@@ -34,6 +34,9 @@ public:
     ActionHandler& handle (const juce::String& id, std::function<void()> run, std::function<bool()> enabled = nullptr,
                            std::function<bool()> ticked = nullptr);
     const ActionHandler* handlerFor (const juce::String& id) const;
+    /** Handles `id` here by asking `to`, which may be null for now: what another place does, reachable from here too.
+        `first` runs before it (showing its panel). */
+    void forward (const juce::String& id, std::function<const ActionScope*()> to, std::function<void()> first = nullptr);
 
 private:
     std::map<juce::String, ActionHandler> handlers;
