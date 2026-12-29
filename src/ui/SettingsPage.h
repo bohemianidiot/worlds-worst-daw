@@ -26,6 +26,9 @@ public:
     /** What typing `text` finds; with `changed`, only what isn't at its default. */
     void find (const juce::String& text, bool changed);
 
+    /** Appearance's button: the Look panel beside the song instead of here. */
+    std::function<void()> onLookBeside;
+
     void resized() override;
     void lookAndFeelChanged() override;
 

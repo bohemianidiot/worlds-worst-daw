@@ -10,7 +10,7 @@ let softness = 100%  control "Softness" 0%..150%     // how far the shadows spre
 accent: #2A2C31
 background: #E3E4E8
 corners: 16
-text.font: "Segoe UI, Inter"
+text.font: "Varela Round"
 gap: 16
 text.color: #2A2C31
 text.quiet: #5E626B

@@ -36,6 +36,32 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     };
     const auto shoot = [imageOf, write] (const juce::String& name, juce::Component& c) { write (name, imageOf (c).first); };
 
+    // The popover a button opens (by the button's title), shot at once: it closes by itself when the app isn't in front.
+    const auto shootPopover = [this, shoot] (const juce::String& name, const juce::String& button)
+    {
+        const std::function<juce::Button* (juce::Component&)> find = [&] (juce::Component& in) -> juce::Button*
+        {
+            for (auto* c : in.getChildren())
+                if (c->isShowing())
+                {
+                    if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getTitle() == button)
+                        return b;
+                    if (auto* b = find (*c))
+                        return b;
+                }
+            return nullptr;
+        };
+        auto* b = find (*getTopLevelComponent());
+        if (b == nullptr || b->onClick == nullptr)
+            return;
+        b->onClick();
+        if (auto* open = juce::ModalComponentManager::getInstance()->getModalComponent (0))
+        {
+            shoot (name, *open);
+            open->exitModalState (0);
+        }
+    };
+
     // One step after another, each shown for a second before its shot (shadows and glows reach their host a frame
     // after a control changes), so a slow frame can't swap a view under a shot.
     auto steps = std::make_shared<std::vector<std::function<void()>>>();
@@ -684,6 +710,16 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot] { shoot ("look-adjust", *getTopLevelComponent()); });
     add ([this]
     {
+        for (const auto* key : { "corners", "depth", "text.font" })
+            look.unfold (key, true);
+    });
+    add ([this, shoot] { shoot ("look-unfolded", *getTopLevelComponent()); });
+    add ([shootPopover] { shootPopover ("look-fonts", "Font"); });
+    add ([shootPopover] { shootPopover ("transport-rest", "More of the transport"); });
+    add ([this]
+    {
+        for (const auto* key : { "corners", "depth", "text.font" })
+            look.unfold (key, false);
         dockHost.closePanel ("look");
         dockHost.showPanel ("routing");
     });

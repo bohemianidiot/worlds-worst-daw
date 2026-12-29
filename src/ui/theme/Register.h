@@ -23,6 +23,7 @@ struct Setting
     Tier tier = Tier::fine;
     const char* path = nullptr;      // where it lands: a path in a resolved theme, or in the thing's element ("./fill")
     int cost = 0;                    // drawing cost, 0 to 3, when it's on
+    const char* more = nullptr;      // what it opens on Adjust: "Titles=text.titles|Lists=text.lists"
 };
 
 /** Something a theme can style. A thing follows its parent until it's told otherwise. */

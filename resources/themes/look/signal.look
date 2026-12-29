@@ -8,7 +8,7 @@ corners: 24
 gap: 8
 text.color: #F7F7F5
 text.quiet: #A9A9A6
-text.numbers: "Bahnschrift, Inter"
+text.font: "Space Grotesk"
 tracks: #C6FF3D, #FFD60A, #FF6A1A, #FF5C80, #B57BFF
 text.faint: #7A7A77
 text.off: text.faint@60%

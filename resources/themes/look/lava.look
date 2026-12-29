@@ -16,7 +16,7 @@ background: #08070B
 corners: 18
 glass: 32%
 movement: 40%
-text.font: "Segoe UI, Inter"
+text.font: "Space Grotesk"
 gap: 12
 text.color: #F6F2FA
 text.quiet: #C4BDD0

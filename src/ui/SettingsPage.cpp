@@ -387,9 +387,14 @@ class SettingsPage::Appearance final : public juce::Component
 public:
     Appearance (AppPropertyStorage& s, ThemeManager& themes) : rows (s, { &settings::uiScale, &settings::effects }), look (themes, true)
     {
+        beside.setTooltip ("Opens these beside the song, so you see each change on it");
+        beside.onClick = [this] { if (onBeside != nullptr) onBeside(); };
         addAndMakeVisible (rows);
+        addAndMakeVisible (beside);
         addAndMakeVisible (look);
     }
+
+    std::function<void()> onBeside;
 
     void resized() override
     {
@@ -397,6 +402,8 @@ public:
         const auto padding = settingsCardPadding (t);
         auto area = getLocalBounds().reduced (t.space.m, 0).withTrimmedTop (t.space.m);
         rows.setBounds (area.removeFromTop (rows.heightFor (area.getWidth() - 2 * padding) + 2 * padding).reduced (padding));
+        area.removeFromTop (t.space.m);
+        beside.setBounds (area.removeFromTop (t.size.row).withWidth (std::min (area.getWidth(), ThemeText::fitWidth (t, TextStyle::button, beside.getButtonText()))));
         area.removeFromTop (t.space.m);
         look.setBounds (area);
     }
@@ -406,6 +413,7 @@ public:
 
 private:
     SettingRows rows;
+    juce::TextButton beside { "Open beside the song" };
     LookPage look;
 };
 
@@ -445,6 +453,7 @@ SettingsPage::SettingsPage (juce::AudioDeviceManager& dm, AppPropertyStorage& s,
     };
     for (auto* c : std::initializer_list<juce::Component*> { &search, &resetAll, &changedOnly, &list, &view, &yours, &listEdge })
         addAndMakeVisible (c);
+    appearance->onBeside = [this] { if (onLookBeside != nullptr) onLookBeside(); };
     addChildComponent (*appearance);
     addChildComponent (keys);
     countChanged();

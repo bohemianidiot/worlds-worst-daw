@@ -9,7 +9,7 @@ accent: #FF5B14
 background: #BFBBB3
 corners: 6
 text.size: 91.7%
-text.font: "Arial"
+text.font: "Barlow"
 gap: 6
 text.color: #262624
 text.quiet: #55524C

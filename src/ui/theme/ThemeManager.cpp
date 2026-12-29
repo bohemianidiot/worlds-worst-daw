@@ -11,7 +11,6 @@ ThemeManager::ThemeManager (AppPropertyStorage& s)
       trialLock ("WorldsWorstDAW-trial-" + juce::String::toHexString (s.getAppPrefsFolder().getFullPathName().hashCode64()))
 {
     juce::Desktop::getInstance().setGlobalScaleFactor (getUiScale());
-    fonts::registerBundled();   // before the font migration looks fonts up (graphiteFile registers them too, for tests)
     for (const auto& file : getFontsFolder().findChildFiles (juce::File::findFiles, false, "*.ttf;*.otf;*.woff;*.woff2"))
         fonts::registerFile (file);
     loadColourLibrary();
@@ -41,7 +40,6 @@ ThemeManager::~ThemeManager()
 
 ThemeFile ThemeManager::graphiteFile()
 {
-    fonts::registerBundled();
     return { shippedName, juce::JSON::parse (juce::String::fromUTF8 (BinaryData::graphite_json, BinaryData::graphite_jsonSize)), true };
 }
 
@@ -71,7 +69,6 @@ bool ThemeManager::isOwn (const juce::String& theme) const
 
 ResolvedTheme ThemeManager::graphite()
 {
-    fonts::registerBundled();
     const auto painted = look::paint (look::Look ({ look::shipped().front() }));
     return resolveMerged (painted.window, painted.zones);
 }

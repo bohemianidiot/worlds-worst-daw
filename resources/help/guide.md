@@ -158,10 +158,11 @@ One strip per track, and Main (everything together) on the right.
 - A setting you've changed has a coloured bar at its left, and Reset puts it back. "Changed", beside the search, lists only those, with "Reset all". Your audio device, plugins, sample folders, theme, shortcuts and workspaces stay when you reset.
 
 ## Look: themes and colours {look}
-{view.look} opens the Look panel beside your song, so you see what you change. It always looks plain itself, so you can find your way back from anything. The same page is in Settings, under Appearance.
+{view.look} opens the Look panel beside your song, so you see what you change. It always looks plain itself, so you can find your way back from anything. The same page is in Settings, under Appearance; "Open beside the song" there brings it out here.
 
 - Themes has a picture of each theme: click one to wear it. Dark, Light and System at the top choose the mode; a theme made for the other mode is turned over.
-- Adjust has ten controls for everything at once: colours, corners, depth, glass, movement, text and spacing. Some themes add sliders of their own underneath, like Heat in Lava.
+- Adjust has ten controls for everything at once: colours, corners, depth, glass, movement, text and spacing. Some themes add sliders of their own underneath, like Heat in Lava. Click the name of Corners, Depth or Font to open what's behind it, such as a font for titles only.
+- Font opens a list of every font you have, each name drawn in itself. The ones under "With the app" look the same on every computer. Click to try one; click outside to close. "Load a font file..." adds one of your own.
 - A dot beside a name means you've changed it, and the arrow at its right puts the theme's own back. Double-click a number to type one.
 - Your changes stay with each theme, also after you close the app, until you press "Drop changes". "Save as..." makes a theme of your own from what you see, and "Save" puts later changes into it.
 - "Undo" steps back through the look, one step for a whole drag. {edit.undo} does the same while you're in this panel, and never touches your song there. (In Settings, use the button: there {edit.undo} is the song's.)

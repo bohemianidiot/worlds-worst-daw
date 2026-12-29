@@ -1088,6 +1088,11 @@ private:
         {
             showGuide (! dockHost.isShowing ("guide"));
         }, nullptr, [this] { return dockHost.isOpen ("guide"); });
+        settings.onLookBeside = [this]
+        {
+            dockHost.closePanel ("settings");
+            dockHost.showPanel ("look", wwd::DockSide::right);
+        };
         a.handle ("view.look", [this] { dockHost.isShowing ("look") ? dockHost.closePanel ("look") : dockHost.showPanel ("look", wwd::DockSide::right); }, nullptr,
                   [this] { return dockHost.isOpen ("look"); });
         const auto next = [this] (int step)

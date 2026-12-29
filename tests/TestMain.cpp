@@ -21,7 +21,6 @@ class ConsoleRunner final : public juce::UnitTestRunner
 int main (int argc, char* argv[])
 {
     const juce::ScopedJuceInitialiser_GUI juceInit;  // message thread for timers and the Tracktion Engine
-    wwd::fonts::registerBundled();                   // as the app at launch, so no test relies on another having done it
     if (const auto plugin = juce::ArgumentList (argc, argv).getValueForOption ("--plugin"); plugin.isNotEmpty())
         return checkPluginFile (juce::File (plugin));
     if (const auto song = juce::ArgumentList (argc, argv).getValueForOption ("--jam"); song.isNotEmpty())

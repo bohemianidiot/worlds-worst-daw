@@ -64,13 +64,17 @@ One panel, **Look**, docked like any other (View ▸ Look; DRAFT: right side, 37
 
 **As built (6.1):** `src/ui/LookPage`, Themes and Adjust; `ThemeManager` opens `.look` files and keeps your changes. Where it differs, or waits:
 - **Everything, *Pick a part* and *Style…* come with 6.2.** Until then a right-click has no *Style…* item: the old page could only edit JSON, so its three tabs went now, not in 6.2. What it changed in one part can meanwhile be written in the theme's file, such as letters instead of icons on the track buttons (`icon.letters: yes`).
-- ***Start a new one* and *Open the folder*** stand under the pictures; *Install a theme…* takes the folder's place with 6.4. *Delete* shows for a theme of your own. *Load a font file…* is at the foot of the font list.
+- ***Start a new one* and *Open the folder*** stand under the pictures; *Install a theme…* takes the folder's place with 6.4. *Delete* shows for a theme of your own. *Load a font file…* is at the foot of the font list (*Fonts*).
 - **The mode belongs to each theme's changes,** but isn't one: it doesn't count as "changed", stays when you drop changes, and isn't written into a theme you save.
 - **The drawing cost is worked out from what the theme asks for** (a moving background, glass, effects, shadows, glow), not measured: a measured word would jump about as you play.
 - **Readability is said, not fixed:** the old *Fix* wrote JSON over the theme. The foot names the panel and the ratio.
 - **A change is worked out for the window and all eleven panels in about 32 ms** (optimised build, 2026-12-27; 100 before copies stopped going through JSON text), so a slider moves about 30 times a second. A thread for each panel was slower.
 - **Old `.json` themes are read as lines in memory.** *Save* writes a `.look` beside the `.json`, which stays and is then left out of the list.
 - **The panel is a zone of its own** (`Zone::look`), Graphite without effects in the mode you're in. In Settings it sits on a card of its own.
+
+- **Three rows of Adjust unfold in place** (Stephen, 2026-12-27: the ten were "maybe overly simplified"): *Corners* into panels, cards and buttons; *Depth* into the shape of the same three and where the light comes from; *Font* into titles, lists, buttons and numbers. Closed, it's still ten rows. What a row opens is its `more` in the register, and which are open is remembered.
+- **Beside the page** (compared at one size in Graphite, Porcelain and Lava, 2026-12-29): joined choices with the chosen one filled, handles on the sliders, an arrow on lists, the same row height. **Still different, on purpose:** the panel is drawn in Graphite's own colours, light with a light theme, so its accent is teal, not the page's blue; words sit on the containers' word line, 8 px in from the boxes, where the page has one line; the accent you have is a square like the others; *Movement* says in words why it's off; *Save as…* also works with nothing changed, which makes a copy; "changed" stands beside a theme's name in small letters.
+- **Settings, Appearance, *Open beside the song*** closes Settings and docks the panel.
 
 It is **always drawn plain** (Graphite's colours, dark or light with the mode, no effects), so a theme that went wrong can't hide its own repair. Menus stay plain too (decisions.md 2026-12-03).
 
@@ -110,6 +114,13 @@ How today's were counted (AppearancePage.cpp, 2026-12-26): 77 rows in `buildSett
 - **Undo** steps through changes to the look, one step for a drag. Ctrl+Z does it while the Look panel has the focus; it is never mixed with the song's undo.
 - **Your changes stay until you save or drop them,** for each theme, and now across restarts too (kept in `changes/<theme>.look`). Themes that come with the app are never written to.
 - **Save as…** makes a theme of your own from the theme and your changes. **Save** puts changes into a theme that is yours.
+
+### Fonts
+Decided 2026-12-27 (decisions.md); which ones, and which theme has which, is DRAFT.
+- **Eleven families come with the app,** all under the Open Font License, unchanged from their makers, each with its `OFL.txt` beside it in `resources/fonts/` (Git LFS): Atkinson Hyperlegible, Barlow, Chakra Petch, IBM Plex Mono, IBM Plex Sans, Inter, JetBrains Mono, Space Grotesk, Varela Round, VT323, Zilla Slab. Varela Round and VT323 have one weight, so their headings aren't stronger.
+- **The themes' own:** Graphite IBM Plex Sans and Plex Mono; Calm Atkinson Hyperlegible; Console 70 Barlow; Lava and Signal Space Grotesk; Orbit Chakra Petch; Porcelain Varela Round; Terminal IBM Plex Mono. None needs a font of Windows' any more, so they look the same on the Mac.
+- **The list** (`src/ui/FontList`) is a popover beside the row: every font there is, each name in itself, with a search. *With the app*, *Loaded by you*, *Only on this computer* (a song or theme on another computer won't have those). A click tries a font and leaves the list open; closing it makes one step for Undo. *Load a font file…* copies the file into the fonts folder.
+- **Later:** Google Fonts from inside the app.
 
 ### The code
 **Code** opens beside the Look panel: *Your changes* (editable) and the theme itself (read-only if it came with the app). It is live both ways: a control writes its line and the line lights up; a line you type moves the control. Any editor works too: files reload when saved.
@@ -328,7 +339,7 @@ Drawing never waits on or locks the audio thread. The audio load it steps down f
 - Hiding parts, live signals, placed visualisers (14.5).
 - Pictures in themes. Asked of Stephen below; the format could take `picture("file.png")` as a background only.
 - A place to browse other people's themes. Files are enough for two users.
-- Downloading Google fonts: still waits for his OK.
+- Browsing and downloading Google Fonts from inside the app: wanted, a later step (decisions.md 2026-12-27).
 - Why Lava crashed on the Mac.
 
 ## Tests
@@ -362,7 +373,7 @@ Each is a commit that leaves the app working.
 - [x] 5.5 **Keeping up,** with the crash marker (built 2026-12-26). Lava idles at 5 to 7 % of a core, so it keeps moving.
 
 **Session 6**
-- [x] 6.1 **The Look panel** (built 2026-12-27)**:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts.
+- [x] 6.1 **The Look panel** (built 2026-12-27)**:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts. Stephen's five notes on it, 2026-12-29: rows that unfold, fonts, drawn as the page is, the button in Settings, roomier card headers.
 - [ ] 6.2 **Everything:** search, *Pick a part*, the inspector, and *Style…* back in right-click menus (`styleMenu::open` has no owner until then).
 - [ ] 6.3 **Code:** live editor, problems, completion, the reference.
 - [ ] 6.4 **Packs.**

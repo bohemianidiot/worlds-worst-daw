@@ -176,8 +176,7 @@ private:
         number ("bloom", a.post.bloom, b.post.bloom);
         number ("cables", (float) a.cables.style, (float) b.cables.style);
         if (a.trackPalette != b.trackPalette) out.add ("track colours");
-        if (a.type.fonts.ui.name != b.type.fonts.ui.name) out.add ("font");
-        if (a.type.fonts.readout.name != b.type.fonts.readout.name) out.add ("font for numbers");
+        // Not the fonts: they've been chosen anew since (graphics.md "Fonts").
         return out;
     }
 };
@@ -193,6 +192,27 @@ public:
 
     void runTest() override
     {
+        beginTest ("Every font that comes with the app can be read, under the name themes use, and has its licence beside it");
+        for (const auto& name : wwd::fonts::choices().bundled)
+        {
+            const auto family = wwd::fonts::find (name);
+            expect (family.has_value() && family->regular != nullptr && family->strong != nullptr, name);
+            if (family.has_value() && family->regular != nullptr)
+                expect (family->regular->getName().startsWith (name), name + ", not " + family->regular->getName());
+            expect (juce::File (WWD_SOURCE_DIR).getSiblingFile ("resources/fonts/" + name.removeCharacters (" ") + "/OFL.txt").existsAsFile(), name);
+        }
+
+        beginTest ("What a row of Adjust opens is rows of the register");
+        int behind = 0;
+        for (const auto& s : windowSettings())
+            if (s.more != nullptr)
+                for (const auto& one : juce::StringArray::fromTokens (s.more, "|", {}))
+                {
+                    expect (findRow (one.fromFirstOccurrenceOf ("=", false, false)) != nullptr && one.indexOfChar ('=') > 0, one);
+                    ++behind;
+                }
+        expectEquals (behind, 11);
+
         beginTest ("The register: every setting has a plain name, a range and a place of its own");
         std::set<juce::String> keys;
         const auto graphite = look ({});

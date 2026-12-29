@@ -19,11 +19,19 @@ struct Bundled
     const char* strongFile;
 };
 
-// The files under resources/fonts (see docs/systems/theme.md, "Fonts").
+// The files under resources/fonts, each family beside its licence (graphics.md "Fonts"). Which ones is DRAFT.
 const Bundled bundled[] = {
+    { "Atkinson Hyperlegible", "AtkinsonHyperlegibleRegular_ttf", "AtkinsonHyperlegibleBold_ttf" },
+    { "Barlow",                "BarlowRegular_ttf",               "BarlowMedium_ttf" },
+    { "Chakra Petch",          "ChakraPetchRegular_ttf",          "ChakraPetchMedium_ttf" },
+    { "IBM Plex Mono",         "IBMPlexMonoRegular_ttf",          "IBMPlexMonoMedium_ttf" },
+    { "IBM Plex Sans",         "IBMPlexSansRegular_ttf",          "IBMPlexSansMedium_ttf" },
     { "Inter",                 "InterRegular_ttf",                "InterMedium_ttf" },
     { "JetBrains Mono",        "JetBrainsMonoRegular_ttf",        "JetBrainsMonoMedium_ttf" },
-    { "Atkinson Hyperlegible", "AtkinsonHyperlegibleRegular_ttf", "AtkinsonHyperlegibleBold_ttf" },
+    { "Space Grotesk",         "SpaceGroteskRegular_ttf",         "SpaceGroteskMedium_ttf" },
+    { "Varela Round",          "VarelaRoundRegular_ttf",          "VarelaRoundRegular_ttf" },   // one weight
+    { "VT323",                 "VT323Regular_ttf",                "VT323Regular_ttf" },
+    { "Zilla Slab",            "ZillaSlabRegular_ttf",            "ZillaSlabMedium_ttf" },
 };
 
 std::vector<FontFamily>& registered()
@@ -47,13 +55,10 @@ juce::Typeface::Ptr load (const char* resourceName)
 }
 } // namespace
 
-void registerBundled()
+const juce::StringArray& installedNames()
 {
-    if (! registered().empty())
-        return;
-
-    for (const auto& b : bundled)
-        registered().push_back ({ b.name, load (b.regularFile), load (b.strongFile) });
+    static const auto names = juce::Font::findAllTypefaceNames();
+    return names;
 }
 
 std::optional<FontFamily> find (const juce::String& name)
@@ -62,13 +67,17 @@ std::optional<FontFamily> find (const juce::String& name)
         if (family.name == name)
             return family;
 
-    static const auto installed = juce::Font::findAllTypefaceNames();
-    if (! installed.contains (name))
+    for (const auto& b : bundled)   // read the first time it's asked for
+        if (name == b.name)
+            return registered().emplace_back (FontFamily { b.name, load (b.regularFile), load (b.strongFile) });
+
+    if (! installedNames().contains (name))
         return std::nullopt;
 
     const auto typeface = [&] (int style) { return juce::Font (juce::FontOptions (name, 12.0f, style)).getTypefacePtr(); };
     return FontFamily { name, typeface (juce::Font::plain), typeface (juce::Font::bold) };
 }
+
 void clear()
 {
     registered().clear();
@@ -84,25 +93,24 @@ juce::String registerFile (const juce::File& file)
     if (typeface == nullptr || typeface->getName().isEmpty())
         return {};
     const auto name = typeface->getName();
+    if (std::any_of (std::begin (bundled), std::end (bundled), [&] (const auto& b) { return name == b.name; }))
+        return name;   // the app's own has both weights
     if (! std::any_of (registered().begin(), registered().end(), [&] (const auto& f) { return f.name == name; }))
         registered().push_back ({ name, typeface, typeface });
     loadedFiles().addIfNotAlreadyThere (name);
     return name;
 }
 
-juce::StringArray stockNames()
+Choices choices()
 {
-    int size = 0;
-    const auto* data = BinaryData::getNamedResource ("fonts_json", size);
-    juce::StringArray names;
-    if (data != nullptr)
-        if (const auto* list = juce::JSON::parse (juce::String::fromUTF8 (data, size))["fonts"].getArray())
-            for (const auto& f : *list)
-                if (find (f["name"].toString()).has_value())
-                    names.add (f["name"].toString());
-    for (const auto& name : loadedFiles())
-        names.addIfNotAlreadyThere (name);
-    return names;
+    Choices c;
+    for (const auto& b : bundled)
+        c.bundled.add (b.name);
+    c.loaded = loadedFiles();
+    for (const auto& name : installedNames())
+        if (! name.startsWithChar ('@') && ! c.bundled.contains (name) && ! c.loaded.contains (name))   // @: turned for vertical text
+            c.installed.add (name);
+    return c;
 }
 
 } // namespace fonts

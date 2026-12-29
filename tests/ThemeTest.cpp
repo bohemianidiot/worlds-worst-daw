@@ -46,7 +46,7 @@ public:
         const auto resolved = wwd::ThemeManager::graphite();
         expectEquals (resolved.problems.joinIntoString (", "), juce::String());
         expectEquals (resolved.theme.name, juce::String ("Graphite"));
-        expectEquals (resolved.theme.type.fonts.ui.name, juce::String ("Inter"));
+        expectEquals (resolved.theme.type.fonts.ui.name, juce::String ("IBM Plex Sans"));
         expect (resolved.theme.type.fonts.readout.regular != nullptr && resolved.theme.type.fonts.readout.strong != nullptr);
         expect (resolved.theme.roles.accent == juce::Colour (0xff3fc1c9));   // via the palette entry "accent"
 

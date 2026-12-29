@@ -10,6 +10,7 @@ accent: #ECEAE3
 background: #050607
 corners: 0
 text.size: 91.7%
+text.font: "Chakra Petch"
 gap: 12
 text.color: #ECEAE3
 text.quiet: #9A9B98

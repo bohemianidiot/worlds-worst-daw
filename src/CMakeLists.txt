@@ -78,6 +78,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Transport.cpp
     engine/UtilityPlugin.cpp
     ui/Actions.cpp
+    ui/FontList.cpp
     ui/LookPage.cpp
     ui/ColourPicker.cpp
     ui/CommandPalette.cpp

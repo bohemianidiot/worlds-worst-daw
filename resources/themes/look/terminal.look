@@ -8,11 +8,11 @@ let red = #FF4A3A
 accent: #39FF7A
 background: #8D9399
 corners: 0
-text.font: "Consolas, JetBrains Mono"
+text.font: "IBM Plex Mono"
 gap: 4
 text.color: #121416
 text.quiet: #2F3438
-text.numbers: "Consolas, JetBrains Mono"
+text.numbers: "IBM Plex Mono"
 tracks: #2BC45E, #FFB000, #3A8DFF, #FF4A3A, #C4C8CC
 text.faint: #40464C
 text.off: text.faint@60%

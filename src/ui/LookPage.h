@@ -25,6 +25,8 @@ public:
 
     void show (Tab);
     void saveAs();
+    /** Opens or folds a row of Adjust that has more behind it, by its key ("corners"). */
+    void unfold (const juce::String& key, bool open);
 
     juce::Point<int> minimumContent() const override;
     void paint (juce::Graphics&) override;
@@ -38,10 +40,11 @@ private:
     class Gallery;
     class Adjust;
     class ThemeCard;
+    class Segments;
 
     ThemeManager& themes;
     const bool framed;
-    juce::TextButton themesTab { "Themes" }, adjustTab { "Adjust" };
+    std::unique_ptr<Segments> tabs;
     juce::Viewport view;
     std::unique_ptr<Gallery> gallery;
     std::unique_ptr<Adjust> adjust;

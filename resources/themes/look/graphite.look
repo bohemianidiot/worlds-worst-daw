@@ -9,8 +9,8 @@ depth: 100%
 glass: 0%
 movement: 0%
 text.size: 100%
-text.font: "Inter"
-text.numbers: "JetBrains Mono"
+text.font: "IBM Plex Sans"
+text.numbers: "IBM Plex Mono"
 text.titles: auto
 text.lists: auto
 text.buttons: auto
