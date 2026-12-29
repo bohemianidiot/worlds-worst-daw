@@ -1,6 +1,6 @@
 # Tools in every window that needs them
 
-Status: **DRAFT, steps 1 to 5 of 6 built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
+Status: **DRAFT, built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
 
 ## Purpose
 The Notes panel has a set of tools; no other window has any. In the Arrangement everything is a gesture of the pointer, a key or a right-click, and three common edits have no gesture at all: marking a stretch of time *inside* a clip, sliding what a clip plays without moving it, and stretching a clip by its edge. Stephen asked for tools wherever they're needed, the Arrangement first (2026-12-24).
@@ -51,9 +51,11 @@ The row sits in the corner above the track headers, on the bar-number line, with
 ### Audio
 | Tool | Key | What it does |
 |---|---|---|
-| **Pointer** | V | Moves warp markers; drag on the sound selects a stretch |
-| **Marker** | B | A click puts a warp marker, on a hit if one's near; click one to remove it. Double-click with the Pointer still does both |
-| **Split** | C | Cuts the clip there, in the song. Held: *Slice at hits*, *at markers*, *every step* (today's actions) |
+| **Pointer** | V | *(built)* Moves warp markers; drag on the sound selects that stretch of the song on its track, as the Range tool does, so Delete, Copy and Loop work on it. A click lets it go. Not for a Session cell, which has no place in the song |
+| **Marker** | W | *(built)* A click puts a warp marker, on a hit if one's near, and a drag on from there moves it in the same step; click one to remove it. Double-click with the Pointer still does both. W for warp (DRAFT): B, planned first, is the Notes panel's Pitch line, and a letter is one tool in every window |
+| **Split** | C | *(built)* Cuts the clip there, in the song, on the grid (Alt for free); the panel stays on the first half. The pointer is a barred circle where it can't: a cell, a frozen track, outside what the clip plays. Held: *Slice at hits*, *at markers*, *every beat, 1/8 or 1/16* (today's actions) |
+
+The row is along the top of the panel, with the clip's name at its right.
 
 ### Notes
 Unchanged but for coming from the shared row.
@@ -90,4 +92,4 @@ Clip gain drawn as a line (22.8); a Bend tool for pitch in audio; number keys fo
 3. *(built 2026-12-29)* Clip mute and its tool; Join.
 4. *(built 2026-12-29)* Draw, with the pens on automation lanes; Erase on lanes.
 5. *(built 2026-12-29)* Slip and Stretch, the variants on a held button, and time in a clip's upper half.
-6. Audio.
+6. *(built 2026-12-29)* Audio.

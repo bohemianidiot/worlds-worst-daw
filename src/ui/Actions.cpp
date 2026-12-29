@@ -126,6 +126,7 @@ std::vector<ActionInfo> makeList()
         { "notes.splitTool", "Split tool", "Tools", "A line shows where a click cuts a clip or a note in two", { key ('c') } },
         { "tool.mute", "Mute tool", "Tools", "Click or drag across clips to silence them, or to bring them back", { key ('t') } },
         { "notes.eraseTool", "Erase tool", "Tools", "Click or drag across clips or notes to delete them", { key ('e') } },
+        { "tool.marker", "Marker tool", "Tools", "Pins a moment of a sound with a warp marker, to pull it onto the beat", { key ('w') } },
         { "notes.lineTool", "Pitch line tool", "Tools", "Bends a note's pitch along a line", { key ('b') } },
 
         { "notes.quantizeInput", "Quantize while recording", "Notes", "Recorded notes land on the grid", {} },

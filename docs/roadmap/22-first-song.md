@@ -14,7 +14,7 @@ Walked through in the code by the `director` (2026-12-26); each gap below was fo
 
 ## Steps
 - [ ] 22.1 **A song is safe on two computers, and goes in and out whole** (away week, 1b). *All but stereo inputs, 2026-12-27.*
-- [ ] 22.2 **Tools:** one tool row, in the Arrangement, Audio and Notes ([tools.md](../systems/tools.md); away week, 7).
+- [x] 22.2 **Tools:** one tool row, in the Arrangement, Audio and Notes ([tools.md](../systems/tools.md); away week, 7).
 - [ ] 22.3 **One piece of song:** copying takes everything along (below; away week, 10).
 - [ ] 22.4 **The windows revisited** (below; away week, 10).
 - [ ] 22.5 **Workspaces** ([workspaces.md](../systems/workspaces.md); away week, 11).

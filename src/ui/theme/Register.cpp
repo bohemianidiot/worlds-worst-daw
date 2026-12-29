@@ -176,7 +176,7 @@ const std::vector<Thing>& things()
         { "card", "Cards", "all", true, {}, {}, "box section" },
         { "header", "Track headers", "card", true, { divider }, { "parts:header", "arrangement/header" }, "name" },
         { "head", "Session columns", "card", true, { divider }, { "arrangement/session/head" } },
-        { "tools", "Notes tools", "card", true, { divider }, { "arrangement/notes/tools" }, "pen" },
+        { "tools", "Tool rows", "card", true, { divider }, { "arrangement/notes/tools", "arrangement/audio/tools" }, "pen notes audio" },
         { "keyboard", "Piano keys' strip", "card", true, { divider }, { "arrangement/notes/keys" } },
         { "strip", "Mixer strips", "card", true, {}, { "mixer/strip" }, "channel" },
         { "device", "Devices' cards", "card", true, {}, { "devices/card" }, "plugin effect" },

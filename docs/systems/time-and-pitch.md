@@ -30,6 +30,7 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **The Audio panel**, a tab beside Notes, shows the audio clip last selected, large. Double-clicking an audio clip opens it. The ruler and grid are the song's, where the clip has them; what the clip doesn't play is dimmed; its hits are ticks under the ruler, found in the background.
 - **Properties** beside it (the shared shell, without Adjustments): Tool has Time and Pitch; Settings has the clip's name, colour, Repeat and Gain. Changes go to every selected audio clip.
 - Wheel scrolls, Ctrl+wheel zooms at the mouse, a click on the ruler moves the playhead (not for a cell).
+- **Tools** along the top (tools.md "Audio"): Pointer, Marker and Split.
 - Double-click makes a marker (on a transient if one is near); drag it to move that moment of the sound to a beat, on the grid (Alt for free); double-click one to remove it. The sound between markers stretches.
 - Markers turn Follow tempo on, and only count while it's on.
 - The sound beside a marker stretches or squeezes at most four times over.

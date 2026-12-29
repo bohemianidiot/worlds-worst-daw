@@ -843,6 +843,13 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot]
     {
         shoot ("audio", *getTopLevelComponent());
+        const auto& tools = session->audio.getTools();
+        tools.variantsOf (tools.items.back()).showMenuAsync ({});
+        if (auto* open = juce::ModalComponentManager::getInstance()->getModalComponent (0))   // what holding Split opens
+        {
+            shoot ("audio-held", *open);
+            juce::PopupMenu::dismissAllActiveMenus();
+        }
         dockHost.toggleMaximised ("audio");
     });
     add ([this, shoot] { shoot ("audio-docked", *getTopLevelComponent()); });

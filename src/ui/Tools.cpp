@@ -58,6 +58,10 @@ juce::Path toolIcon (Tool tool)
             p.startNewSubPath (0.26f, 0.77f); p.cubicTo (0.65f, 0.77f, 0.35f, 0.23f, 0.74f, 0.23f);
             p.addRectangle (0.74f, 0.14f, 0.18f, 0.18f);
             break;
+        case Tool::marker:    // a warp marker: its diamond over the line it pins
+            p.startNewSubPath (0.5f, 0.08f); p.lineTo (0.7f, 0.28f); p.lineTo (0.5f, 0.48f); p.lineTo (0.3f, 0.28f); p.closeSubPath();
+            p.startNewSubPath (0.5f, 0.48f); p.lineTo (0.5f, 0.92f);
+            break;
     }
     return p;
 }

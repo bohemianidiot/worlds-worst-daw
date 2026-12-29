@@ -71,6 +71,7 @@ std::vector<ElementInfo> build()
         { "arrangement/notes/portal/icon", "Properties icon button", Zone::arrangement, MaterialRole::raised, nullptr, "fill, outline, icon" },
         { "arrangement/notes/portal/modulation", "Modulated amount", Zone::arrangement, std::nullopt, "knobArc", "line, dot" },
         { "arrangement/notes/range", "Selection span", Zone::arrangement, std::nullopt, "selection", "zone, outline, stretch handles" },
+        { "arrangement/audio/tools", "Audio tools", Zone::arrangement, std::nullopt, "header", "fill, divider, buttons" },
         { "arrangement/audio/sound", "Sound up close", Zone::arrangement, std::nullopt, "clip", "lines" },
         { "arrangement/audio/marker", "Warp marker", Zone::arrangement, std::nullopt, "handle", "diamond, line, glow" },
         { "arrangement/automation", "Automation lane", Zone::arrangement, std::nullopt, "curve", "line, points, fill, glow" },

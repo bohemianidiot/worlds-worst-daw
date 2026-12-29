@@ -53,8 +53,10 @@ PortalDescription ArrangementView::describe()
 
     const auto action = [this] (const char* id, std::function<bool()> shown, const juce::String& name = {}) { return actionButton (actions, this, id, std::move (shown), name); };
     const auto hasEither = [hasTime, hasClips] { return hasTime() || hasClips(); };
+    auto upperHalf = settingRow (&storage, settings::upperHalfSelects, "arrangement.tool.upperHalfSelects");
+    upperHalf.label = "Upper half selects time";   // its name in Settings is too long here
     const PortalBlock pointer { .id = "pointer", .heading = [] { return juce::String ("Pointer tool"); },
-                                .rows = { settingRow (&storage, settings::upperHalfSelects, "arrangement.tool.upperHalfSelects") },
+                                .rows = { upperHalf },
                                 .shown = [this] { return tools.get() == Tool::pointer; } };
     const PortalBlock stretch { .id = "stretch", .heading = [] { return juce::String ("Stretch tool"); }, .rows = { clip.sound() },
                                 .shown = [this, hasClips]

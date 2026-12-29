@@ -80,7 +80,8 @@ Double-click an audio clip to see it large here, with its tempo and pitch in Pro
 - If a loop plays at half or double speed, its tempo was read wrong: press Half its tempo or Double its tempo, or type the right one.
 - Transpose moves the pitch in semitones and Fine in hundredths of one. The length stays the same.
 - Percussive keeps the snap of drums; Melodic is smoother on notes and voices.
-- To pull a hit onto the beat, double-click it to pin it with a warp marker, then drag the marker. The sound on each side stretches to fit. Double-click a marker to remove it. The small ticks show where hits start.
+- Tools are along the top. {notes.pointerTool}: drag on the sound to select that stretch of the song. {tool.marker}: click to pin a moment with a warp marker, click a marker to remove it. {notes.splitTool}: a click cuts the clip in the song; hold its button to slice the clip to a beat track.
+- To pull a hit onto the beat, pin it with a marker, then drag the marker. The sound on each side stretches to fit. With the Pointer, double-click adds or removes one. The small ticks show where hits start.
 - Its level, name, colour and Repeat are in the Settings tab of Properties.
 - The same settings are in the clip's right-click, under Time and pitch, and change every selected audio clip.
 

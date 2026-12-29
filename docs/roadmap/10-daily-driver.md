@@ -146,7 +146,7 @@ New (playtest fixes, 29 December): whether turning Loop on takes the selection o
 
 New (tools.md step 4, 29 December): how long a clip a click with Draw makes (a bar), and whether it opens as a double-click's does; whether the pen and its step are one choice for every window (they are) or each window's own.
 
-New (tools.md step 5, 29 December): whether Stretch takes a neighbour's room (it does) or stops at it, and moves the nearer end (it does) or only one you grab; whether a sound's fades stretch with it (no); whether the Pointer's button remembers the last of Slip and Stretch (no). Built as a setting: time in a clip's upper half.
+New (tools.md step 5, 29 December): whether Stretch takes a neighbour's room (it does) or stops at it, and moves the nearer end (it does) or only one you grab; whether a sound's fades stretch with it (no); whether the Pointer's button remembers the last of Slip and Stretch (no). Built as a setting: time in a clip's upper half. Step 6: whether a click with Marker takes the nearest hit (it does) or lands on the grid; how near a hit has to be.
 
 New (push 2, session J's reviews): whether the pass shown in the Notes panel follows the playhead or stays on the first; how many marks show at once before only the selected notes' do (300); how soon a turned source is heard (ten times a second); how far a new connection goes at first (+25%); whether a cell copied to the arrangement goes on in its own time, as a jam's does.
 

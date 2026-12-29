@@ -7,6 +7,7 @@
 #include "PropertiesBeside.h"
 #include "Selection.h"
 #include "StyleMenu.h"
+#include "Tools.h"
 #include <atomic>
 
 namespace wwd
@@ -52,6 +53,12 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool) override { tools.keysChanged(); return false; }
+    void focusLost (FocusChangeType) override { tools.stopBorrowing(); }
+
+    /** Its tools (tools.md "Audio"). */
+    ToolSet& getTools() { return tools; }
 
 private:
     te::Edit& edit;
@@ -59,6 +66,12 @@ private:
     SongWatcher& watcher;
     Actions& actions;
     juce::ScrollBar across { false };
+    ToolSet tools { *this, actions, {
+        { Tool::pointer, "notes.pointerTool", "Moves warp markers; drag on the sound to select a stretch of it in the song. Double-click adds or removes a marker" },
+        { Tool::marker, "tool.marker", "A click pins the sound there with a warp marker, on a hit if one's near; drag on to move it. Click one to remove it" },
+        { Tool::split, "notes.splitTool", "A line shows where a click cuts the clip in two, in the song; Alt cuts off the grid",
+          { "clip.sliceHits", "clip.sliceMarkers", "clip.sliceBeats", "clip.sliceEighths", "clip.sliceSixteenths" } } } };
+    ToolRow toolRow { tools };
 
     te::EditItemID shown;
     std::unique_ptr<te::SmartThumbnail> thumbnail;
@@ -69,9 +82,11 @@ private:
     float playheadX = -1.0f;
     ScrollDirection scrollDirection;
 
-    enum class Drag { none, marker, ruler } drag = Drag::none;
+    enum class Drag { none, marker, ruler, range } drag = Drag::none;
     bool moved = false;
-    double grabbed = 0.0;          // from the marker to where it was pressed
+    bool removes = false;          // the Marker tool pressed a marker: let go without a drag, it goes
+    double grabbed = 0.0;          // from the marker to where it was pressed; for a stretch, where it began
+    std::optional<double> cutAt;   // the Split tool's line, as a place
     double leftAt = 0.0;           // where the drag last put it: elsewhere, something else (an undo) moved it
     bool wantsFit = false;         // a new clip, before the panel had a size
 
@@ -89,7 +104,7 @@ private:
     void setView (double start, double pixels);
     double length() const;
 
-    juce::Rectangle<int> rulerArea() const, handlesArea() const, waveArea() const;
+    juce::Rectangle<int> toolsArea() const, rulerArea() const, handlesArea() const, waveArea() const;
     float xOf (double at) const { return (float) ((at - viewStart) * pixelsPerSecond); }
     double atX (float x) const { return viewStart + x / pixelsPerSecond; }
     /** The song's beat a moment of the sound falls on (the first time round, in a loop), and back. */
@@ -98,6 +113,12 @@ private:
     /** What the clip plays of the sound: its loop, or from its offset to its end. */
     juce::Range<double> played() const;
     double gridStep() const;
+    double snapped (double at, bool free) const;
+    /** When a place is heard in the song, the first time round. */
+    te::TimePosition timeOf (double at) const;
+    /** Whether Split can cut at a place: inside a clip of the arrangement, not on a frozen track. */
+    bool cuts (double at) const;
+    void cut (double at);
     int markerAt (juce::Point<int>) const;
     /** The hit nearest `sound`, if one is within a few pixels; else `sound`. */
     double nearHit (double sound) const;

@@ -3,7 +3,9 @@
 #include "ClipPicture.h"
 #include "ClipRows.h"
 #include "ColourMenu.h"
+#include "engine/Bounce.h"
 #include "engine/Clips.h"
+#include "engine/Editing.h"
 #include "engine/Grid.h"
 #include "engine/Onsets.h"
 #include "engine/Session.h"
@@ -85,9 +87,14 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     across.addListener (this);
     across.setAutoHide (true);
     addAndMakeVisible (across);
+    addChildComponent (toolRow);
+    for (const auto& item : tools.items)
+        handle (item.action, [this, &item] { tools.choose (item); }, [this] { return clip() != nullptr; }, [this, &item] { return tools.get() == item.tool; });
+    tools.onChange = [this] { cutAt = {}; toolRow.refresh(); };
 
     makeProperties (*this, describe(), &storage, actions, *this, false);
-    handle ("edit.delete", [this] { removeMarker (marker); }, [this] { return marker >= 0; });
+    handle ("edit.delete", [this] { marker >= 0 ? removeMarker (marker) : (void) actions.run ("edit.delete", nullptr); },   // else the stretch selected, in the song
+            [this] { return marker >= 0 || (selection.getRange().has_value() && actions.isEnabled ("edit.delete", nullptr)); });
     handleTimeAndPitch (*this, [this] { return targets(); });
     handleSlicing (*this, [this]() -> te::Clip* { return clip(); }, [this] (te::WaveAudioClip& sound, SliceBy by) { if (onSlice != nullptr) onSlice (sound, by); });
     const auto looped = [this] { auto* c = clip(); return c != nullptr && loops (*c); };
@@ -226,7 +233,12 @@ void AudioView::frame()
 //==============================================================================
 // Where things are
 
-juce::Rectangle<int> AudioView::rulerArea() const   { return getLocalBounds().withHeight (ThemeLookAndFeel::theme (*this).size.ruler); }
+juce::Rectangle<int> AudioView::toolsArea() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return getLocalBounds().withHeight (t.size.row + 2 * t.space.xxs);
+}
+juce::Rectangle<int> AudioView::rulerArea() const   { return toolsArea().withY (toolsArea().getBottom()).withHeight (ThemeLookAndFeel::theme (*this).size.ruler); }
 juce::Rectangle<int> AudioView::handlesArea() const { return rulerArea().withY (rulerArea().getBottom()).withHeight (ThemeLookAndFeel::theme (*this).size.rulerRow); }
 juce::Rectangle<int> AudioView::waveArea() const    { return getLocalBounds().withTop (handlesArea().getBottom()).withTrimmedBottom (across.getHeight()); }
 
@@ -234,6 +246,8 @@ void AudioView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     across.setBounds (getLocalBounds().removeFromBottom (t.size.scrollbar));
+    toolRow.setVisible (clip() != nullptr);
+    toolRow.setBounds (toolsArea().reduced (t.space.xs, t.space.xxs));
     if (wantsFit && getLocalBounds().getWidth() > 0)
         zoomToFit();
     else
@@ -274,6 +288,35 @@ double AudioView::gridStep() const
     return c == nullptr ? 0.0 : gridBeats (gridOf (edit), edit.tempoSequence, c->getPosition().getStart(), pixelsPerSecond * playSpeed (*c), ThemeLookAndFeel::theme (*this).size.gridStep);
 }
 
+double AudioView::snapped (double at, bool free) const
+{
+    const auto step = gridStep();
+    return free || step <= 0.0 ? at : placeOf (snapBeat (edit.tempoSequence, beatOf (at), step));
+}
+
+te::TimePosition AudioView::timeOf (double at) const { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, beatOf (at)))); }
+
+bool AudioView::cuts (double at) const
+{
+    auto* c = clip();
+    if (c == nullptr || isCell (*c) || c->getTrack() == nullptr || isFrozen (*c->getTrack()) || ! played().contains (at))
+        return false;
+    const auto range = c->getEditTimeRange();
+    const auto time = timeOf (at);
+    return time > range.getStart() && time < range.getEnd();
+}
+
+void AudioView::cut (double at)
+{
+    if (! cuts (at))
+        return;
+    auto* c = clip();
+    const auto both = selection.isSelected (*c) && ! selection.getRange().has_value();
+    for (auto* half : splitClips (juce::Array<te::Clip*> { c }, timeOf (at)))
+        if (both)   // a selected clip's halves are both selected
+            selection.toggleClip (*half);
+}
+
 int AudioView::markerAt (juce::Point<int> p) const
 {
     const auto* c = clip();
@@ -310,6 +353,8 @@ double AudioView::nearHit (double sound) const
 
 const char* AudioView::elementAt (juce::Point<int> p) const
 {
+    if (toolsArea().contains (p))
+        return "arrangement/audio/tools";
     if (rulerArea().contains (p))
         return "arrangement/ruler";
     if (handlesArea().contains (p) || markerAt (p) >= 0)
@@ -331,6 +376,9 @@ void AudioView::paint (juce::Graphics& g)
     const auto left = (float) wave.getX(), right = (float) wave.getRight(), top = (float) ruler.getBottom(), bottom = (float) wave.getBottom();
     const juce::Graphics::ScopedSaveState keep (g);
     g.reduceClipRegion (getLocalBounds());
+    paintHeader (g, *this, t, toolsArea().toFloat(), "arrangement/audio/tools", Side::bottom);
+    g.setColour (t.roles.textMuted);
+    ThemeText::draw (g, t, TextStyle::small, c->getName(), toolsArea().withLeft (toolRow.getX() + toolRow.end()).reduced (t.space.s, 0).toFloat(), juce::Justification::centredRight);
     g.setColour (t.roles.trackLane);
     g.fillRect (handles.getUnion (wave));
 
@@ -408,6 +456,29 @@ void AudioView::paint (juce::Graphics& g)
         g.fillPath (shape);
     }
 
+    // The stretch of the song selected, where this clip has it, and the Split tool's line.
+    if (const auto range = selection.getRange(); range.has_value() && ! isCell (*c) && range->tracks.contains (c->getTrack()))
+    {
+        const auto edge = [&] (te::TimePosition time) { return juce::jlimit (x1, x2, x (tempo.toBeats (time).inBeats())); };
+        const auto r1 = edge (range->time.getStart()), r2 = edge (range->time.getEnd());
+        if (r2 > r1)
+        {
+            const auto area = juce::Rectangle<float>::leftTopRightBottom (r1, top, r2, bottom);
+            g.setColour (t.roles.selectionBox);
+            g.fillRect (area);
+            const auto& edges = t.partsOf ("arrangement/range").selection;
+            const auto width = std::max (lw, edges.width);
+            g.setColour (edges.colour.value_or (t.roles.accent));
+            g.fillRect (area.withWidth (width));
+            g.fillRect (area.withLeft (r2 - width));
+        }
+    }
+    if (cutAt.has_value())
+    {
+        g.setColour (t.roles.accent);
+        g.fillRect (xOf (*cutAt), top, lw, bottom - top);
+    }
+
     if (playheadX >= left && playheadX <= right)
     {
         g.setColour (t.roles.playhead);
@@ -421,7 +492,7 @@ void AudioView::paint (juce::Graphics& g)
 void AudioView::mouseDown (const juce::MouseEvent& e)
 {
     drag = Drag::none;
-    moved = false;
+    moved = removes = false;
     auto* c = clip();
     if (c == nullptr)
         return;
@@ -429,6 +500,24 @@ void AudioView::mouseDown (const juce::MouseEvent& e)
     repaint();
     if (e.mods.isPopupMenu())
         return showMenu (e.getPosition());
+    const auto onSound = handlesArea().getUnion (waveArea()).contains (e.getPosition());
+    if (onSound && tools.get() == Tool::split)
+    {
+        marker = -1;
+        cutAt = {};
+        return cut (snapped (atX ((float) e.x), e.mods.isAltDown()));
+    }
+    if (onSound && tools.get() == Tool::marker)
+    {
+        if (e.getNumberOfClicks() > 1)   // a double-click's second half doesn't take off what the first put there
+            return;
+        removes = marker >= 0;
+        if (! removes)
+        {
+            addMarkerAt (nearHit (soundAtPlace (warpMarks (*c), length(), atX ((float) e.x))));
+            moved = marker >= 0;   // a drag on from here is the same step
+        }
+    }
     if (marker >= 0)
     {
         drag = Drag::marker;
@@ -440,6 +529,11 @@ void AudioView::mouseDown (const juce::MouseEvent& e)
         drag = Drag::ruler;
         mouseDrag (e);
     }
+    else if (onSound && ! isCell (*c))   // a cell has no place in the song to select
+    {
+        drag = Drag::range;
+        grabbed = snapped (atX ((float) e.x), e.mods.isAltDown());
+    }
 }
 
 void AudioView::mouseDrag (const juce::MouseEvent& e)
@@ -447,37 +541,67 @@ void AudioView::mouseDrag (const juce::MouseEvent& e)
     auto* c = clip();
     if (c == nullptr || drag == Drag::none)
         return;
-    const auto snapped = [this, free = e.mods.isAltDown()] (double at)
-    {
-        const auto step = gridStep();
-        return free || step <= 0.0 ? at : placeOf (snapBeat (edit.tempoSequence, beatOf (at), step));
-    };
+    const auto free = e.mods.isAltDown();
     if (drag == Drag::ruler)
     {
         if (onJump != nullptr && ! edit.getTransport().isRecording())
-            onJump (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, beatOf (snapped (atX ((float) e.x)))))));
+            onJump (edit.tempoSequence.toTime (te::BeatPosition::fromBeats (std::max (0.0, beatOf (snapped (atX ((float) e.x), free))))));
         return;
     }
-    if (! moved && e.getDistanceFromDragStart() < dragSlop)
+    if (e.getDistanceFromDragStart() < dragSlop && (! moved || drag == Drag::marker))
         return;
+    if (drag == Drag::range)
+    {
+        moved = true;
+        const auto part = played();
+        const auto from = part.clipValue (grabbed), to = part.clipValue (snapped (atX ((float) e.x), free));
+        const auto whole = c->getEditTimeRange();
+        const te::TimeRange time (timeOf (std::min (from, to)), timeOf (std::max (from, to)));
+        if (whole.overlaps (time))
+            selection.selectRange (whole.getIntersectionWith (time), { c->getTrack() }, { c });
+        return;
+    }
     if (const auto marks = warpMarks (*c); ! juce::isPositiveAndBelow (marker, (int) marks.size()) || std::abs (marks[(size_t) marker].at - leftAt) > 1.0e-6)
     {
         drag = Drag::none;
         return;
     }
+    removes = false;
     if (! std::exchange (moved, true))
         edit.getUndoManager().beginNewTransaction();
-    moveWarpMark (*c, marker, snapped (atX ((float) e.x) - grabbed));
+    moveWarpMark (*c, marker, snapped (atX ((float) e.x) - grabbed, free));
     leftAt = warpMarks (*c)[(size_t) marker].at;
     repaint();
 }
 
-void AudioView::mouseUp (const juce::MouseEvent&) { drag = Drag::none; }
+void AudioView::mouseUp (const juce::MouseEvent&)
+{
+    if (std::exchange (removes, false))
+        removeMarker (marker);
+    else if (auto* c = clip(); drag == Drag::range && ! moved && c != nullptr && selection.getRange().has_value())
+        selection.selectClips ({ c });   // a click lets the stretch go
+    drag = Drag::none;
+}
+
+bool AudioView::keyPressed (const juce::KeyPress& key)
+{
+    if (key != juce::KeyPress::escapeKey)
+        return false;
+    tools.stopBorrowing();
+    return tools.putDown();
+}
 
 void AudioView::mouseMove (const juce::MouseEvent& e)
 {
     const auto now = markerAt (e.getPosition());
-    setMouseCursor (now >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+    const auto onSound = clip() != nullptr && handlesArea().getUnion (waveArea()).contains (e.getPosition());
+    const auto line = onSound && tools.get() == Tool::split ? std::optional (snapped (atX ((float) e.x), e.mods.isAltDown())) : std::nullopt;
+    const auto cutting = line.has_value() && cuts (*line);
+    if (const auto shownAt = cutting ? line : std::nullopt; std::exchange (cutAt, shownAt) != shownAt)
+        repaint();
+    setMouseCursor (onSound && tools.get() == Tool::split ? (cutting ? tools.pointer() : tools.refusal())
+                    : onSound && tools.get() == Tool::marker ? tools.pointer()
+                    : now >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     if (std::exchange (hover, now) != now)
         repaint();
     updateTooltip (e.getPosition());
@@ -485,7 +609,8 @@ void AudioView::mouseMove (const juce::MouseEvent& e)
 
 void AudioView::mouseExit (const juce::MouseEvent&)
 {
-    if (std::exchange (hover, -1) >= 0)
+    const auto line = std::exchange (cutAt, std::nullopt).has_value();
+    if (std::exchange (hover, -1) >= 0 || line)
         repaint();
 }
 
@@ -494,16 +619,18 @@ void AudioView::updateTooltip (juce::Point<int> p)
     if (clip() == nullptr)
         return setTooltip ({});
     if (hover >= 0)
-        return setTooltip ("Warp marker: drag it to move this moment of the sound (it lands on the grid; Alt for free). Double-click to remove it.");
+        return setTooltip (tools.get() == Tool::marker ? "Click to remove this marker, or drag it to move this moment of the sound." : "Warp marker: drag it to move this moment of the sound (it lands on the grid; Alt for free). Double-click to remove it.");
     if (rulerArea().contains (p))
         return setTooltip ("Click to move the playhead.");
-    setTooltip ("Double-click to pin this moment of the sound with a warp marker; near a hit, it takes the hit. " + commandKey() + "+wheel zooms.");
+    if (tools.get() != Tool::pointer)
+        return setTooltip (tools.item().does + ".");
+    setTooltip ("Drag to select a stretch. Double-click to pin this moment of the sound with a warp marker; near a hit, it takes the hit. " + commandKey() + "+wheel zooms.");
 }
 
 void AudioView::mouseDoubleClick (const juce::MouseEvent& e)
 {
     auto* c = clip();
-    if (c == nullptr || ! handlesArea().getUnion (waveArea()).contains (e.getPosition()))
+    if (c == nullptr || tools.get() != Tool::pointer || ! handlesArea().getUnion (waveArea()).contains (e.getPosition()))
         return;
     if (const auto on = markerAt (e.getPosition()); on >= 0)
         return removeMarker (on);

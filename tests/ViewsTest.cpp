@@ -13,6 +13,7 @@
 #include "engine/Tracks.h"
 #include "ui/Actions.h"
 #include "ui/ArrangementView.h"
+#include "ui/AudioView.h"
 #include "ui/DeviceFace.h"
 #include "ui/MixerView.h"
 #include "ui/NotesView.h"
@@ -64,6 +65,7 @@ public:
         arrangementTools (t);
         drawTool (t);
         slipAndStretch (t);
+        audioTools (t);
         laneColours (t, lookAndFeel);
         tempoTags (t);
         pickedLast (t);
@@ -352,7 +354,8 @@ private:
         beginTest ("A tool two windows have is one action, so one key");
         std::map<wwd::Tool, juce::String> actionOf;
         wwd::NotesView notes (edit, selection, watcher, actions, toolOptions);
-        for (const wwd::ToolSet* window : { &std::as_const (view.getTools()), &notes.getTools() })
+        wwd::AudioView sound (edit, *t.storage, selection, watcher, actions);
+        for (const wwd::ToolSet* window : { &std::as_const (view.getTools()), &notes.getTools(), &std::as_const (sound.getTools()) })
             for (const auto& item : window->items)
             {
                 expect (wwd::findAction (item.action) != nullptr && item.does.isNotEmpty(), item.action);
@@ -361,6 +364,68 @@ private:
         std::set<juce::String> actionsUsed;
         for (const auto& [tool, action] : actionOf)
             expect (actionsUsed.insert (action).second, action + " is two tools");
+    }
+
+    void audioTools (wwd::test::TestEngine& t)
+    {
+        beginTest ("The Audio panel's tools: Marker adds, moves and removes; Split cuts the clip in the song; the Pointer selects a stretch of it");
+        wwd::Song song (t.engine, t.folder.getChildFile ("AudioTools").getChildFile ("AudioTools.wwdsong"));
+        auto& edit = song.getEdit();
+        wwd::setGrid (edit, { .snap = false });
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        auto& track = *te::getAudioTracks (edit)[0];
+        const auto file = t.folder.getChildFile ("sound.wav");
+        wwd::test::writeTone (file);
+        auto clipHeld = te::insertWaveClip (track, "sound", file, { te::TimeRange (seconds (2.0), seconds (3.0)), {} }, te::DeleteExistingClips::no);
+        auto* clip = clipHeld.get();
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        actions.onRun = [] {};
+        wwd::AudioView view (edit, *t.storage, selection, watcher, actions);
+        view.setSize (1000, 300);
+        selection.selectClips ({ clip });
+        selection.dispatchPendingMessages();
+        // Zoomed to the clip, with a fiftieth of its length each side.
+        const auto xOf = [] (double s) { return (float) ((s + 0.02) * 1000.0 / 1.04); };
+        const auto press = [&] (double from, double to)
+        {
+            const juce::Point<float> a (xOf (from), 200.0f), b (xOf (to), 200.0f);
+            view.mouseDown (mouse (view, a, a, false));
+            if (from != to)
+                view.mouseDrag (mouse (view, b, a, true));
+            view.createComponentSnapshot (view.getLocalBounds());
+            view.mouseUp (mouse (view, b, a, from != to));
+            watcher.flush();
+            selection.dispatchPendingMessages();
+        };
+        const auto marks = [&] { return wwd::warpMarks (*dynamic_cast<te::AudioClipBase*> (clip)); };
+
+        press (0.25, 0.5);
+        const auto range = selection.getRange();
+        expect (range.has_value() && std::abs (range->time.getStart().inSeconds() - 2.25) < 0.01 && std::abs (range->time.getEnd().inSeconds() - 2.5) < 0.01, "the stretch, in the song");
+        press (0.75, 0.75);
+        expect (! selection.getRange().has_value() && selection.isSelected (*clip), "a click lets it go");
+
+        view.getTools().set (wwd::Tool::marker);
+        const auto before = marks().size();
+        press (0.25, 0.25);
+        expectEquals ((int) marks().size(), (int) before + 1, "a click pins it");
+        press (0.25, 0.25);
+        expectEquals ((int) marks().size(), (int) before, "a click on it takes it off");
+        press (0.25, 0.32);
+        expectEquals ((int) marks().size(), (int) before + 1, "pinned and moved in one drag");
+        wwd::undo (edit);
+        watcher.flush();
+        expectEquals ((int) marks().size(), (int) before, "one step");
+
+        view.getTools().set (wwd::Tool::split);
+        const auto start = clip->getPosition().getStart(), end = clip->getPosition().getEnd();
+        press (0.4, 0.4);
+        expectEquals (track.getClips().size(), 2);
+        expect (clip->getPosition().getEnd() > start && clip->getPosition().getEnd() < end && selection.getClips().size() == 2, "cut, both halves selected");
+        expect (view.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && view.getTools().get() == wwd::Tool::pointer);
     }
 
     void slipAndStretch (wwd::test::TestEngine& t)
