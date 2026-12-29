@@ -880,7 +880,7 @@ const Key materialKeys[] = {
 
 const Key partKeys[] = {
     { "clip/colour", Kind::choice, 0, 0, "track|role" }, { "clip/fill", Kind::number, 0, 1 }, { "clip/wave", Kind::line },
-    { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/start", Kind::number, 0, 4 }, { "clip/repeat", Kind::number, 0, 1 }, { "clip/glow", Kind::number, 0, 32 },
+    { "clip/radius", Kind::number, 0, 32 }, { "clip/outline", Kind::number, 0, 4 }, { "clip/start", Kind::number, 0, 4 }, { "clip/repeat", Kind::number, 0, 1 }, { "clip/muted", Kind::number, 0, 1 }, { "clip/glow", Kind::number, 0, 32 },
     { "track/mark/show", Kind::boolean }, { "track/mark/shape", Kind::choice, 0, 0, "bar|dot|wash" }, { "track/mark/wash", Kind::number, 0, 1 }, { "track/mark/colour", Kind::choice, 0, 0, "track|type" }, { "track/mark/width", Kind::number, 0, 12 },
     { "track/mark/radius", Kind::number, 0, 8 }, { "track/mark/inset", Kind::number, 0, 24 }, { "track/mark/glow", Kind::number, 0, 24 },
     { "track/lane", Kind::number, 0, 0.4 }, { "track/laneColour", Kind::choice, 0, 0, "track|highlight" },
@@ -1995,6 +1995,7 @@ private:
         out.clip.outline = number (clip["outline"_id], 0.0f);
         out.clip.start = number (clip["start"_id], 0.0f);
         out.clip.repeat = number (clip["repeat"_id], out.clip.repeat);
+        out.clip.muted = number (clip["muted"_id], out.clip.muted);
         out.clip.glow = number (clip["glow"_id], 0.0f);
 
         const auto mark = get (P, "track/mark");

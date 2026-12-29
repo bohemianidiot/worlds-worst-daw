@@ -30,6 +30,7 @@ struct ClipRows
     PortalRow length() const;
     PortalRow loopLength() const;
     PortalRow repeat() const;
+    PortalRow muted() const;
     PortalRow gain() const;
     PortalRow transpose() const;
     /** Fade in and out, each with its shape while there is one. */
@@ -38,6 +39,9 @@ struct ClipRows
 
 /** "Kick 2", or "3 clips selected". */
 juce::String clipsHeading (const juce::Array<te::Clip*>&);
+
+/** What the Mute action does to these clips: "Mute clip", or "Unmute clips" when all are silent. */
+juce::String clipMuteName (const juce::Array<te::Clip*>&);
 
 /** A fade's shapes, from the quickest to rise to the slowest: the order a drag goes through them. */
 struct FadeShape { te::AudioFadeCurve::Type type; const char* name; };

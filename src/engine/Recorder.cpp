@@ -403,8 +403,12 @@ te::MidiClip* Recorder::clipFor (te::AudioTrack& track, te::TimePosition time)
         if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
         {
             if (midi->getEditTimeRange().contains (time))
+            {
+                if (midi->isMuted())   // played into: heard
+                    midi->setMuted (false);
                 return midi;
-            if (std::abs ((midi->getEditTimeRange().getEnd() - bar.getStart()).inSeconds()) < 0.001 && ! loops (*midi))
+            }
+            if (std::abs ((midi->getEditTimeRange().getEnd() - bar.getStart()).inSeconds()) < 0.001 && ! loops (*midi) && ! midi->isMuted())
                 touching = midi;
         }
     if (touching == nullptr)

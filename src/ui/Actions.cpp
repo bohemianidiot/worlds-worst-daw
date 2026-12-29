@@ -122,6 +122,7 @@ std::vector<ActionInfo> makeList()
         { "tool.range", "Range tool", "Tools", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross", { key ('a') } },
         { "notes.drawTool", "Draw tool", "Tools", "Draws notes, and values in the lanes", { key ('d') } },
         { "notes.splitTool", "Split tool", "Tools", "A line shows where a click cuts a clip or a note in two", { key ('c') } },
+        { "tool.mute", "Mute tool", "Tools", "Click or drag across clips to silence them, or to bring them back", { key ('t') } },
         { "notes.eraseTool", "Erase tool", "Tools", "Click or drag across clips or notes to delete them", { key ('e') } },
         { "notes.lineTool", "Pitch line tool", "Tools", "Bends a note's pitch along a line", { key ('b') } },
 
@@ -139,7 +140,7 @@ std::vector<ActionInfo> makeList()
         { "notes.nextPen", "Next pen shape", "Notes", "Switches the Draw tool to its next shape for lanes", { key ('p', shift) } },
         { "notes.flattenAdjustments", "Make every adjustment permanent", "Notes", "The clip's notes stay as they are, and the adjustments on them go", {} },
         { "notes.humanizeNow", "Humanize now", "Notes", "Loosens the notes a little at random, each up to 10 ms early or late and 8 softer or louder, the way the Humanize adjustment is set", {} },
-        { "notes.glue", "Glue", "Notes", "Joins the selected notes that touch on the same pitch into one", { key ('j', ctrl) } },
+        { "notes.glue", "Glue", "Notes", "Joins the selected notes that touch on the same pitch into one, or a track's selected clips into one clip", { key ('j', ctrl) } },
         { "notes.selectSamePitch", "Select the same pitch", "Notes", "Also selects every note on the pitches of the selected notes", {} },
         { "notes.invertSelection", "Invert selection", "Notes", "Selects the notes that aren't selected, and lets go of those that are", {} },
         // Adjustment tabs (properties-portal.md): each opens its tab in Properties; no default keys (Stephen, 2026-12-17).
@@ -156,7 +157,7 @@ std::vector<ActionInfo> makeList()
         { "notes.quantizeEnds", "Quantize ends", "Notes", "Moves the notes' ends to the grid", {} },
         { "notes.cropToClip", "Crop to clip", "Notes", "Deletes the notes outside what the clip plays and cuts those across its edges", {} },
         { "notes.earlyNotes", "Play notes started before the clip", "Notes", "A note that starts before the clip's start but runs into it plays from the start; off, only notes starting inside play", {} },
-        { "notes.mute", "Mute notes", "Notes", "Silences the notes, or lets them play again; muted notes stay, drawn hollow", { key ('0') } },
+        { "notes.mute", "Mute", "Notes", "Silences the selected notes or clips, or lets them play again; they stay where they are, drawn hollow or faint", { key ('0') } },
         { "notes.shapeGroove", "Shape groove...", "Notes", "Draw how late and how loud each step of the clip's groove plays, or set its swing", {} },
         { "notes.extractGroove", "Groove from this clip", "Notes", "Measures the clip's timing and velocity as a groove other clips can use", {} },
         { "notes.commitGroove", "Commit groove", "Notes", "Writes what the clip's groove plays into its notes and turns the groove off", {} },

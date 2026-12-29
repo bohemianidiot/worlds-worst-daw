@@ -30,7 +30,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2, 6.3 and 6.5 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.4; section 6, "Start 6.4 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
-| 7 | Tools for every window that needs them | Opus | **steps 1 and 2 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement). Next, in a fresh chat: step 3, Mute and Join; section 7, "Start step 3 here" |
+| 7 | Tools for every window that needs them | Opus | **steps 1 to 3 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join). Next, in a fresh chat: step 4, Draw; section 7, "Start step 4 here" |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | not started |
@@ -237,12 +237,10 @@ Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a c
 - **Step 1:** `src/ui/Tools.h` holds `Tool` (every window's tools, with icon and pointer), `ToolSet` (a window's list, the tool in hand, tap and hold, Esc, the pointer) and `ToolRow` (the buttons). The Notes panel's grip and fold are its own, in `NotesToolStrip.h`. Nothing changed on screen: 23 Notes screens in Graphite and Porcelain, old build against new, differ no more than the old build from itself.
 
 - **Step 2:** the row is in the Arrangement's corner beside the grid button, with room for the two tools still to come. **One action a tool** for every window (`notes.splitTool` is Split everywhere), because a key runs one action only: two actions on C would have taken it from each other. What a tool does in a window is said in that window's list.
+- **Step 3:** a muted clip was already silent in playback, export and freeze, audio and MIDI, and in a launched cell: tests say so (`tests/JoinTest.cpp`, `CellLaunchTest.cpp`). Two gaps were ours: a take kept from a muted clip stayed silent when chosen, and overdubbing went into silence. Slicing's muted clip comes back with 0. Join's rules are in tools.md; its core is `src/engine/Join.h`. In a test, don't keep hold of a clip across a freeze: the engine hands the old object back, off its track.
 
-**Start step 3 here** (nothing of it is written yet)
-- **Muting a clip needs nothing new in the song:** Tracktion's `Clip::setMuted` is saved with the clip (`IDs::mute`), and slicing already uses it on the clip it cuts (Slicing.cpp), which nothing in the app can undo today. Not checked yet: that playback, export, freeze, takes and Session cells all keep a muted clip silent, MIDI clips too, and whether the Arrangement draws one any differently. Test before building on it.
-- **Keys:** Mute and Join are `notes.mute` (0) and `notes.glue` (Ctrl+J), handled by the Arrangement too, with names of their own there (`ActionHandler::name`). The Mute *tool* is a new `tool.mute`, T.
-- **The Mute tool** goes the way of Erase: `pressTool` and `eraseAlong` (ArrangementViewMouse.cpp), frozen tracks left alone. One drag either mutes or brings back, whichever the first clip needed, and touches each clip once.
-- **Join, for audio,** renders with `RenderBatch` (Export.h) through no devices; `TrackRender` (Bounce.h) is the nearest thing there is, but goes through them. MIDI joins need `playbackSequence`'s rules in mind: loops, offsets, a groove or adjustments per clip.
+**Start step 4 here** (nothing of it is written yet)
+- **A new tool** needs: `Tool` and its icon (Tools), its action (Actions.cpp), a line in the window's list (ArrangementView.h), then `pressTool` and a `Drag`. Draw is `notes.drawTool`, D, already there.
 - **Lanes** still take only the Pointer: Erase on a lane comes with step 4. The drawing and wiping there are `LaneStack`'s, the Notes panel's own, and have to move to `CurveLaneEditor` to be shared.
 - **Variants** (step 5): `ToolRow`'s button opens them on a hold already (`onVariants`), but nothing sets it, and the button is private to Tools.cpp: give a tool in the list its variants and let `ToolRow` set it.
 - **Pictures:** `--screens=arrangement-tools` shows a tool in hand with its options.
@@ -289,6 +287,12 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   3. **Split still cuts at the playhead.** Now that a click puts the cursor in a clip, should it cut there?
   4. **To try on the Mac:** the Beat panel maximised in dark *Porcelain*, playing: does it still flicker? It's a likely fix that nobody has seen work.
   5. **To try on the Mac:** the computer keyboard on, with the Notes panel in front: play D and E. No beep, and the tool stays.
+- **Mute and Join (tools.md step 3, 29 December).**
+  1. **How faint a muted clip is:** 35% of its strength, name and all (*Muted clip* in the Look panel's Everything). Enough to tell at a glance?
+  2. **Playing into a muted clip brings it back,** so you hear what you record. Or a new clip over it?
+  3. **Join takes what lies between** the clips you picked, and with a stretch of time selected makes a clip exactly that long, as Live does.
+  4. **Joined audio stops following the song's tempo** until you give it one, as a bounce does. Should it follow by itself?
+  5. **To try:** join a vocal's pieces across a fade and a gap, and listen at the seams.
 - **The look (session 3).** Open `prototypes/graphics-page/index.html`. Everything on it is a draft; these are the calls worth your eye:
   1. **The ten controls on *Adjust*.** Is one missing that you'd reach for, or one you never would?
   2. **Rounder or squarer?** Panels are 16 px in Porcelain (20 today), 18 in Lava (22 today), square in Graphite. Everything inside follows from that one number.

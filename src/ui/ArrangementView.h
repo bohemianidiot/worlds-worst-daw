@@ -11,6 +11,7 @@
 #include "SoundDrop.h"
 #include "Selection.h"
 #include "engine/Editing.h"
+#include "engine/Join.h"
 #include "engine/Automation.h"
 #include "engine/Takes.h"
 #include "engine/Tracks.h"
@@ -84,6 +85,8 @@ public:
 
     /** A dropped sound that couldn't be used, in plain words for the status strip. */
     std::function<void (const juce::String&)> onNotice;
+    /** Audio to join (Join.h): the app renders it, puts the new clips in as an undo step and gives them to `then`. */
+    std::function<void (std::vector<ClipJoin>, std::function<void (juce::Array<te::Clip*>)> then)> onJoin;
     std::function<void (const juce::Array<juce::File>&)> onSoundsAdded;   // files that came in as audio clips
 
     void paint (juce::Graphics&) override;
@@ -186,7 +189,7 @@ private:
     void drawBeats (juce::Graphics&, te::MidiClip&, juce::Rectangle<int> area, juce::Colour on);
     /** A click or drag puts the playhead at `seconds`: on the grid, if clicks snap. */
     void placePlayhead (double seconds);
-    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take, erase };
+    enum class Drag { none, ruler, loopNew, loopStart, loopEnd, move, trimStart, trimEnd, gain, box, range, fadeIn, fadeOut, crossfade, newClip, take, mute, erase };
     /** A new empty clip at `x` on `track` (clips.md "Making clips"): made, selected and edited; a drag after the
         double-click stretches it (Drag::newClip). */
     te::Clip* makeClip (te::AudioTrack&, int x);
@@ -214,12 +217,21 @@ private:
         { Tool::pointer, "notes.pointerTool", "Selects, moves and trims clips; drag empty space to select a stretch of time" },
         { Tool::range, "tool.range", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross; double-click a clip for exactly its length" },
         { Tool::split, "notes.splitTool", "A line shows where a click cuts a clip in two; Alt cuts anywhere, off the grid; Shift cuts every track" },
+        { Tool::mute, "tool.mute", "Click or drag across clips to silence them; they stay, drawn faint. The same again brings them back" },
         { Tool::erase, "notes.eraseTool", "Click or drag across clips to delete them" } } };
     ToolRow toolRow { tools };   // beside the grid button
     /** A press with a tool other than the Pointer, on the tracks. */
     void pressTool (const juce::MouseEvent&);
     /** Erase, dragged from one point to another: the clips on the way go. */
+    /** The clips a stroke of a tool crosses, but frozen tracks' (it says so). */
+    juce::ReferenceCountedArray<te::Clip> clipsAlong (juce::Point<int> from, juce::Point<int> to);
     void eraseAlong (juce::Point<int> from, juce::Point<int> to);
+    /** Silences what the stroke crosses, or brings it back: whichever its first clip needed. */
+    void muteAlong (juce::Point<int> from, juce::Point<int> to);
+    std::optional<bool> muting;
+    /** Mutes a selected stretch of time, or the selected clips. */
+    void muteSelection();
+    void joinSelection();
     /** The clips a Split click there cuts: the one under it, or every track's at that time. Frozen tracks' are among
         them, to be told about, not cut. */
     juce::Array<te::Clip*> splitTargets (juce::Point<int>, te::TimePosition) const;
@@ -227,7 +239,7 @@ private:
         the view, the song and the keys held can all change under a still mouse. */
     std::vector<juce::Rectangle<float>> splitLines;
     void updateSplitHover();
-    juce::Point<int> erasedTo;
+    juce::Point<int> strokeTo;
     void sayFrozen() { if (onNotice != nullptr) onNotice ("This track is frozen: unfreeze it to change its clips."); }
     std::map<te::EditItemID, std::unique_ptr<te::SmartThumbnail>> thumbnails;
     std::map<juce::String, std::unique_ptr<te::SmartThumbnail>> takeThumbnails;   // by file: passes of one recording share it

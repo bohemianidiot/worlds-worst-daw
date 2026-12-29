@@ -206,6 +206,25 @@ public:
             wwd::setLegato (b, false);
         }
 
+        beginTest ("A muted cell is silent when it's launched");
+        for (const auto muted : { false, true })
+        {
+            a.setMuted (muted);
+            auto most = 0.0f;
+            for (int pass = 0; pass < 2; ++pass)   // the first loads the sound
+            {
+                auto player = te::test_utilities::createEnginePlayer (edit, params);
+                start (player);
+                wwd::launchCell (a);
+                most = 0.0f;
+                for (int beat = 0; beat < 8; ++beat)
+                    most = std::max (most, beats (player->process (beatSamples)).front());   // between the metronome's clicks
+                transport.stop (false, false);
+            }
+            expect (muted ? most < 1.0e-4f : most > 0.01f, juce::String (most));
+        }
+        a.setMuted (false);
+
         beginTest ("Follow actions land on the beat: Next goes round its group, after a time through or bars; a jam of them exports as heard");
         {
             using wwd::FollowAction;

@@ -52,6 +52,8 @@ void ArrangementView::showClipMenu (te::Clip& clip)
     // Actions on the selection, which the right-click put this clip in.
     juce::PopupMenu menu;
     actions.addTo (menu, "edit.split", this);
+    actions.addTo (menu, "notes.glue", this);
+    actions.addTo (menu, "notes.mute", this);
     actions.addTo (menu, "clip.loopPlayback", this);
     if (clip.canLoop())   // the clip repeats (clips.md)
         actions.addTo (menu, "clip.loop", this);
@@ -226,6 +228,15 @@ void ArrangementView::addActions()
         return anySelected() || (! selection.getSections().empty() && ! isAnythingRecording (edit));
     });
 
+    const auto anyClips = [this, hasPoints, stretch] { return stretch().has_value() || (! hasPoints() && ! timelineClips().isEmpty()); };
+    handle ("notes.mute", [this] { muteSelection(); }, anyClips).name = [this] { const auto clips = timelineClips(); return clipMuteName (clips); };
+    const auto joinable = [this, stretch]
+    {
+        const auto range = stretch();
+        return ! isAnythingRecording (edit) && ! (range ? joinsOf (range->tracks, range->time) : joinsOf (timelineClips())).empty();
+    };
+    handle ("notes.glue", [this] { joinSelection(); }, joinable).name = [] { return juce::String ("Join clips"); };
+
     const auto headerOf = [this]() -> TrackHeader*
     {
         for (auto& header : headers)
@@ -277,6 +288,43 @@ void ArrangementView::addActions()
         return timelineItem() != nullptr || selection.getTempoMark() || selection.getTake().has_value() || ! timelineClips().isEmpty() || actions.isEnabled ("track.rename", this) || actions.isEnabled ("edit.rename", nullptr);
     });
     handle ("track.rename", [headerOf] { headerOf()->editName(); }, [headerOf] { return headerOf() != nullptr; });
+}
+
+void ArrangementView::muteSelection()
+{
+    edit.getUndoManager().beginNewTransaction();
+    const auto time = selectedTime();
+    if (! time)
+        return toggleMuted (timelineClips());
+    auto tracks = selection.getRange()->tracks;
+    tracks.removeIf ([] (te::Track* track) { return isFrozen (*track); });
+    if (tracks.isEmpty())
+        return sayFrozen();
+    splitAtRange (tracks, *time);
+    selectTime (*time, tracks);
+    toggleMuted (timelineClips());
+}
+
+void ArrangementView::joinSelection()
+{
+    const auto time = selectedTime();
+    auto joins = time ? joinsOf (selection.getRange()->tracks, *time) : joinsOf (timelineClips());
+    if (std::any_of (joins.begin(), joins.end(), [] (const auto& join) { return ! join.hasItsFiles(); }))
+        return onNotice ("A clip's sound file is missing: joining would write silence in its place.");
+    std::vector<ClipJoin> audio, midi;
+    for (auto& join : joins)
+        (join.isAudio() ? audio : midi).push_back (std::move (join));
+    const auto finish = [this, midi] (juce::Array<te::Clip*> made)   // MIDI once the audio is written: cancelled, nothing changes
+    {
+        for (const auto& join : midi)
+            if (auto* clip = joinMidi (join))
+                made.add (clip);
+        selection.selectClips (made);
+    };
+    if (! audio.empty())
+        return onJoin (std::move (audio), finish);
+    edit.getUndoManager().beginNewTransaction();
+    finish ({});
 }
 
 void ArrangementView::deleteSelection()

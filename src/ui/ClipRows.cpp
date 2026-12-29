@@ -252,6 +252,18 @@ PortalRow ClipRows::repeat() const
     return row;
 }
 
+PortalRow ClipRows::muted() const
+{
+    return each (subject).toggle (prefix + ".muted", "Muted", "Silent, but still there, drawn faint",
+                                  [] (const te::Clip::Ptr& c) { return c->isMuted(); }, [] (const te::Clip::Ptr& c, bool on) { if (c->isMuted() != on) toggleMuted ({ c.get() }); });
+}
+
+juce::String clipMuteName (const juce::Array<te::Clip*>& clips)
+{
+    const auto silent = ! clips.isEmpty() && std::all_of (clips.begin(), clips.end(), [] (te::Clip* c) { return c->isMuted(); });
+    return juce::String (silent ? "Unmute" : "Mute") + (clips.size() > 1 ? " clips" : " clip");
+}
+
 PortalRow ClipRows::gain() const
 {
     auto row = eachAudio (subject).number (prefix + ".gain", "Gain", "The clip's level, as its handle in the arrangement sets it", { -48.0, 12.0 }, 0.1, 0.0,

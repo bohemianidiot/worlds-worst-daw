@@ -27,6 +27,12 @@ juce::Path toolIcon (Tool tool)
             p.startNewSubPath (0.5f, 0.05f); p.lineTo (0.5f, 0.25f);
             p.startNewSubPath (0.5f, 0.75f); p.lineTo (0.5f, 0.95f);
             break;
+        case Tool::mute:      // a speaker, crossed out
+            p.startNewSubPath (0.1f, 0.38f); p.lineTo (0.28f, 0.38f); p.lineTo (0.5f, 0.18f); p.lineTo (0.5f, 0.82f);
+            p.lineTo (0.28f, 0.62f); p.lineTo (0.1f, 0.62f); p.closeSubPath();
+            p.startNewSubPath (0.64f, 0.38f); p.lineTo (0.9f, 0.62f);
+            p.startNewSubPath (0.9f, 0.38f); p.lineTo (0.64f, 0.62f);
+            break;
         case Tool::erase:     // an eraser
             p.startNewSubPath (0.1f, 0.6f); p.lineTo (0.5f, 0.2f); p.lineTo (0.9f, 0.6f); p.lineTo (0.65f, 0.85f);
             p.lineTo (0.35f, 0.85f); p.closeSubPath();

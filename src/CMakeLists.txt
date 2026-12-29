@@ -37,6 +37,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/Effects.cpp
     engine/Vocoder.cpp
     engine/Bounce.cpp
+    engine/Join.cpp
     engine/Export.cpp
     engine/FollowActions.cpp
     engine/Instruments.cpp

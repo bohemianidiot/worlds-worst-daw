@@ -161,6 +161,7 @@ New (graphics.md 6.1's review): one dark or light for every theme, instead of ea
 | Section names' defaults, and their colours | Timeline follow-ups above: needs an editor for a list, not a switch |
 | Where songs are saved | When someone keeps songs elsewhere. Open and Save As now start where the last song was, which may be enough |
 | One MIDI map for each keyboard | When a second controller turns up |
+| Playing into a muted clip brings it back (else: a new clip over it) | If it surprises him once he overdubs |
 | The Guide opens by itself on first launch | With the first copy for the friend |
 | Which Quick actions show, and their order | When their list is too long or misses one. It would be edited in Properties, not here |
 | Notes added later join their clip's adjustments | The Notes panel's next playtest: which is right may be plain once tried |

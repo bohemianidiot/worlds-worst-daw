@@ -43,6 +43,10 @@ void clearRange (const juce::Array<te::Track*>&, te::TimeRange);
 /** Splits every clip on the tracks at both ends of a range. */
 void splitAtRange (const juce::Array<te::Track*>&, te::TimeRange);
 
+/** Silences the clips, or if all of them are silent, brings them back (tools.md). They keep their place; frozen tracks'
+    clips are left alone. Cells too. */
+void toggleMuted (const juce::Array<te::Clip*>&);
+
 /** Fades on audio clips (docs/systems/editing.md, 7.4): equal-power curves; zero length removes one. */
 void setFadeIn (te::AudioClipBase&, te::TimeDuration);   // a new one is equal-power; a changed one keeps its shape
 void setFadeOut (te::AudioClipBase&, te::TimeDuration);

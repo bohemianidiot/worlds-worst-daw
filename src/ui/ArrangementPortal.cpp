@@ -43,7 +43,7 @@ PortalDescription ArrangementView::describe()
     const auto hasClips = [this, hasTime] { return ! hasTime() && ! timelineClips().isEmpty(); };
     const ClipRows clip { "arrangement.clip", { edit, [this] { return timelineClips(); }, [this] { return gridStep(); }, changed } };
     PortalBlock clips { .id = "clips", .heading = [this] { return clipsHeading (timelineClips()); },
-                        .rows = { clip.name(), clip.colour(), clip.start(), beside (clip.length(), "arrangement.clip.start"), clip.repeat(), clip.gain(), clip.transpose() }, .shown = hasClips };
+                        .rows = { clip.name(), clip.colour(), clip.start(), beside (clip.length(), "arrangement.clip.start"), clip.repeat(), clip.muted(), clip.gain(), clip.transpose() }, .shown = hasClips };
     for (auto& row : clip.fades())
         clips.rows.push_back (std::move (row));
 
@@ -57,7 +57,7 @@ PortalDescription ArrangementView::describe()
                               .rows = { settingRow (&storage, settings::splitEveryTrack, "arrangement.tool.splitEveryTrack") },
                               .shown = [this] { return tools.get() == Tool::split; } };
     d.now = { split, clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
-              quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither),
+              quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither), action ("notes.mute", hasEither), action ("notes.glue", hasEither, "Join"),
                                            action ("edit.quantize", [this, hasClips]
                                            {
                                                const auto all = timelineClips();

@@ -382,6 +382,60 @@ void writeControllerPlayback (te::MidiList& played, te::MidiClip& clip, juce::Ra
     }
 }
 
+std::map<int, CurvePoints> controllersAsPlayed (te::MidiClip& clip, juce::Range<double> song)
+{
+    std::map<int, CurvePoints> lanes;
+    const auto part = song.getIntersectionWith ({ clip.getStartBeat().inBeats(), clip.getEndBeat().inBeats() });
+    if (part.isEmpty())
+        return lanes;
+    const auto origin = clip.getContentStartBeat().inBeats();
+    const auto looped = clip.isLooping() && clip.getLoopLengthBeats().inBeats() > 0.0;
+    const auto loopStart = clip.getLoopStartBeats().inBeats(), length = clip.getLoopLengthBeats().inBeats();
+    for (const auto kind : controllerKindsIn (clip))
+    {
+        const auto points = ControllerLane (clip, kind).points();
+        auto& lane = lanes[kind];
+        for (int k = looped ? std::max (0, (int) std::floor ((part.getStart() - origin) / length)) : 0;; ++k)
+        {
+            // This time round: from content beat `offset` on, in the song at `begins`.
+            const auto begins = looped ? origin + k * length : part.getStart();
+            const auto offset = looped ? loopStart : part.getStart() - origin;
+            const auto from = std::max (part.getStart(), begins), to = looped ? std::min (part.getEnd(), begins + length) : part.getEnd();
+            if (from >= part.getEnd() - 1.0e-9)
+                break;
+            if (to <= from + 1.0e-9)   // a round that ends where this begins
+                continue;
+            const auto content = [&] (double at) { return offset + at - begins; };
+            const auto place = [&] (double beat) { return begins + beat - offset - song.getStart(); };
+            CurvePoint first { from - song.getStart(), valueAt (points, content (from)), 0.0f, true };
+            size_t next = 0;
+            while (next < points.size() && points[next].time <= content (from) + 1.0e-9)
+                ++next;
+            if (next > 0 && next < points.size())   // in the middle of a ramp: the rest of it
+            {
+                first.step = points[next - 1].step;
+                first.curve = points[next - 1].curve;
+            }
+            lane.push_back (first);
+            for (; next < points.size() && points[next].time < content (to) - 1.0e-9; ++next)
+            {
+                auto point = points[next];
+                point.time = place (point.time);
+                lane.push_back (point);
+            }
+            // Where it stops, a ramp stops too: what follows is another start.
+            if (! lane.back().step && next < points.size())
+                lane.push_back ({ std::max (lane.back().time, to - song.getStart() - 1.0 / 64.0), valueAt (points, content (to)), 0.0f, true });
+            lane.back().step = true;
+            if (! looped)
+                break;
+        }
+        if (laneOptions (clip, kind).resetAtEnd && ! lane.empty())
+            lane.push_back ({ std::max (lane.back().time, part.getEnd() - song.getStart() - 1.0 / 64.0), laneDefault (kind), 0.0f, true });
+    }
+    return lanes;
+}
+
 int thinControllers (te::MidiClip& clip)
 {
     // A value is kept when it has moved at least 2% from the last kept one, or rests (the next is a 1/16 or more

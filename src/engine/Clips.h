@@ -50,6 +50,11 @@ void setOwnColour (te::Clip&, int index);
 /** The colour it shows: its own, else its track's. */
 int colourIndex (te::Clip&);
 
+struct Note;
+/** What the clip plays inside `song` (song beats), as notes counted from its start, to write into another clip: repeats,
+    the groove and what sources move are in them; muted notes come too, and chance stays a chance. */
+std::vector<Note> notesAsPlayed (te::MidiClip&, juce::Range<double> song);
+
 /** Song beats where a looped clip's repeats start (after its first), inside the clip; empty unlooped. For audio clips
     too (looping audio). */
 std::vector<double> repeatStarts (te::Clip&);

@@ -1,6 +1,6 @@
 # Tools in every window that needs them
 
-Status: **DRAFT, steps 1 and 2 of 6 built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
+Status: **DRAFT, steps 1 to 3 of 6 built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
 
 ## Purpose
 The Notes panel has a set of tools; no other window has any. In the Arrangement everything is a gesture of the pointer, a key or a right-click, and three common edits have no gesture at all: marking a stretch of time *inside* a clip, sliding what a clip plays without moving it, and stretching a clip by its edge. Stephen asked for tools wherever they're needed, the Arrangement first (2026-12-24).
@@ -35,10 +35,12 @@ The row sits in the corner above the track headers, on the bar-number line, with
 | **Range** | A | *(built)* Drag anywhere, over clips too: a stretch of time on the tracks crossed (`Selection::getRange`, as from empty space today). Double-click a clip: exactly its length |
 | **Draw** | D | On a MIDI or beat track: drag out an empty clip. On an automation lane: the Notes panel's pen and its shapes (`CurveLane`). On an audio track: the pointer says no |
 | **Split** | C | *(built)* As in Notes: a line shows the cut, a click cuts, Alt off the grid, Shift every track. A selected clip's halves are both selected |
-| **Mute** | T | Click or drag across clips: silent, still there, drawn faint. Again to bring back. **New:** clips can't be muted at all today; `clip.mute` (key 0, as in Notes) does it to the selection |
+| **Mute** | T | *(built)* Click or drag across clips: silent, still there, drawn faint. Again to bring back; one drag does one of the two, whichever its first clip needed. `notes.mute` (key 0, as in Notes) does it to the selected clips, or to a selected stretch of time, cutting clips at its ends |
 | **Erase** | E | *(clips built; lanes with step 4, which brings the lane's drawing here)* Click or drag across clips to delete them; on a lane, wipes points |
 
-- **Join** (`clip.join`, Ctrl+J, as Glue in Notes): MIDI clips on one track become one clip. Audio becomes a new file with gain, fades, warping and the gaps between written in (`RenderBatch`), before the track's devices. One undo step.
+- **Join** *(built)* (`notes.glue`, Ctrl+J, as Glue in Notes; the core is `src/engine/Join.h`): a track's selected clips, and whatever lies between them, become one clip. With a stretch of time selected: what's inside it, exactly that long, even part of one clip (Live's way). One undo step.
+  - **MIDI** plays the same notes: repeats, the groove, adjustments and what sources move are written in; chance stays a chance; controller lanes keep their points. A muted clip's notes come along muted. A clip's other variations don't.
+  - **Audio** becomes a new file in the song's assets, with gain, fades, warping and the gaps written in, before the track's devices, at the highest rate among the files. A muted clip among them is silence in it; a track whose clips are all muted isn't joined, and with a sound file missing nothing is. The new clip doesn't follow the song's tempo until you give it one. It plays 2 samples (0.04 ms) late, which the engine's reader adds every time a file is rendered, as in freeze and bounce.
 - **Time in a clip's upper half** (a setting, *Pointer selects time in the upper half of a clip*, **off**; DRAFT, Stephen's call): the Pro Tools and Studio One way, for clips tall enough. The name strip along the top still moves the clip.
 - **Tool options in Properties:** Split: *every track*. Draw on a lane: the pen shapes and step width. Stretch: *Melodic* or *Percussive*.
 
@@ -59,11 +61,11 @@ Unchanged but for coming from the shared row.
 
 ## Connections
 - **One action a tool** *(built)*: `notes.splitTool` is Split in every window, run where you are, so one key is one tool by construction, and a remapped key moves everywhere. A window's list (`ToolSet::Item`) says what the tool does there. The ids of the five Notes had first stay (saved shortcuts name them); new ones are `tool.range` and so on. Mute and Join share Notes' keys (0, Ctrl+J), so they are `notes.mute` and `notes.glue`, named for clips in the Arrangement.
-- **Named actions:** each tool, `clip.mute`, `clip.join`; in the palette, Settings ▸ Keys, and a right-click for the last two.
+- **Named actions:** each tool, `notes.mute`, `notes.glue`; in the palette, Settings ▸ Keys, and a right-click for the last two.
 - **Held keys:** Shift adds or locks, Alt is off the grid. Ctrl+Alt is new, for Slip: check `DragFeel.h` first, where Ctrl already adds and copies.
 - **Undo:** one step per press and drag, across clips too. **Recording:** a take isn't a clip until it ends, so no tool can touch it.
-- **Clip mute** is song data: heard by playback, export, freeze, `playbackSequence` and takes; carried by `SongPiece` and `bringTracks`; old songs open with nothing muted.
-- **Styles:** a muted clip, the split line and the tool row are elements. The split line is the *Time range* style, as in Notes. **Frozen tracks:** Split and Erase leave their clips alone and say so (`isFrozen`). **Guide:** a tools table for each window.
+- **Clip mute** *(built)* is song data, Tracktion's own on the clip (`toggleMuted`, Editing.h), so playback, export and freeze keep it silent and copies carry it. Session cells have it too. A take kept from a muted clip isn't muted, so choosing it plays it; overdubbing into a muted clip brings it back.
+- **Styles:** a muted clip is the `clip` part's `muted` strength (*Muted clip*; DRAFT 35%). The split line is the *Time range* style, as in Notes. **Frozen tracks:** Split and Erase leave their clips alone and say so (`isFrozen`). **Guide:** a tools table for each window.
 - **Properties:** Tool shows the current tool's options above the selection's rows.
 
 ## Not covered
@@ -80,7 +82,7 @@ Clip gain drawn as a line (22.8); a Bend tool for pitch in audio; number keys fo
 ## Steps
 1. *(built 2026-12-29)* `ToolRow` shared; Notes on it, nothing changed on screen.
 2. *(built 2026-12-29)* Arrangement: Pointer, Range, Split, Erase.
-3. Clip mute and its tool; Join.
+3. *(built 2026-12-29)* Clip mute and its tool; Join.
 4. Draw, with the pens on automation lanes.
 5. Slip and Stretch.
 6. Audio.

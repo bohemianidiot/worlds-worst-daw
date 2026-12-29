@@ -11,6 +11,9 @@ namespace wwd
 bool canBounce (te::Track&);
 bool isFrozen (te::Track&);
 
+/** A free WAV in the song's assets for a render, not one of `taken`; adds itself to them. */
+juce::File newAssetFile (te::Edit&, const juce::String& name, juce::Array<juce::File>& taken);
+
 /** Renders ready for an Exporter. While one exists the tracks' faders and sends are out of the way and they're unmuted;
     delete it when the exporter has finished, and everything is as it was. */
 class TrackRender

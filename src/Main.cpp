@@ -1276,6 +1276,7 @@ private:
     juce::TimedCallback saveWorkspaces { [this] { saveWorkspaces.stopTimer(); workspaces.save(); } };
     wwd::DockHost dockHost;   // after the panels it shows, so it goes first
     std::unique_ptr<Session> session;
+    std::unique_ptr<wwd::JoinRender> joinRender;     // while audio clips are joined
     std::unique_ptr<wwd::TrackRender> trackRender;   // while a bounce or freeze renders
     wwd::Exporter exporter;   // after the session, so it stops before the song it renders goes
     std::unique_ptr<juce::AlertWindow> exportWindow;   // modal while the exporter runs
@@ -1333,6 +1334,7 @@ private:
         exporter.cancel();
         exportWindow = nullptr;
         trackRender.reset();
+        joinRender.reset();
     }
 
     /** Tracktion stops reaching the song (MIDI controllers, learn) before it goes. */
@@ -1362,6 +1364,7 @@ private:
         session->grid.keepJamWith ([this] (const juce::ValueTree& jam) { session->song.keepJam (jam); });
         session->transport.onStopped = [this] { session->grid.songStopped(); };
         session->arrangement.onOpenClip = session->grid.onOpenClip = [this] (wwd::te::Track& track, wwd::te::Clip* clip) { openClip (track, clip); };
+        session->arrangement.onJoin = [this] (auto joins, auto then) { joinAudio (std::move (joins), std::move (then)); };
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
         session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().get (wwd::settings::playheadSnaps); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
@@ -1556,6 +1559,20 @@ private:
                 else if (auto* track = wwd::placeBounce (*done[i], file.destFile, file.time.getStart(), part))
                     session->selection.selectTrack (track);
             }
+        });
+    }
+
+    /** Joins audio clips (tools.md): renders them, then the files take their places. */
+    void joinAudio (std::vector<wwd::ClipJoin> joins, std::function<void (juce::Array<wwd::te::Clip*>)> then)
+    {
+        joinRender = std::make_unique<wwd::JoinRender> (std::move (joins));
+        render ("Joining clips", {}, joinRender->renders, [this, then] (const juce::String& error)
+        {
+            const auto done = std::move (joinRender);
+            if (error.isNotEmpty())
+                return statusBar.showNotice (error);
+            session->song.getEdit().getUndoManager().beginNewTransaction();
+            then (done->place());
         });
     }
 

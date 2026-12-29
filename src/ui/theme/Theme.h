@@ -141,6 +141,7 @@ struct Parts
         LineColour wave;
         float radius = 3.0f, outline = 0.0f, glow = 0.0f;
         float repeat = 0.6f;       // a looped MIDI clip's notes after the first time round: their lines' strength (DRAFT)
+        float muted = 0.35f;       // a muted clip's strength, all of it (DRAFT)
         float start = 0.0f;        // notes: a line down where each begins, in the wave's colour
     } clip;
 

@@ -121,6 +121,15 @@ void splitAtRange (const juce::Array<te::Track*>& tracks, te::TimeRange range)
             }
 }
 
+void toggleMuted (const juce::Array<te::Clip*>& chosen)
+{
+    auto clips = chosen;
+    clips.removeIf ([] (te::Clip* c) { return ! isCell (*c) && isFrozen (*c->getTrack()); });
+    const auto silence = std::any_of (clips.begin(), clips.end(), [] (te::Clip* c) { return ! c->isMuted(); });
+    for (auto* clip : clips)
+        clip->setMuted (silence);
+}
+
 juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& chosen)
 {
     auto clips = chosen;

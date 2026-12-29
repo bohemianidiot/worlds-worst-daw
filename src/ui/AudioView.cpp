@@ -619,7 +619,7 @@ PortalDescription AudioView::describe()
     PortalDescription d;
     d.key = "audio";
     d.now = { block ("time", "Time", { follow, tempo, scale, clear }), block ("pitch", "Pitch", { asSlider (shared.transpose()), asSlider (cents), sound }) };
-    d.settings = { block ("clip", "Clip", { shared.name(), shared.colour(), shared.repeat(), asSlider (shared.gain()) }) };
+    d.settings = { block ("clip", "Clip", { shared.name(), shared.colour(), shared.repeat(), shared.muted(), asSlider (shared.gain()) }) };
     return d;
 }
 } // namespace wwd

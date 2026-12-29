@@ -1,6 +1,7 @@
 #include "SessionView.h"
 #include "AudioView.h"
 #include "ClipPicture.h"
+#include "ClipRows.h"
 #include "DragFeel.h"
 #include "TrackMenus.h"
 #include "engine/Beat.h"
@@ -565,6 +566,8 @@ void SessionView::paintClip (juce::Graphics& g, te::Clip& clip, juce::Rectangle<
     const auto title = button.withLeft (button.getRight()).withRight (inner.getRight());
     inner.setTop (button.getBottom());
     inner.removeFromBottom (t.space.xs);   // the progress line's
+    if (clip.isMuted())
+        g.beginTransparencyLayer (part.muted);
     paintGlow (g, area.toFloat(), part.radius, trackColour, part.glow);
     paintArt (g, *this, Post::Kind::clips, area.toFloat(), [&] (juce::Graphics& art)
     {
@@ -585,6 +588,8 @@ void SessionView::paintClip (juce::Graphics& g, te::Clip& clip, juce::Rectangle<
     drawSign (g, button, now.state == CellState::stopping, sign.withMultipliedAlpha (now.lit ? 1.0f : 0.25f));
     g.setColour (ink);
     ThemeText::draw (g, t, TextStyle::small, clip.getName(), title.toFloat(), juce::Justification::centredLeft);
+    if (clip.isMuted())
+        g.endTransparencyLayer();
 
     if (now.progress >= 0)
         paintProgress (g, area, part.radius, (double) now.progress / cell.x, t.roles.playhead);
@@ -1022,6 +1027,7 @@ void SessionView::showCellMenu (te::Clip& clip)
         actions.addTo (menu, "clip.edit", this);
     if (clip.canLoop())
         actions.addTo (menu, "clip.loop", this);
+    actions.addTo (menu, "notes.mute", this);
     if (dynamic_cast<te::AudioClipBase*> (&clip) != nullptr)
         addTimeAndPitch (menu, actions, this);
     menu.addSeparator();
@@ -1121,6 +1127,13 @@ void SessionView::addActions()
     {
         return sceneChosen ? actions.isEnabled ("session.deleteScene", this) : anyCells() || (selection.areTracksPicked() && actions.isEnabled ("track.delete", nullptr));
     });
+    auto& mute = handle ("notes.mute", [this]
+    {
+        edit.getUndoManager().beginNewTransaction();
+        toggleMuted (selectedCells());
+        repaint();
+    }, anyCells);
+    mute.name = [this] { const auto cells = selectedCells(); return clipMuteName (cells); };
     handle ("edit.copy", [this] { clipboard.copy (selectedCells()); }, anyCells);
     handle ("edit.cut", [this] { clipboard.copy (selectedCells()); removeCells(); }, anyCells);
     handle ("edit.paste", [this]

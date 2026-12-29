@@ -1076,6 +1076,18 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot]
     {
         shoot ("arrangement-tools", *getTopLevelComponent());
+        actions.run ("tool.mute", &session->arrangement);
+        juce::Array<wwd::te::Clip*> some;   // every other clip silent
+        for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))
+            for (int i = 0; i < track->getClips().size(); i += 2)
+                some.add (track->getClips()[i]);
+        wwd::toggleMuted (some);
+        session->selection.selectClips ({ some.getFirst() });
+    });
+    add ([this, shoot]
+    {
+        shoot ("arrangement-muted", *getTopLevelComponent());
+        actions.run ("edit.undo", nullptr);
         actions.run ("notes.pointerTool", &session->arrangement);
         dockHost.toggleMaximised ("arrangement");
     });

@@ -182,6 +182,8 @@ void ArrangementView::paint (juce::Graphics& g)
             const auto* audio = dynamic_cast<te::AudioClipBase*> (clip);
             const auto gain = audio != nullptr ? audio->getGainDB() : 0.0f;
 
+            if (clip->isMuted())
+                g.beginTransparencyLayer (part.muted);
             paintGlow (g, r.toFloat(), part.radius, trackColour, part.glow);
             // The clip's artwork goes through the post effects aimed at clips; its name and handles never do.
             paintArt (g, *this, Post::Kind::clips, r.toFloat().getIntersection (lanes.toFloat()), [&] (juce::Graphics& art)
@@ -258,6 +260,8 @@ void ArrangementView::paint (juce::Graphics& g)
                 g.fillRect ((float) r.getX(), gainY (r, gain), (float) r.getWidth(), lw);
                 drawFades (g, *wave, r);
             }
+            if (clip->isMuted())
+                g.endTransparencyLayer();
 
             if (selection.isSelected (*clip))
                 paintSelection (g, t, r.toFloat(), part.radius, "arrangement/clip");

@@ -223,6 +223,85 @@ te::MidiClip* addClip (te::AudioTrack& track, te::TimeRange range)
     return clip.get();
 }
 
+namespace
+{
+/** A note that began before the loop starts part-way in on each pass: Tracktion's copy of it doesn't say how far. By
+    the copies among `notes`, the beats of them gone. */
+std::map<const te::MidiNote*, double> cutByLoop (te::MidiClip& clip, const std::vector<te::MidiNote*>& notes)
+{
+    std::map<const te::MidiNote*, double> gone;
+    if (clip.isLooping())
+    {
+        const auto loopStart = clip.getLoopStartBeats().inBeats(), loopLength = clip.getLoopLengthBeats().inBeats();
+        for (auto* note : notes)
+        {
+            const auto passes = note->getStartBeat().inBeats() / loopLength;
+            if (std::abs (passes - std::round (passes)) * loopLength > 1.0e-6 || lineOf (*note).empty())
+                continue;
+            const auto line = lineOf (*note);
+            const te::MidiNote* cut = nullptr;
+            for (auto* original : clip.getSequence().getNotes())
+            {
+                if (original->getNoteNumber() != note->getNoteNumber() || lineOf (*original) != line)
+                    continue;
+                const auto start = original->getStartBeat().inBeats();
+                if (std::abs (start - loopStart) < 1.0e-6)   // one that starts right there: whole
+                {
+                    cut = nullptr;
+                    break;
+                }
+                if (start < loopStart && original->getEndBeat().inBeats() > loopStart)
+                    cut = original;
+            }
+            if (cut != nullptr)
+                gone[note] = loopStart - cut->getStartBeat().inBeats();
+        }
+    }
+    return gone;
+}
+} // namespace
+
+std::vector<Note> notesAsPlayed (te::MidiClip& clip, juce::Range<double> song)
+{
+    const auto origin = clip.getContentStartBeat().inBeats();
+    const auto from = clip.getStartBeat().inBeats(), to = clip.getEndBeat().inBeats();
+    const auto early = playsEarlyNotes (clip) || clip.isLooping();
+    auto& copies = clip.getSequenceLooped();
+    DrivenCopy driven (clip, copies);
+    std::vector<te::MidiNote*> kept;
+    std::vector<Note> moved;
+    for (auto* copy : copies.getNotes())
+        if (const auto note = driven.note (*copy); early || origin + note.start >= from - 1.0e-9)
+        {
+            kept.push_back (copy);
+            moved.push_back (note);
+        }
+    const auto gone = cutByLoop (clip, kept);
+    GroovePlay groove (clip);
+    const auto grooves = driven.groove (moved);
+    std::vector<Note> played;
+    for (size_t i = 0; i < moved.size(); ++i)
+    {
+        auto note = moved[i];
+        if (! grooves.empty())
+            groove.setAmounts (grooves[i]);
+        note.velocity = groove.velocity (note.start, note.pitch, note.velocity);
+        const auto start = origin + groove.start (note.start, note.pitch), end = start + note.length;
+        const auto first = std::max ({ start, from, song.getStart() }), last = std::min ({ end, to, song.getEnd() });
+        if (last <= first + 1.0e-9)
+            continue;
+        const auto cut = gone.find (kept[i]);
+        const auto into = first - start + (cut != gone.end() ? cut->second : 0.0);
+        if (into > 0.0 && ! note.line.empty())
+            note.line = lineFrom (note.line, into);
+        note.id = 0;
+        note.start = first - song.getStart();
+        note.length = last - first;
+        played.push_back (note);
+    }
+    return played;
+}
+
 juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiClip& clip, te::MidiList::TimeBase timeBase, bool generateMPE,
                                             std::optional<NoteChannels> channels)
 {
@@ -256,35 +335,7 @@ juce::MidiMessageSequence playbackSequence (const te::MidiList& list, te::MidiCl
     for (auto* note : dropped)
         played.removeNote (*note, nullptr);
 
-    // A note that began before the loop starts part-way in on each pass: Tracktion's copy of it doesn't say how far.
-    std::map<const te::MidiNote*, double> gone;
-    if (clip.isLooping())
-    {
-        const auto loopStart = clip.getLoopStartBeats().inBeats(), loopLength = clip.getLoopLengthBeats().inBeats();
-        for (auto* note : kept)
-        {
-            const auto passes = note->getStartBeat().inBeats() / loopLength;
-            if (std::abs (passes - std::round (passes)) * loopLength > 1.0e-6 || lineOf (*note).empty())
-                continue;
-            const auto line = lineOf (*note);
-            const te::MidiNote* cut = nullptr;
-            for (auto* original : clip.getSequence().getNotes())
-            {
-                if (original->getNoteNumber() != note->getNoteNumber() || lineOf (*original) != line)
-                    continue;
-                const auto start = original->getStartBeat().inBeats();
-                if (std::abs (start - loopStart) < 1.0e-6)   // one that starts right there: whole
-                {
-                    cut = nullptr;
-                    break;
-                }
-                if (start < loopStart && original->getEndBeat().inBeats() > loopStart)
-                    cut = original;
-            }
-            if (cut != nullptr)
-                gone[note] = loopStart - cut->getStartBeat().inBeats();
-        }
-    }
+    const auto gone = cutByLoop (clip, kept);
 
     std::vector<Note> moved;   // by the sources that drive the clip's adjustments
     for (auto* note : kept)

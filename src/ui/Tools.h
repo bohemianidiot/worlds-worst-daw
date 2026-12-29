@@ -7,7 +7,7 @@ namespace wwd
 struct Theme;
 
 /** Every window's tools (tools.md), with their icons and pointers. A tool two windows have is one tool: same icon, same key. */
-enum class Tool { pointer, range, draw, split, erase, line };
+enum class Tool { pointer, range, draw, split, mute, erase, line };
 
 /** A tool's icon in a unit square (DRAFT shapes, until M14's icon pass): stroked in the button's text colour. */
 juce::Path toolIcon (Tool);

@@ -24,7 +24,7 @@ PortalDescription SessionView::describe()
 
     const ClipRows clip { "session.clip", { edit, [this] { return selectedCells(); }, [] { return 1.0; }, changed } };
     PortalBlock cells { .id = "clips", .heading = [this] { return clipsHeading (selectedCells()); },
-                        .rows = { clip.name(), clip.colour(), clip.loopLength(), clip.repeat(), clip.gain(), clip.transpose() }, .shown = onCells };
+                        .rows = { clip.name(), clip.colour(), clip.loopLength(), clip.repeat(), clip.muted(), clip.gain(), clip.transpose() }, .shown = onCells };
     for (auto& row : clip.fades())
         cells.rows.push_back (std::move (row));
 

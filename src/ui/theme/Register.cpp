@@ -124,6 +124,7 @@ const std::vector<Thing>& things()
         { "glow", "Glow", T::number, 0, 32, nullptr, "neon", main, "./glow", 1 },
         { "start", "Line where it starts", T::number, 0, 4, nullptr, "note", Tier::fine, "./start" },
         { "repeat", "Repeats", T::percent, 0, 1, nullptr, "loop", Tier::fine, "./repeat" },
+        { "muted", "Muted clip", T::percent, 0, 1, nullptr, "faint silent off", Tier::fine, "./muted" },
     };
     static const std::vector<Setting> lineRows {
         { "width", "Width", T::number, 0, 6, nullptr, "thick", main, "./width" },

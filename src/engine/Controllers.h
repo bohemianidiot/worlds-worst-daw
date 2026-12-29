@@ -110,6 +110,10 @@ bool penUsesStep (PenShape);
     a value between them at each step (the same for the same `seed`). In time order, spanning the drag. */
 CurvePoints penPoints (PenShape, const CurvePoints& path, double step, juce::int64 seed);
 
+/** Each controller lane as the clip plays it inside `song` (song beats), as points counted from its start, to write into
+    another clip: once per repeat, and back to its default at the end if it resets. */
+std::map<int, CurvePoints> controllersAsPlayed (te::MidiClip&, juce::Range<double> song);
+
 /** What playback sends for the clip's controllers (midi-tools.md "Playback"), written into `played`, a copy of the
     list that plays (its looped sequence when it loops), whose `shown` beats are what the clip shows: each lane starts
     at its value where the clip (or each repeat of its loop) starts, ramps between points along their curves (a value

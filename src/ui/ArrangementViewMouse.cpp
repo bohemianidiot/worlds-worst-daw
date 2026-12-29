@@ -184,11 +184,18 @@ void ArrangementView::pressTool (const juce::MouseEvent& e)
         return selectRangeTo (e.getPosition());
     }
     edit.getUndoManager().beginNewTransaction();
-    if (tools.get() == Tool::erase)
+    if (tools.get() == Tool::mute)
+    {
+        drag = Drag::mute;
+        muting.reset();
+        strokeTo = e.getPosition();
+        muteAlong (strokeTo, strokeTo);
+    }
+    else if (tools.get() == Tool::erase)
     {
         drag = Drag::erase;
-        erasedTo = e.getPosition();
-        eraseAlong (erasedTo, erasedTo);
+        strokeTo = e.getPosition();
+        eraseAlong (strokeTo, strokeTo);
     }
     else if (tools.get() == Tool::split)
     {
@@ -245,16 +252,33 @@ void ArrangementView::updateSplitHover()
         repaint();
 }
 
-void ArrangementView::eraseAlong (juce::Point<int> from, juce::Point<int> to)
+juce::ReferenceCountedArray<te::Clip> ArrangementView::clipsAlong (juce::Point<int> from, juce::Point<int> to)
 {
-    juce::ReferenceCountedArray<te::Clip> gone;
+    juce::ReferenceCountedArray<te::Clip> found;
     const auto all = te::getAudioTracks (edit);
     const auto seen = tracksArea();
     const juce::Line<float> way (from.toFloat(), to.toFloat());
     for (int i = 0; i < all.size(); ++i)
         for (auto* clip : all[i]->getClips())
             if (const auto r = clipBounds (*clip, i).getIntersection (seen); ! r.isEmpty() && (r.contains (to) || r.toFloat().intersects (way)))
-                isFrozen (*all[i]) ? sayFrozen() : (void) gone.add (clip);
+                isFrozen (*all[i]) ? sayFrozen() : (void) found.add (clip);
+    return found;
+}
+
+void ArrangementView::muteAlong (juce::Point<int> from, juce::Point<int> to)
+{
+    for (auto* clip : clipsAlong (from, to))
+    {
+        if (! muting.has_value())
+            muting = ! clip->isMuted();
+        clip->setMuted (*muting);
+    }
+    repaint();
+}
+
+void ArrangementView::eraseAlong (juce::Point<int> from, juce::Point<int> to)
+{
+    const auto gone = clipsAlong (from, to);
     for (auto* clip : gone)
         clip->removeFromParent();
     if (! gone.isEmpty())
@@ -420,7 +444,9 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
         return selectRangeTo (e.getPosition());
 
     if (drag == Drag::erase)
-        return eraseAlong (std::exchange (erasedTo, e.getPosition()), e.getPosition());
+        return eraseAlong (std::exchange (strokeTo, e.getPosition()), e.getPosition());
+    if (drag == Drag::mute)
+        return muteAlong (std::exchange (strokeTo, e.getPosition()), e.getPosition());
 
     if (drag == Drag::box)
     {
@@ -504,6 +530,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             break;
         case Drag::take:
         case Drag::erase:
+        case Drag::mute:
         case Drag::box:
         case Drag::range:
         case Drag::ruler:

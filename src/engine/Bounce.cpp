@@ -43,11 +43,21 @@ bool canBounce (te::Track& track)
 
 bool isFrozen (te::Track& track) { return track.state.getChildWithName (frozenID).isValid(); }
 
+juce::File newAssetFile (te::Edit& edit, const juce::String& wanted, juce::Array<juce::File>& taken)
+{
+    const auto folder = songFolder (edit).getChildFile ("assets");
+    const auto name = juce::File::createLegalFileName (wanted);
+    auto file = folder.getChildFile (name + ".wav");
+    for (int n = 2; file.exists() || taken.contains (file); ++n)
+        file = folder.getChildFile (name + " " + juce::String (n) + ".wav");
+    taken.add (file);
+    return file;
+}
+
 TrackRender::TrackRender (te::Edit& e, const juce::Array<te::Track*>& wanted, std::optional<te::TimeRange> part, double sampleRate, bool withModulation) : edit (e)
 {
     static juce::WavAudioFormat wav;
     const auto all = te::getAllTracks (edit);
-    const auto folder = songFolder (edit).getChildFile ("assets");
     juce::Array<juce::File> taken;
     for (auto* t : wanted)
     {
@@ -73,12 +83,7 @@ TrackRender::TrackRender (te::Edit& e, const juce::Array<te::Track*>& wanted, st
         p.time = part.value_or (time);
         if (! part.has_value())
             p.endAllowance = ringOut (track.pluginList.getPlugins());
-        const auto name = juce::File::createLegalFileName (track.getName() + " bounced");
-        auto file = folder.getChildFile (name + ".wav");
-        for (int n = 2; file.exists() || taken.contains (file); ++n)
-            file = folder.getChildFile (name + " " + juce::String (n) + ".wav");
-        taken.add (file);
-        p.destFile = file;
+        p.destFile = newAssetFile (edit, track.getName() + " bounced", taken);
         renders.push_back (p);
 
         for (auto* plugin : track.pluginList)

@@ -136,6 +136,7 @@ Lane keep (te::Track& track, const juce::ValueTree& clipState)
     auto lane = lanes.getChild (index);
     auto copy = clipState.createCopy();
     copy.removeProperty (fromID, nullptr);
+    copy.removeProperty (te::IDs::mute, nullptr);   // or choosing the take later would play nothing
     copy.removeProperty (te::IDs::autoCrossfade, nullptr);   // or it would be left lying over what it replaces
     lane.appendChild (copy, um (track));
     return lane;
@@ -157,7 +158,7 @@ juce::Array<te::Clip*> use (te::Track& track, const Lane& lane, te::TimeRange wa
         auto range = piece.range.getIntersectionWith (wanted);
         juce::ReferenceCountedArray<te::Clip> joined;   // what already plays from this take beside it becomes part of the new piece
         for (auto* clip : owner->getClips())
-            if (const auto there = joinedRange (*owner, *clip); isFrom (clip->state, lane, piece) && linesUp (clip->state, piece)
+            if (const auto there = joinedRange (*owner, *clip); ! clip->isMuted() && isFrom (clip->state, lane, piece) && linesUp (clip->state, piece)
                 && there.getStart() <= range.getEnd() + margin && range.getStart() <= there.getEnd() + margin
                 && piece.range.expanded (margin).contains (there))   // or it's another piece of the same recording
             {

@@ -75,7 +75,7 @@ PortalDescription BeatView::describe()
                                },
                                [this] (int i) { change ([i] (te::MidiClip& m) { setStepsPerBeat (m, stepSizes[(size_t) i].perBeat); }); });
     d.settings = { { .id = "clip", .heading = [] { return juce::String ("Clip"); },
-                     .rows = { shared.name(), shared.colour(), length, stepSize, grooveRow ("beat.clip.groove", [this] { return clip(); }, actions, *this), shared.repeat() },
+                     .rows = { shared.name(), shared.colour(), length, stepSize, grooveRow ("beat.clip.groove", [this] { return clip(); }, actions, *this), shared.repeat(), shared.muted() },
                      .shown = hasClip, .tip = "Saved with this clip" },
                    { .id = "view", .heading = [] { return juce::String ("View"); },
                      .rows = { settingRow (&storage, settings::beatFirstRowAtTop, "beat.view.firstRowAtTop"), settingRow (&storage, settings::beatShowNotes, "beat.view.showNotes"),

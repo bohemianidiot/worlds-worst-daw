@@ -94,6 +94,7 @@ clip {
   glow: 0
   start: 0
   repeat: 60%
+  muted: 35%
   color: track
 }
 mark {

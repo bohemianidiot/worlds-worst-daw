@@ -16,6 +16,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     GridTest.cpp
     GuideTest.cpp
     BounceTest.cpp
+    JoinTest.cpp
     ExportTest.cpp
     SongWatcherTest.cpp
     DevicesTest.cpp
@@ -85,6 +86,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/engine/DrumSounds.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Presets.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Bounce.cpp
+    ${PROJECT_SOURCE_DIR}/src/engine/Join.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Export.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/FollowActions.cpp
     ${PROJECT_SOURCE_DIR}/src/engine/Instruments.cpp

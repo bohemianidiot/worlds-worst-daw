@@ -316,6 +316,21 @@ private:
         expect (counts() == std::pair (3, 3), "every track");
         t.storage->set (wwd::settings::splitEveryTrack, false);
 
+        view.getTools().set (wwd::Tool::mute);
+        const auto silent = [&] { const auto clips = upper->getClips(); return std::count_if (clips.begin(), clips.end(), [] (auto* clip) { return clip->isMuted(); }); };
+        press (onUpper.translated (-20.0f, 0.0f), onUpper.translated (20.0f, 0.0f));
+        expect (silent() == 2 && counts() == std::pair (3, 3), "a drag silences both halves, and they stay");
+        press (onUpper, onUpper);
+        expectEquals ((int) silent(), 1, "the same again brings one back");
+        press (onUpper.translated (-20.0f, 0.0f), onUpper.translated (20.0f, 0.0f));
+        expectEquals ((int) silent(), 0, "one drag does one thing: what its first clip needed");
+        wwd::undo (edit);
+        expectEquals ((int) silent(), 1, "each an undo step");
+        wwd::undo (edit);
+        expectEquals ((int) silent(), 2, "each an undo step");
+        wwd::undo (edit);
+        expectEquals ((int) silent(), 0, "each an undo step");
+
         view.getTools().set (wwd::Tool::erase);
         press (onUpper.translated (-20.0f, 0.0f), onUpper.translated (20.0f, 0.0f));
         expect (counts() == std::pair (1, 3), "a drag over the cut takes both halves");

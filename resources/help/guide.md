@@ -42,7 +42,9 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Double-click empty space on a MIDI or beat track to make a clip. Double-click any clip to open it.
 - Tools sit in the corner over the track names. Tap a tool's key to switch, or hold it to borrow the tool until you let go; Esc goes back to the Pointer. The same key is the same tool in Notes.
 - {notes.pointerTool}: everything below. {tool.range}: drag anywhere, over clips too, to select a stretch of time; double-click a clip for exactly its length.
-- {notes.splitTool}: a click cuts the clip where the line shows; Shift cuts every track, Alt goes off the grid. {notes.eraseTool}: click or drag across clips to delete them.
+- {notes.splitTool}: a click cuts the clip where the line shows; Shift cuts every track, Alt goes off the grid. {tool.mute}: click or drag across clips to silence them; they stay, drawn faint, and the same again brings them back. {notes.eraseTool}: click or drag across clips to delete them.
+- {notes.mute} silences the selected clips, or just a selected stretch of time, and brings them back. Slicing a clip mutes it: this is how to hear it again.
+- {notes.glue}, called Join here, makes a track's selected clips, and what lies between them, one clip. Audio is written to a new file with its fades and levels in it; notes stay notes. With a stretch of time selected, the new clip is exactly that long.
 - Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
 - Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
 - Shift-click adds a clip to the ones selected, or takes it out, and Shift-drag on empty space draws a box round whole clips. Notes, automation points and Session cells work the same way.
@@ -61,6 +63,7 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 - To swap between versions of a part mid-bar, turn on Legato for them in Properties: a cell then goes on from where the last one had got to, instead of from its start. Set Starts at to 1/4 or None to swap quickly.
 - A cell can lead to another by itself: in Properties, set Then to Next, Previous, Random, Again or Stop, After to how long it plays first, and Chance % to how often it happens. Cells next to each other on a track take turns; leave an empty cell between two groups.
 - To record into a cell, arm the track (its record button): its empty cells get a red dot. Press one and play. It records from the next launch point; press it again and it plays round from the next one. In Properties, Record length can end it for you after so many bars. The action {session.recordCell} does the same from a key or a MIDI button.
+- {notes.mute} silences the selected cells, or brings them back: they stay, drawn faint, and launch without a sound.
 - A square stops the track. The triangles down the right start a whole row, and tracks with nothing there stop.
 - A track plays its cells or its arrangement, never both. While it plays cells its lane in the arrangement is dimmed: press Back to arrangement on it to hear the arrangement again.
 - Drag a clip to another cell to move it, or hold Alt to copy. Drag it into the arrangement to use it there. Double-click a clip to edit its notes.
