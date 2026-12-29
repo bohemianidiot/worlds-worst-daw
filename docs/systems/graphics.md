@@ -63,7 +63,6 @@ A theme is a text file of lines such as `strip.corners: 6`. Your changes to a th
 One panel, **Look**, docked like any other (View ▸ Look; DRAFT: right side, 370 px). Settings ▸ Appearance shows the same component. It sits beside the app so you see what you change.
 
 **As built (6.1):** `src/ui/LookPage`, Themes and Adjust; `ThemeManager` opens `.look` files and keeps your changes. Where it differs, or waits:
-- **Everything, *Pick a part* and *Style…* come with 6.2.** Until then a right-click has no *Style…* item: the old page could only edit JSON, so its three tabs went now, not in 6.2. What it changed in one part can meanwhile be written in the theme's file, such as letters instead of icons on the track buttons (`icon.letters: yes`).
 - ***Start a new one* and *Open the folder*** stand under the pictures; *Install a theme…* takes the folder's place with 6.4. *Delete* shows for a theme of your own. *Load a font file…* is at the foot of the font list (*Fonts*).
 - **The mode belongs to each theme's changes,** but isn't one: it doesn't count as "changed", stays when you drop changes, and isn't written into a theme you save.
 - **The drawing cost is worked out from what the theme asks for** (a moving background, glass, effects, shadows, glow), not measured: a measured word would jump about as you play.
@@ -74,6 +73,13 @@ One panel, **Look**, docked like any other (View ▸ Look; DRAFT: right side, 37
 
 - **Three rows of Adjust unfold in place** (Stephen, 2026-12-27: the ten were "maybe overly simplified"): *Corners* into panels, cards and buttons; *Depth* into the shape of the same three and where the light comes from; *Font* into titles, lists, buttons and numbers. Closed, it's still ten rows. What a row opens is its `more` in the register, and which are open is remembered.
 - **Beside the page** (compared at one size in Graphite, Porcelain and Lava, 2026-12-29): joined choices with the chosen one filled, handles on the sliders, an arrow on lists, the same row height. **Still different, on purpose:** the panel is drawn in Graphite's own colours, light with a light theme, so its accent is teal, not the page's blue; words sit on the containers' word line, 8 px in from the boxes, where the page has one line; the accent you have is a square like the others; *Movement* says in words why it's off; *Save as…* also works with nothing changed, which makes a copy; "changed" stands beside a theme's name in small letters.
+- **Everything, as built (6.2):** `src/ui/LookEverything`, made of the same `LookRow` as Adjust; `StyleMenu` finds the part under the mouse and picks. Where it says more than the design:
+  - **The list of parts is the tree's top** (28 kinds and things of their own); a part's page ends with the ones that follow it, so 90-odd parts are never one list. Its *Change* row is the way back up.
+  - **Search** shows parts called that first, then settings with a line of their own in the theme or your changes, the window's, and those whose part you named as well ("strip glow"). At most 40 rows. In Lava *glow* matches 160 and lists 16. The code is `look::find`, tested to find every setting by its plain name.
+  - **Only in Mixer** starts on when you've already changed that part in that panel alone, since those lines beat the wider ones.
+  - **A button that's on** gives *Buttons that are on*, a track's empty lane *Track lanes*.
+  - ***Pick a part*** washes and names what's under the mouse in every window of the app, in the look of *Drop places*. The wheel still scrolls; the Look panel stays usable; nothing else hears the click.
+- **A panel you ask for that has no room docked floats** (docking.md): on a small window *Style…* would otherwise open a folded Look panel.
 - **Settings, Appearance, *Open beside the song*** closes Settings and docks the panel.
 
 It is **always drawn plain** (Graphite's colours, dark or light with the mode, no effects), so a theme that went wrong can't hide its own repair. Menus stay plain too (decisions.md 2026-12-03).
@@ -318,7 +324,7 @@ A theme from a stranger is read by our parser and nothing else. SVG marks give t
 ## Connections
 | Shared system | Answer |
 | --- | --- |
-| Named actions | Built: `view.look`, `look.undo`, `look.drop`, `look.saveAs`, `look.next`, `look.previous`. With their steps: `look.pick`, `look.code`, `look.share`, `look.install`. `look.use:<name>` for each theme, so a theme can sit on a key, waits: the action list is fixed when the app starts, and themes aren't. *Style…* stays one item in the right-click menu |
+| Named actions | Built: `view.look`, `look.undo`, `look.drop`, `look.saveAs`, `look.next`, `look.previous`. `look.pick`. With their steps: `look.code`, `look.share`, `look.install`. `look.use:<name>` for each theme, so a theme can sit on a key, waits: the action list is fixed when the app starts, and themes aren't. *Style…* stays one item in the right-click menu |
 | App settings | `graphics.theme`, `graphics.effects` (Auto, Full, Still, Plain glass, Flat). The mode is the theme's line, except *System*, which reads the OS |
 | Styles | This is that system. A new visual adds a part or a register row in the same commit; the reviewer checks |
 | Held keys | Ctrl on a slider is fine, as everywhere |
@@ -374,7 +380,7 @@ Each is a commit that leaves the app working.
 
 **Session 6**
 - [x] 6.1 **The Look panel** (built 2026-12-27)**:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts. Stephen's five notes on it, 2026-12-29: rows that unfold, fonts, drawn as the page is, the button in Settings, roomier card headers.
-- [ ] 6.2 **Everything:** search, *Pick a part*, the inspector, and *Style…* back in right-click menus (`styleMenu::open` has no owner until then).
+- [x] 6.2 **Everything** (built 2026-12-29)**:** search, *Pick a part*, the inspector, and *Style…* back in right-click menus.
 - [ ] 6.3 **Code:** live editor, problems, completion, the reference.
 - [ ] 6.4 **Packs.**
 - [ ] 6.5 **Themes retuned,** Porcelain with colour (decided 2026-12-23), each inside its limits. CLAUDE.md's "Every new visual is a style" and `docs/systems/README.md`'s Styles row pointed here, the three old specs marked as history.

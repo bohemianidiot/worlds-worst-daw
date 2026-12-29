@@ -69,9 +69,12 @@ private:
     off, drag to paint; in a value mode, drag an on step up or down to set its value, across steps to draw a line,
     double-click to reset it. With no clip being edited the steps are shown off and do nothing. */
 class BeatView::Row final : public juce::Component,
-                            public juce::SettableTooltipClient
+                            public juce::SettableTooltipClient,
+                            public DrawsElements
 {
 public:
+    const char* elementAt (juce::Point<int> p) const override { return stepAt (p.x) >= 0 ? "beat/step" : nullptr; }
+
     Row (BeatView& v, SamplerPlugin& s) : view (v), sampler (&s)
     {
         mute.setWantsKeyboardFocus (false);

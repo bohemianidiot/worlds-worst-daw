@@ -352,6 +352,13 @@ void DockHost::showPanel (const juce::String& id, std::optional<DockSide> edge)
     }
     else
         change (layout.reopen (id, centredFloat (id)));
+    if (arrangement.squeezed.count (id) > 0)   // no room for it docked: it was asked for, so it floats over the rest
+    {
+        auto bounds = centredFloat (id);
+        if (edge == DockSide::left || edge == DockSide::right)
+            bounds.setX (*edge == DockSide::left ? 0 : getWidth() - bounds.getWidth());
+        change (layout.floatAt ({ id }, bounds));
+    }
     if (layout.where (id) == Layout::Where::floating)
         change (layout.raise (id));   // above the other floats
     if (auto* window = windowOf (id))

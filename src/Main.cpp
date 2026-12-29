@@ -203,6 +203,11 @@ public:
         };
         statusBar.onOffer = [this] (juce::Component& button) { answerOffer (button); };
         statusBar.onClick = [this] { openSettings(); settings.showGroup (wwd::settings::audio); };   // it reads the device
+        wwd::styleMenu::open = [this] (const wwd::StyleTarget& target)
+        {
+            dockHost.showPanel ("look", wwd::DockSide::right);
+            look.showPart (target);
+        };
         wwd::styleMenu::installFallback();
         statusBar.waitingFor = [this]
         {
@@ -214,7 +219,7 @@ public:
                 learn->cancelMapping();
             return source ? source.name() + ": click what it should move. Shift-click for several, Esc cancels" : juce::String();
         };
-        dockHost.onEscape = [this] { return session != nullptr && session->song.getControlLearn().cancelMapping(); };
+        dockHost.onEscape = [this] { return wwd::styleMenu::stopPicking() || (session != nullptr && session->song.getControlLearn().cancelMapping()); };
         audioEngine.onNotice = themeManager.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
 
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
@@ -250,6 +255,7 @@ public:
         audioEngine.onNotice = nullptr;
         themeManager.onNotice = nullptr;
         wwd::styleMenu::open = nullptr;
+        wwd::styleMenu::stopPicking();
     }
 
     juce::KeyListener* getKeyMappings() { return commandManager.getKeyMappings(); }
@@ -1104,6 +1110,11 @@ private:
         a.handle ("look.previous", [next] { next (-1); });
         a.handle ("look.undo", [this] { themeManager.undo(); }, [this] { return themeManager.canUndo(); });
         a.handle ("look.drop", [this] { themeManager.dropChanges(); }, [this] { return themeManager.hasChanges (themeManager.getSelectedTheme()); });
+        a.handle ("look.pick", [this]
+        {
+            dockHost.showPanel ("look", wwd::DockSide::right);
+            look.pickPart();
+        });
         a.handle ("look.saveAs", [this] { look.saveAs(); });
         a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
         a.handle ("view.maximise", [this]

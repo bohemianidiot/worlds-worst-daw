@@ -6,6 +6,7 @@
 #include "theme/ThemeManager.h"
 #include "KeysPage.h"
 #include "Panel.h"
+#include "SearchField.h"
 
 namespace wwd
 {
@@ -36,14 +37,8 @@ private:
     class Sheet;
     class Appearance;
     /** Esc empties it, then goes on to close Settings. It has the keys from the start, so it says what it's for even then. */
-    struct Search final : juce::TextEditor
-    {
-        void paintOverChildren (juce::Graphics&) override;
-        bool keyPressed (const juce::KeyPress&) override;
-    };
-
     AppPropertyStorage& storage;
-    Search search;
+    SearchField search { "Search settings" };
     juce::TextButton changedOnly { "Changed" }, resetAll { "Reset all" };
     juce::ListBox list { {}, this };
     PartEdge listEdge;

@@ -361,26 +361,6 @@ int groupNamed (const juce::String& name)
 }
 } // namespace
 
-bool SettingsPage::Search::keyPressed (const juce::KeyPress& key)
-{
-    if (key != juce::KeyPress::escapeKey)
-        return TextEditor::keyPressed (key);
-    if (isEmpty())
-        return false;   // on to the panel, which closes
-    setText ({});   // clear() tells nobody
-    return true;
-}
-
-void SettingsPage::Search::paintOverChildren (juce::Graphics& g)
-{
-    TextEditor::paintOverChildren (g);
-    if (! isEmpty())
-        return;
-    const auto& t = ThemeLookAndFeel::theme (*this);
-    g.setColour (t.roles.textMuted);
-    ThemeText::draw (g, t, TextStyle::body, "Search settings", getLocalBounds().reduced (t.space.m, 0).toFloat(), juce::Justification::centredLeft);
-}
-
 /** The Appearance group: its settings, and under them what the Look panel holds. */
 class SettingsPage::Appearance final : public juce::Component
 {

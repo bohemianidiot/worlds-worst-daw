@@ -1088,6 +1088,39 @@ bool Look::styled (const Thing& thing, const juce::String& panel) const
     return false;
 }
 
+Found find (const Look& look, const juce::String& typed)
+{
+    Found out;
+    const auto words = juce::StringArray::fromTokens (typed.toLowerCase(), " ", {});
+    const auto all = [&] (const juce::String& text) { return std::all_of (words.begin(), words.end(), [&] (auto& w) { return text.containsIgnoreCase (w); }); };
+    const auto any = [&] (const juce::String& text) { return std::any_of (words.begin(), words.end(), [&] (auto& w) { return w.isNotEmpty() && text.containsIgnoreCase (w); }); };
+    if (typed.trim().isEmpty())
+        return out;
+
+    for (const auto& t : things())
+        if (! t.code && all (juce::String (t.label) + " " + t.words))
+            out.things.push_back (&t);
+
+    std::vector<const Row*> named, others;
+    for (const auto& r : rows())
+    {
+        const auto thing = r.thing != nullptr ? juce::String (r.thing->label) + " " : juce::String();
+        const auto own = juce::String (r.setting->label) + " " + r.setting->words;
+        if (! all (thing + own + " " + r.key))
+            continue;
+        ++out.matches;
+        const auto set = r.thing == nullptr || r.thing->parent == nullptr
+                         || std::any_of (panels().begin(), panels().end(), [&] (const PanelName& p) { return look.lineFor (r.key, p.key, false) != nullptr; });
+        if (set || (any (thing) && any (own)))
+            (all (thing + r.setting->label) ? named : others).push_back (&r);
+    }
+    named.insert (named.end(), others.begin(), others.end());
+    for (const auto* r : named)   // each thing's together, where its first one is
+        if (std::none_of (out.rows.begin(), out.rows.end(), [&] (const Row* seen) { return seen->thing == r->thing; }))
+            std::copy_if (named.begin(), named.end(), std::back_inserter (out.rows), [&] (const Row* other) { return other->thing == r->thing; });
+    return out;
+}
+
 std::vector<Look::Control> Look::controls() const
 {
     std::vector<Control> out;

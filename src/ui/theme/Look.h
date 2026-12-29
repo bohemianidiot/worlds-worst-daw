@@ -126,6 +126,17 @@ private:
     void add (int sheet, int line, const juce::String& text) const;
 };
 
+/** The settings that answer to `words` (each word in its plain name, its code name or its other words), the best first and
+    a thing's together. Only those with a value of their own, the kinds' and those whose thing you named: `matches` counts
+    the rest too, which just follow them. `things`: the parts called that. */
+struct Found
+{
+    std::vector<const Row*> rows;
+    std::vector<const Thing*> things;
+    int matches = 0;
+};
+Found find (const Look&, const juce::String& words);
+
 /** What a look comes to for the drawing: a theme as resolveTheme's last step reads it, for the window and every zone. */
 struct Paint
 {

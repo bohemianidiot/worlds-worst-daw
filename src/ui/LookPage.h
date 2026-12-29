@@ -2,12 +2,19 @@
 
 #include "Actions.h"
 #include "Panel.h"
+#include "SearchField.h"
+#include "StyleMenu.h"
 #include "theme/ThemeManager.h"
 
 namespace wwd
 {
+class LookEverything;
+class LookRow;
+namespace lookParts { class Segments; }
+
 /** The Look panel's content (docs/systems/graphics.md "The Look panel"), docked like any other panel and in Settings ▸
-    Appearance: Themes (the mode and a picture of each theme), Adjust (ten controls, then the theme's own), and a foot
+    Appearance: Themes (the mode and a picture of each theme), Adjust (ten controls, then the theme's own), Everything (any
+    setting, by search, by part, or by clicking the part), and a foot
     with the drawing cost, whether text is readable, and Undo, Drop changes and Save. Always drawn plain, so a theme that
     went wrong can't hide its repair. Undo with the keys steps back through the look while this has the focus. */
 class LookPage final : public juce::Component,
@@ -17,7 +24,7 @@ class LookPage final : public juce::Component,
                        private juce::Timer
 {
 public:
-    enum class Tab { themes, adjust };
+    enum class Tab { themes, adjust, everything };
 
     /** `framed`: on a surface of its own, among things that wear the theme (Settings). */
     explicit LookPage (ThemeManager&, bool framed = false);
@@ -27,27 +34,31 @@ public:
     void saveAs();
     /** Opens or folds a row of Adjust that has more behind it, by its key ("corners"). */
     void unfold (const juce::String& key, bool open);
+    /** Everything, at this part. */
+    void showPart (const StyleTarget&);
+    /** Everything, with the settings that answer to `words`. */
+    void find (const juce::String& words);
+    /** The next click anywhere in the app shows that part here; a second call, or Esc, ends it. */
+    void pickPart();
 
     juce::Point<int> minimumContent() const override;
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override { resized(); repaint(); }
 
-    /** One setting's row: a dot when you've changed it, its name, its control, and an arrow back to the theme's own. */
-    class Row;
-
 private:
     class Gallery;
     class Adjust;
     class ThemeCard;
-    class Segments;
 
     ThemeManager& themes;
     const bool framed;
-    std::unique_ptr<Segments> tabs;
+    std::unique_ptr<lookParts::Segments> tabs;
+    SearchField search { "Find any setting" };
     juce::Viewport view;
     std::unique_ptr<Gallery> gallery;
     std::unique_ptr<Adjust> adjust;
+    std::unique_ptr<LookEverything> everything;
     juce::TextButton undo { "Undo" }, drop { "Drop changes" }, save { "Save" }, saveNew;
     juce::String cost, readable;
     bool measured = false;                       // cost and readable are the look's as it is now

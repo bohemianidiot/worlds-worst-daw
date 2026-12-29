@@ -11,7 +11,7 @@ struct Generic
 {
     const char* suffix;
     const char* label;
-    MaterialRole role;
+    std::optional<MaterialRole> role;
     const char* part;
     const char* outputs;
 };
@@ -24,6 +24,7 @@ const Generic generics[] = {
     { "knob", "Knob", MaterialRole::knob, "knobArc", "fill, outline, ring" },
     { "slider", "Slider", MaterialRole::inset, nullptr, "fill, outline" },
     { "switch", "Switch", MaterialRole::inset, nullptr, "fill, outline" },
+    { "scrollbar", "Scroll bar", std::nullopt, "scrollbar", "bar" },
 };
 
 std::vector<ElementInfo> build()
@@ -88,6 +89,7 @@ std::vector<ElementInfo> build()
         { "arrangement/session/progress", "Cell progress", Zone::arrangement, std::nullopt, "playhead", "line" },
         { "arrangement/session/recording", "Cell being recorded", Zone::arrangement, MaterialRole::inset, nullptr, "fill, outline" },
         { "arrangement/session/scene", "Scene", Zone::arrangement, MaterialRole::raised, nullptr, "fill, outline, text" },
+        { "beat/step", "Step", Zone::beat, std::nullopt, "step", "fill" },
         { "mixer/strip", "Strip", Zone::mixer, MaterialRole::card, nullptr, "fill, outline" },
         { "mixer/strip/fader", "Fader", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline" },
         { "mixer/strip/meter", "Meter", Zone::mixer, std::nullopt, "meter", "bars, ticks" },
@@ -170,6 +172,8 @@ const ElementInfo* elementOf (const juce::Component& c)
         suffix = "button";
     else if (dynamic_cast<const juce::TextEditor*> (&c) != nullptr)
         suffix = "field";
+    else if (dynamic_cast<const juce::ScrollBar*> (&c) != nullptr)
+        suffix = "scrollbar";
     else if (auto* slider = dynamic_cast<const juce::Slider*> (&c))
         suffix = slider->isRotary() ? "knob" : slider->isBar() ? "field" : "slider";
 

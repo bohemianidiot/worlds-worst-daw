@@ -1,3 +1,4 @@
+#include "ui/StyleMenu.h"
 #include "ui/theme/Look.h"
 #include "ui/theme/Elements.h"
 #include "ui/theme/ThemeManager.h"
@@ -224,14 +225,28 @@ public:
             expect (! ranged || r.setting->max > r.setting->min, r.key + " has no range");
             expect (graphite.get (r).has_value(), r.key + " has no value in Graphite");
         }
-        for (const auto& e : wwd::allElements())   // every old name has a new one
+
+        beginTest ("Every element a click can land on is a part of the language, of its own panel's kind");
+        for (const auto& e : wwd::allElements())
+            expect (wwd::styleMenu::thingOf (e) != nullptr, e.name);
+        const auto named = [] (const char* element) { return juce::String (wwd::styleMenu::thingOf (*wwd::findElement (element))->key); };
+        expectEquals (named ("mixer/strip"), juce::String ("strip"));
+        expectEquals (named ("notes/button"), juce::String ("button"));
+        expectEquals (named ("arrangement"), juce::String ("tracks"));
+        expectEquals (named ("arrangement/track"), juce::String ("lanes"));
+
+        beginTest ("Search finds every setting by its plain name, and lists what is set rather than what follows it");
+        for (const auto& r : rows())
         {
-            const auto name = juce::String (e.name);
-            const auto generic = name.fromFirstOccurrenceOf ("/", false, false);
-            expect (std::any_of (things().begin(), things().end(), [&] (const Thing& t)
-                    { return std::any_of (t.elements.begin(), t.elements.end(), [&] (const juce::String n) { return n == name || n == "window/" + generic; }); })
-                    || (! name.containsChar ('/') && e.zone != wwd::Zone::window && findThing (panelKey (e.zone)) != nullptr), name);
+            const auto name = (r.thing != nullptr ? juce::String (r.thing->label) + " " : juce::String()) + r.setting->label;
+            const auto hits = find (graphite, name).rows;
+            expect (std::find (hits.begin(), hits.end(), &r) != hits.end(), name + " isn't found");
         }
+        const auto glow = find (graphite, "glow");
+        expect (glow.matches > 80 && glow.rows.size() < 20, juce::String (glow.matches) + " match, " + juce::String ((int) glow.rows.size()) + " shown");
+        expect (find (graphite, "radius").matches > 0 && find (graphite, "transparent").matches > 0);
+        expect (find (graphite, "strips").things.front() == findThing ("strip"));
+        expect (find (graphite, "  ").matches == 0 && find (graphite, "zzz").matches == 0);
 
         beginTest ("Values: numbers, colours, functions, names");
         is ("corners: (4 + 2) * 2 - 24 / 4", "corners", "6");

@@ -27,7 +27,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
-| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1 done** 2026-12-29 with Stephen's five notes, and the transport in a narrow window. Next, in a fresh chat: 6.2, then 6.3; section 6, "Start 6.2 here" |
+| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1 and 6.2 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next: 6.3; section 6, "Start 6.3 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | not started |
@@ -161,20 +161,21 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
   - **Section 5's 0.7 s a slider step is gone:** every copy of a theme's part went by way of JSON text. A change was about 100 ms in an optimised build and is about 32 (all twelve panels). Threads were tried and were slower. Look at a profile before guessing here.
   - **Seen on screen now:** the *Effects* row, and the *Fewer effects* button (the shortfall was made up for the picture). **Its menu still isn't:** it closed before the picture was taken.
   - *Song* under *Adjustments* in the Notes side column is cut off cleanly by the header's strip in Lava. Nothing to fix.
-- **Notes for 6.2:**
-  - **Right-click has no Style item until 6.2:** `styleMenu::open` has no owner, so `StyleMenu.cpp` hides them. Give it one that opens *Everything* at the part.
-  - `LookPage`'s `Row` makes the control for any row of the register, with its dot and back arrow; *Everything* is lists of them.
-  - Settings that lost their control for now, such as letters on the track buttons, can be written in a theme's file.
-  - `fromOld` still needs `graphite.json` and the presets as data (section 5).
-  - Screenshots: groups `settings` holds `look-themes` and `look-adjust`. A new settings folder with no sound output chosen can hang on ASIO; write *Windows Audio* and an output into its `Settings.xml` first.
+- **6.2** (the second chat): *Everything* is a third tab: every part by what follows what, a search over plain and code names, *Pick a part* (also *Change one part…* under Adjust, and the action `look.pick`), and right-click's *Style…* opens the same page. graphics.md, "Everything, as built (6.2)".
+  - **What 6.1 left untried works:** *Load a font file…* (it no longer keeps a file that isn't a font), *Open beside the song*, and the count-in, metre and click volume behind ». Overdub there was pressed, its effect not confirmed.
+  - **A panel with no room to dock floats at its edge** when you ask for it, any panel (docking.md). Before, *Style…* in a small window did nothing you could see.
+  - **Row types never seen before** (switches, choices, marks, mixed fills) were looked at in Graphite and Porcelain at 150 %.
+  - **The review found a crash** (*Pick a part* over a drawn part's edge), fixed; the picture run now moves over the whole window.
+  - **Not tried:** picking with a real mouse, in a popped-out window, or on a Mac.
+  - **A recording test fails under load, here too:** *Takes*, "Stopped by the engine, a loop with a count-in" (`TakesTest.cpp`, "still to come"), in both runs of the whole suite in 12 parts at once, and passes alone. Its count-in runs in real time while Rec starts, so a busy computer overruns it. Not from this step; not fixed.
 
-**Start 6.2 here** (written 2026-12-29 by the chat that finished 6.1; it stopped there because it was past 150k tokens)
-- **Nothing is half done.** 6.2 and 6.3 haven't been started; 6.4 and 6.5 are another chat's.
-- **`LookPage::Row` now takes any row of the register,** in one panel or everywhere: sliders (corners to *round*), choices (joined up to three, a list from four), colours, `auto`, mixed fills, switches, fonts, marks. Colours and lights that come as a list are shown, not edited. *Everything* is lists of these rows, plus the parts, the search and *Pick a part*. Only the types Adjust uses have been seen on screen: look at the others (switch, marks, mixed fill, lists) first.
-- **A third tab** is a word in `tabs` in LookPage's constructor and a value of `Tab`. *Change one part…* goes under Adjust, as on the page.
-- **Pictures:** groups `settings*`. `shootPopover` in Snapshot.cpp shoots what a button opens, by the button's title. The page itself: Edge headless, `index.html#theme=Lava&depth=3&pick=strip&z=mixer&still=1`, 1280 by 720 at 1.5.
-- **Run tests without pictures at the same time:** *Takes, Stopped in the count-in* failed once under that load and passed alone.
-- The notes above, "Notes for 6.2", still hold.
+**Start 6.3 here** (the design is settled; graphics.md, "Code", says what it does)
+- **`src/ui/LookCode.{h,cpp}`** on JUCE's `CodeEditorComponent` (already in the build, no new dependency): *Your changes* and the theme's own text, the second read-only for shipped themes. It docks right of the controls or below them, by an edge you drag.
+- Typing applies 300 ms after the last key; a control's change goes into the text with `CodeDocument::applyChanges`, and its line lights. Ctrl/Cmd+Z in *Your changes* is the look's own undo.
+- Completion, a key's plain words on hover, and the reference in the guide all come from the register: words in `src/ui/theme/LookWords.cpp`, `resources/help/looks.md` written from it and held to it by a test. Braces are tokens in guide text.
+- `fromOld` still needs `graphite.json` and the presets as data (section 5).
+- **Pictures:** group `look` (and `settings*`). `press` and `shootPopover` in Snapshot.cpp press and shoot by a button's words. A new settings folder with no sound output chosen can hang on ASIO; write *Windows Audio* and an output into its `Settings.xml` first. No tests at the same time.
+- The page itself: Edge headless, `index.html#theme=Lava&depth=3&pick=strip&z=mixer&still=1`, 1280 by 720 at 1.5.
 
 **Stephen's notes on the page and the Lava picture** *(all five built 2026-12-29, to playtest)* (2026-12-27, passed on by the conductor: minor, fine for later). The designs are the conductor's, DRAFT:
 1. **The page:** the preview with the side panel beside it, "it all appears good"; the worry is that mockups "tend to be implemented and look a tad different". *Do:* the app's Look panel beside the page at one size, in Graphite, Porcelain and Lava; fix what differs, or list it with the reason. That comparison is one of the pictures to name. **6.1 isn't called finished before this.**
@@ -304,4 +305,9 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   1. **The new fonts:** Graphite IBM Plex Sans, Porcelain Varela Round, Lava and Signal Space Grotesk, Orbit Chakra Petch, Console 70 Barlow, Terminal IBM Plex Mono; Calm keeps Atkinson. Any you dislike? Every other font you have is in the list to try.
   2. **What *Corners*, *Depth* and *Font* open:** click the name. Enough, or still too simple?
   3. **A narrow transport** keeps its buttons whole and puts the rest behind »: first the click's volume, count-in, Overdub, the metre. Right order?
-  4. **To try:** *Load a font file…* with a file of yours; nobody has clicked through it.
+  4. **To try:** *Load a font file…* with a file of yours.
+- **Everything and Pick a part (29 December).** *View, Look, Everything*. DRAFT, yours to call:
+  1. **Pick a part,** then click anything; or right-click it and choose *Style…*. Does it land on the part you meant? Try a clip, a meter, a tab, the ruler.
+  2. **What a part follows** is a row of buttons (*Strips*, then *Cards*): change it there and everything that follows changes. Clear, or confusing?
+  3. **Six settings, then *finer settings*.** Right ones first?
+  4. **In a small window** a panel you ask for floats when there's no room beside the song. Right?

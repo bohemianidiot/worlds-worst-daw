@@ -1,4 +1,5 @@
 #include "FontList.h"
+#include "SearchField.h"
 #include "theme/ThemeText.h"
 
 namespace wwd
@@ -13,7 +14,6 @@ public:
         : themes (tm), current (std::move (now)), none (std::move (noneLabel)), onPick (std::move (pick))
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        search.setTitle ("Find a font");
         search.onTextChange = [this] { fill(); };
         search.onReturnKey = [this]
         {
@@ -57,23 +57,11 @@ private:
     };
 
     /** It has the keys from the start, so it says what it's for even then. */
-    struct Search final : juce::TextEditor
-    {
-        void paintOverChildren (juce::Graphics& g) override
-        {
-            if (! isEmpty())
-                return;
-            const auto& t = ThemeLookAndFeel::theme (*this);
-            g.setColour (t.roles.textMuted);
-            ThemeText::draw (g, t, TextStyle::body, "Find a font", getLocalBounds().withTrimmedLeft (t.space.m).toFloat(), juce::Justification::centredLeft);
-        }
-    };
-
     ThemeManager& themes;
     juce::String current;
     const juce::String none;
     std::function<void (const juce::String&)> onPick;
-    Search search;
+    SearchField search { "Find a font" };
     juce::ListBox list;
     juce::TextButton load { juce::String (juce::CharPointer_UTF8 ("Load a font file\xe2\x80\xa6")) };
     std::vector<Row> rows;
@@ -173,11 +161,13 @@ private:
             if (! file.existsAsFile())
                 return;
             // A copy in the fonts folder beside your themes, registered now and at every start.
-            const auto copy = folder.getChildFile (file.getFileName());
-            folder.createDirectory();
-            if (copy != file)
-                file.copyFileTo (copy);
-            const auto name = fonts::registerFile (copy);
+            const auto name = fonts::registerFile (file);
+            if (name.isNotEmpty())
+            {
+                folder.createDirectory();
+                if (const auto copy = folder.getChildFile (file.getFileName()); copy != file)
+                    file.copyFileTo (copy);
+            }
             if (name.isEmpty())
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Load a font file",
                                                         "\"" + file.getFileName() + "\" isn't a font this can read.");

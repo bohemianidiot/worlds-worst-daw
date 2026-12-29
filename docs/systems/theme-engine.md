@@ -196,7 +196,7 @@ A point with `"light": true` (at most one) is **the light**: see Light. `grain` 
   | `header` | `material` (a role, default `card`), `divider` true / false | track headers and the corner above them (theme-adoption.md) |
   | `ruler` | `material` (default `inset`), `ticks` true / false | the arrangement's ruler |
   | `selection` | `width` (0 hides it), `color` (default `accent`, moved towards white or black until it reads 3:1 on the panel; one you set is kept) | the outline on the selected track, strip or row, on its own shape, and the edges of a stretch of time or the edit cursor. **Crisp in every theme** (Stephen, 2026-12-27): it had a `glow`, which Porcelain used and which blurred it; an older theme that has one still opens |
-  | `scrollbar` | `width`, the whole bar as `size.scrollbar` is (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs |
+  | `scrollbar` | `width`, the whole bar as `size.scrollbar` is (0: `size.scrollbar`), `radius` (−1: fully round), `color` (default `edge`) | scrollbar thumbs, the element `window/scrollbar` (graphics 6.2, so *Pick a part* names one) |
   | `fader` | `track` (a role, default `inset`), `width` (0: `size.sliderTrack`) | fader and slider grooves; their ends follow the material's radius |
   | `curve` | `width` (in `line`s), `point` (px; 0: `size.fadeHandle`), `fill` 0-1 (the colour under it), `glow` | automation and note-lane curves (element `arrangement/automation`) |
   | `drop` | `faint`, `lit`, `wash` 0-1, `width` (in `line`s), `color` (unset: the accent) | where a dragged panel, part or lane can land (element `window/drop`) |

@@ -36,25 +36,28 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     };
     const auto shoot = [imageOf, write] (const juce::String& name, juce::Component& c) { write (name, imageOf (c).first); };
 
-    // The popover a button opens (by the button's title), shot at once: it closes by itself when the app isn't in front.
-    const auto shootPopover = [this, shoot] (const juce::String& name, const juce::String& button)
+    /** A button in the window, by its title or its words, pressed as a click would. */
+    const auto press = [this] (const juce::String& button)
     {
         const std::function<juce::Button* (juce::Component&)> find = [&] (juce::Component& in) -> juce::Button*
         {
             for (auto* c : in.getChildren())
                 if (c->isShowing())
                 {
-                    if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && b->getTitle() == button)
+                    if (auto* b = dynamic_cast<juce::Button*> (c); b != nullptr && (b->getTitle() == button || b->getButtonText() == button))
                         return b;
                     if (auto* b = find (*c))
                         return b;
                 }
             return nullptr;
         };
-        auto* b = find (*getTopLevelComponent());
-        if (b == nullptr || b->onClick == nullptr)
-            return;
-        b->onClick();
+        if (auto* b = find (*getTopLevelComponent()); b != nullptr && b->onClick != nullptr)
+            b->onClick();
+    };
+    // The popover a button opens, shot at once: it closes by itself when the app isn't in front.
+    const auto shootPopover = [press, shoot] (const juce::String& name, const juce::String& button)
+    {
+        press (button);
         if (auto* open = juce::ModalComponentManager::getInstance()->getModalComponent (0))
         {
             shoot (name, *open);
@@ -66,8 +69,7 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     // after a control changes), so a slow frame can't swap a view under a shot.
     auto steps = std::make_shared<std::vector<std::function<void()>>>();
     // `--screens=notes*` (tools/audit.ps1 -Screens): only the steps of the screens named, by group (a group is the
-    // screens one set of steps shoots: "settings" is Settings and the Look panel; "dock" the three docking
-    // shots); every screen when none are named.
+    // screens one set of steps shoots: "dock" the three docking shots); every screen when none are named.
     juce::String group;
     const auto add = [&] (std::function<void()> step)
     {
@@ -697,6 +699,7 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot] { shoot ("keys", *getTopLevelComponent()); });
     add ([this] { settings.showGroup (wwd::settings::appearance); });
     add ([this, shoot] { shoot ("appearance", *getTopLevelComponent()); });
+    group = "look";
     add ([this]
     {
         dockHost.closePanel ("settings");
@@ -716,6 +719,61 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot] { shoot ("look-unfolded", *getTopLevelComponent()); });
     add ([shootPopover] { shootPopover ("look-fonts", "Font"); });
     add ([shootPopover] { shootPopover ("transport-rest", "More of the transport"); });
+    // Everything: the list, what a search finds, then a part picked with the mouse, as a hand would.
+    add ([this] { look.show (wwd::LookPage::Tab::everything); });
+    add ([this, shoot] { shoot ("look-everything", *getTopLevelComponent()); });
+    add ([this] { look.find ("glow"); });
+    add ([this, shoot] { shoot ("look-search", *getTopLevelComponent()); });
+    add ([this]
+    {
+        look.find ({});
+        dockHost.showPanel ("mixer");
+        dockHost.showPanel ("look", wwd::DockSide::right);
+    });
+    const auto overStrip = [this] (bool click)
+    {
+        const std::function<juce::Component* (juce::Component&)> strip = [&] (juce::Component& in) -> juce::Component*
+        {
+            for (auto* c : in.getChildren())
+                if (const auto* e = wwd::elementOf (*c); e != nullptr && c->isShowing() && juce::String (e->name) == "mixer/strip")
+                    return c;
+                else if (auto* found = strip (*c))
+                    return found;
+            return nullptr;
+        };
+        auto& window = *getTopLevelComponent();
+        // Straight to what's under that point: a press of the system's is refused while another app is in front.
+        const auto over = [&window] (juce::Point<int> at, bool press)
+        {
+            auto* under = window.getComponentAt (at);
+            const auto here = under->getLocalPoint (&window, at).toFloat();
+            const auto now = juce::Time::getCurrentTime();
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), here, {}, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      under, under, now, here, now, 1, false);
+            press ? under->mouseUp (e) : under->mouseMove (e);
+        };
+        if (! click)   // everything on screen has to answer
+            for (int y = 0; y < window.getHeight(); y += 16)
+                for (int x = 0; x < window.getWidth(); x += 16)
+                    over ({ x, y }, false);
+        if (auto* c = strip (window); c != nullptr)
+            over (window.getLocalPoint (c, juce::Point<int> (c->getWidth() / 2, c->getHeight() - 8)), click);
+    };
+    add ([this, overStrip, shoot]
+    {
+        look.pickPart();
+        overStrip (false);
+        shoot ("look-pick", *getTopLevelComponent());
+    });
+    add ([overStrip] { overStrip (true); });
+    add ([this, shoot] { shoot ("look-part", *getTopLevelComponent()); });
+    // The controls the other shots don't have: its finer settings, then switches, choices and a mixed fill.
+    add ([press] { press ("17 finer settings"); });
+    add ([this, shoot] { shoot ("look-finer", *getTopLevelComponent()); });
+    add ([this] { look.showPart ({ wwd::look::findThing ("icon"), {}, {} }); });
+    add ([this, shoot] { shoot ("look-icons", *getTopLevelComponent()); });
+    add ([this] { look.find ("background"); });
+    add ([this, shoot] { shoot ("look-fills", *getTopLevelComponent()); });
     add ([this]
     {
         for (const auto* key : { "corners", "depth", "text.font" })

@@ -1,42 +1,41 @@
 #pragma once
 
 #include "theme/Elements.h"
+#include "theme/Register.h"
 
 namespace wwd
 {
-/** One tier the Look panel can edit (graphics.md), widest first: everything, a panel, a kind of
-    surface (a material role), a part. */
-struct StyleTier
-{
-    enum class Kind { everything, panel, material, part } kind = Kind::everything;
-    Zone zone = Zone::window;
-    MaterialRole role = MaterialRole::panel;   // for a material
-    juce::String part;                        // for a part ("clip")
-    juce::String label;                       // "Everything", "Mixer", "Strip", "Clip"
-    juce::Component::SafePointer<juce::Component> component;   // what's outlined while you hover the tier
-};
-
-/** The tiers under a right-click and the one picked. */
+/** A part of the app under the mouse, as the Look panel edits it (graphics.md "Clicking a part"). */
 struct StyleTarget
 {
-    std::vector<StyleTier> tiers;
-    size_t selected = 0;
+    const look::Thing* thing = nullptr;   // the most specific one there; nullptr: nothing a theme styles
+    juce::String panel;                   // the panel it was found in, as `in` names it
+    juce::Rectangle<int> area;            // where it is in the component that was asked
 };
 
 namespace styleMenu
 {
-    /** The tiers under `where` in `clicked`, widest first, with the innermost picked. */
-    StyleTarget tiersAt (juce::Component& clicked, juce::Point<int> where);
+    /** What a registered element is in the language ("mixer/strip": the mixer's strips). */
+    const look::Thing* thingOf (const ElementInfo&);
 
-    /** Shows a right-click menu with the Style items added (graphics.md "Pick a part"): one item for the
-        most specific thing under the mouse (the panel's tiers choose a wider group). */
+    /** What's under `where` in `clicked`. Nothing in the Look panel, which has no style of its own. */
+    StyleTarget targetAt (juce::Component& clicked, juce::Point<int> where);
+
+    /** Shows a right-click menu with one Style item added, for the most specific thing under the mouse (the Look panel
+        has the wider ones). */
     void show (juce::PopupMenu);
 
-    /** Where the Style items go. Nobody answers until graphics.md 6.2, and then there are none. */
+    /** Where a Style item goes. */
     inline std::function<void (const StyleTarget&)> open;
 
-    /** From now on, a right-click on anything that opens no menu of its own opens the Style items alone (outside text
+    /** From now on, a right-click on anything that opens no menu of its own opens the Style item alone (outside text
         fields and plugin windows). Call once, after `open` is set. */
     void installFallback();
+
+    /** Until the next click, what's under the mouse lights up, in every window; the click goes to `onPicked` and does
+        nothing else. A click where nothing is styled, and stopPicking(), give it a target without a thing. */
+    void pick (std::function<void (const StyleTarget&)> onPicked);
+    /** Whether it was on. */
+    bool stopPicking();
 } // namespace styleMenu
 } // namespace wwd

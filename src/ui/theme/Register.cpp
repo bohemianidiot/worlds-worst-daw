@@ -228,6 +228,9 @@ const std::vector<Thing>& things()
         { "tempo", "Tempo tags", "clip", false, clipRows, { "arrangement/tempo" }, "bpm" },
         { "learning", "Learn mode", "clip", false, clipRows, { "devices/learning" }, "midi map" },
 
+        { "lanes", "Track lanes", nullptr, false, {
+            { "fill", "Fill", T::colour, 0, 0, nullptr, "colour background", main, "roles/track.lane" },
+            { "tint", "Track's colour in it", T::percent, 0, 0.4, nullptr, "wash", main, "./lane" } }, { "parts:track", "arrangement/track" }, "arrangement" },
         { "mark", "Track marks", nullptr, false, {
             { "style", "Shape", T::choice, 0, 0, "bar|dot|wash|none", "track colour stripe", main, "./mark/shape" },
             { "width", "Width", T::number, 0, 12, nullptr, "track", main, "./mark/width" },
@@ -238,9 +241,6 @@ const std::vector<Thing>& things()
             { "color", "Coloured by", T::choice, 0, 0, "track|type", "", Tier::fine, "./mark/colour" },
             { "audio", "Audio tracks", T::colour, 0, 0, nullptr, "type", Tier::rare, "roles/track.audio" },
             { "midi", "MIDI tracks", T::colour, 0, 0, nullptr, "type", Tier::rare, "roles/track.midi" } }, { "parts:track", "arrangement/track" }, "colour" },
-        { "lanes", "Track lanes", nullptr, false, {
-            { "fill", "Fill", T::colour, 0, 0, nullptr, "colour background", main, "roles/track.lane" },
-            { "tint", "Track's colour in it", T::percent, 0, 0.4, nullptr, "wash", main, "./lane" } }, { "parts:track", "arrangement/track" }, "arrangement" },
         { "grid", "Grid", nullptr, false, {
             { "lines", "Lines", T::choice, 0, 0, "none|bars|beats|eighths|sixteenths", "arrangement", main, "./lines" },
             { "color", "Colour", T::colour, 0, 0, nullptr, "", main, "roles/grid" },
@@ -288,7 +288,7 @@ const std::vector<Thing>& things()
         { "scrollbar", "Scroll bars", nullptr, false, {
             { "width", "Width", T::number, 0, 24, nullptr, "thick", main, "./width" },
             { "corners", "Corners", T::number, -1, 12, nullptr, "round", main, "./radius" },
-            { "color", "Colour", T::colour, 0, 0, nullptr, "", main, "./color" } }, { "parts:scrollbar" }, "slider" },
+            { "color", "Colour", T::colour, 0, 0, nullptr, "", main, "./color" } }, { "parts:scrollbar", "window/scrollbar" }, "slider" },
         { "groove", "Fader grooves", nullptr, false, { { "width", "Width", T::number, 0, 24, nullptr, "slider thick", main, "./width" } }, { "parts:fader" }, "slider" },
         { "float", "Floating panels", nullptr, false, {
             { "outline.color", "Outline", T::colour, 0, 0, nullptr, "border", main, "./outline" },

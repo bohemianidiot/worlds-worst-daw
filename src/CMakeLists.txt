@@ -80,6 +80,7 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/Actions.cpp
     ui/FontList.cpp
     ui/LookPage.cpp
+    ui/LookEverything.cpp
     ui/ColourPicker.cpp
     ui/CommandPalette.cpp
     ui/ComputerKeyboard.cpp
