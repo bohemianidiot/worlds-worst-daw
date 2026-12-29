@@ -68,7 +68,8 @@ private:
         NoScope app;
         wwd::Actions actions { app };
         selection.selectTrack (&track);
-        wwd::DevicePanel panel (selection, watcher, song.getControlLearn(), actions);
+        wwd::SongPiece clipboard;
+        wwd::DevicePanel panel (selection, watcher, song.getControlLearn(), actions, clipboard);
         actions.focused = [&panel] { return &panel; };
         panel.setBounds (0, 0, 1600, 260);
         const auto rack = [&] { return wwd::racksOf (track)[0]; };
@@ -106,6 +107,30 @@ private:
             expectEquals (order(), juce::String ("0Synth 1Reverb 1Filter 0Delay"));
             wwd::undo (edit);
             expectEquals (order(), juce::String ("0Synth 1Filter 1Reverb 0Delay"));
+        }
+
+        beginTest ("Copy, cut, paste and duplicate from the keys: after what's picked, a rack whole, each one undo step");
+        {
+            panel.highlight (reverb);
+            expect (! actions.isEnabled ("edit.paste"), "nothing copied yet");
+            expect (actions.run ("edit.duplicate"));
+            expectEquals (order(), juce::String ("0Synth 1Filter 1Reverb 1Reverb 0Delay"));
+            expect (panel.chosen() != nullptr && panel.chosen() != reverb && panel.chosen()->getName() == "Reverb", "the copy is picked");
+            wwd::undo (edit);
+            expectEquals (order(), juce::String ("0Synth 1Filter 1Reverb 0Delay"));
+            panel.pickRack (rack());
+            expect (actions.run ("edit.copy") && actions.run ("edit.paste"));
+            expectEquals (order(), juce::String ("0Synth 1Filter 1Reverb 1Filter 1Reverb 0Delay"));
+            expect (wwd::racksOf (track).size() == 2 && panel.chosenRack() == wwd::racksOf (track)[1]);
+            wwd::undo (edit);
+            expectEquals (order(), juce::String ("0Synth 1Filter 1Reverb 0Delay"));
+            panel.pickRack (rack());
+            expect (actions.run ("edit.cut"));
+            expectEquals (order(), juce::String ("0Synth 0Delay"));
+            wwd::undo (edit);
+            expectEquals (order(), juce::String ("0Synth 1Filter 1Reverb 0Delay"));
+            panel.highlight (wwd::deviceChain (track).getFirst());
+            expect (! actions.isEnabled ("edit.duplicate"), "one instrument to a track");
         }
 
         beginTest ("A rack is switched, wrapped, unpacked and deleted from the keys, each one undo step; rack commands need a rack");

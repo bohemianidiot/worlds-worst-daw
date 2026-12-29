@@ -64,7 +64,7 @@ struct Session
           arrangement (song.getEdit(), storage, selection, watcher, actions, clipboard, toolOptions),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
           beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions, toolOptions), audio (song.getEdit(), storage, selection, watcher, actions),
-          devicePanel (selection, watcher, song.getControlLearn(), actions)
+          devicePanel (selection, watcher, song.getControlLearn(), actions, clipboard)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
         transportPanel.setName ("Transport");   // no header, but drops name it (DRAFT title)

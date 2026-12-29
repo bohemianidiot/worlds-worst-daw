@@ -205,6 +205,8 @@ void ArrangementView::addActions()
     {
         if (curves.canPaste())   // points were copied last
             return curves.paste (*selectedLane(), snapped (edit.getTransport().getPosition()).inSeconds());
+        if (clipboard.hasDevices())   // on the selected track
+            return (void) actions.run ("edit.paste", nullptr);
         pasteClips();
     }, [this, timelineItem]
     {
@@ -212,6 +214,8 @@ void ArrangementView::addActions()
             return false;
         if (curves.canPaste())
             return selection.getLane() != nullptr;
+        if (clipboard.hasDevices())
+            return actions.isEnabled ("edit.paste", nullptr);
         auto* track = selection.getTrack();   // Main takes no clips
         return ! clipboard.isEmpty() && (track == nullptr || dynamic_cast<te::AudioTrack*> (track) != nullptr);
     });

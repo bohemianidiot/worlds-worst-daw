@@ -243,6 +243,25 @@ private:
         view.setInnerLayout (R"({"properties": "left", "propertiesFolded": false})");
         expect (view.getX() == portal.getRight());
 
+        beginTest ("Automation goes with a clip moved by its Start field");
+        {
+            auto* track = wwd::addMidiTrack (edit, nullptr);
+            auto* clip = wwd::addClip (*track, { wwd::te::TimePosition(), wwd::te::TimePosition::fromSeconds (2.0) });
+            expect (clip != nullptr);
+            auto& gain = track->getVolumePlugin()->volParam->getCurve();
+            gain.addPoint (wwd::te::TimePosition::fromSeconds (0.5), 0.2f, 0.0f);
+            gain.addPoint (wwd::te::TimePosition::fromSeconds (1.5), 0.7f, 0.0f);
+            const auto was = gain.getValueAt (wwd::te::TimePosition::fromSeconds (1.0));
+            edit.getUndoManager().beginNewTransaction();
+            selection.selectClips ({ clip });
+            portal.typeInRow ("arrangement.clip.start", "3");   // 4 s, at 120
+            expectWithinAbsoluteError (clip->getPosition().getStart().inSeconds(), 4.0, 1e-6);
+            expectWithinAbsoluteError (gain.getValueAt (wwd::te::TimePosition::fromSeconds (5.0)), was, 1.0e-3f);
+            edit.getUndoManager().undo();
+            expectEquals (gain.getNumPoints(), 2);
+            selection.selectClips ({});
+        }
+
         beginTest ("The tempo at the playhead: the mark in force there changes, in one undo step");
         wwd::setTempoAt (edit, {}, 100.0);
         portal.typeInRow ("arrangement.song.tempo", "90");

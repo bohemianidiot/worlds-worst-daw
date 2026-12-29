@@ -263,7 +263,7 @@ Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch
 
 **How it went**
 - **Item 1, all but devices** (29 December): `src/engine/SongPiece.h` is what the clipboard, Duplicate, copied sections and moved clips go through; tracks, from this song or another, go through `addTracks` there. New: automation goes along, *Duplicate track* (with and without clips), *Insert time*, *Delete time*. The rules are in editing.md, "One piece of song". Places are kept in beats now, so a paste at another tempo keeps its bars.
-- **Left of item 1: copy, cut and paste devices** in the Devices panel, to another track too. `SongPiece` should hold their states (`flushPluginStateToValueTree`, then `NewIDs`), without their points (`dropAutomation`), with racks and sources by `describeLinks` / `applyLinks` (Racks.h), and place them through `insertDevice`. Item 3's drag between strips needs it.
+- **Devices** (29 December): copy, cut, paste and duplicate in the Devices panel, to another track or song too: `SongPiece::copy (track, devices, rack)` and `pasteDevices`. For item 3's drag between strips: `devicesFit` says whether a track takes them.
 - **Not looked at on screen:** the new commands were built and tested in code only; nothing new is drawn, but nobody has pressed them in the running app.
 - **Item 2, the room rule, isn't started.** The chat was full.
 
@@ -376,3 +376,5 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **Delete leaves the automation** in a stretch; only Cut takes it. Right?
   3. **Insert time and Delete time act on every track,** and have no keys yet. Which keys?
   4. **A copied track** is called *Vox copy*. Or *Vox 2*?
+  5. **To try:** click a device, Ctrl/Cmd+C, select another track, Ctrl/Cmd+V.
+  6. **A copy on the same track shares its LFO or macro** with the first. Or should it get one of its own?

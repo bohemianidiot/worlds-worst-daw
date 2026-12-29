@@ -1,5 +1,6 @@
 #include "engine/AppSettings.h"
 #include "engine/Song.h"
+#include "engine/Beat.h"
 #include "engine/Bounce.h"
 #include "engine/Session.h"
 #include "engine/Takes.h"
@@ -429,6 +430,25 @@ public:
             for (auto* c : frozen->getClips())
                 ids.insert (c->itemID);
             expectEquals ((int) ids.size(), 3, "each its own clip");
+
+            // Notes and a beat, frozen: a copied section has their clips and lanes, and the beat's rows are still its own.
+            for (const auto beat : { false, true })
+            {
+                auto song = newSong (t.engine);
+                auto* verse = wwd::addSection (*song, te::TimeRange (at (0.0), at (3.9)));
+                auto* player = beat ? wwd::addBeatTrack (*song) : wwd::addMidiTrack (*song, nullptr);
+                const auto rows = wwd::rowsOf (*player).size();
+                player->insertMIDIClip ({ at (1.0), at (3.0) }, nullptr);
+                player->getVolumePlugin()->volParam->getCurve().addPoint (at (1.0), 0.2f, 0.0f);
+                player->getVolumePlugin()->volParam->getCurve().addPoint (at (3.0), 0.7f, 0.0f);
+                wwd::freeze (*player, file, at (0.0));
+                song->getUndoManager().beginNewTransaction();
+                wwd::moveSection (*verse, at (4.0), true);
+                expectEquals ((int) wwd::clipsUnderFreeze (*player).size(), 2, player->getName());
+                expectWithinAbsoluteError (player->getVolumePlugin()->volParam->getCurve().getValueAt (at (6.0)), player->getVolumePlugin()->volParam->getCurve().getValueAt (at (2.0)), 1.0e-3f, player->getName());
+                wwd::unfreeze (*player);
+                expect (player->getClips().size() == 2 && wwd::rowsOf (*player).size() == rows, player->getName());
+            }
         }
 
         beginTest ("A section moved across a tempo change keeps its bars, and its clips their bars and notes");

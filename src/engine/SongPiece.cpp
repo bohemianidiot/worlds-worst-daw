@@ -4,6 +4,7 @@
 #include "NoteDrives.h"
 #include "Beat.h"
 #include "Bounce.h"
+#include "MidiEffects.h"
 #include "Mixer.h"
 #include "Sampler.h"
 #include "Session.h"
@@ -15,7 +16,7 @@ namespace wwd
 namespace
 {
 const juce::Identifier outputID ("outputBus"), groupID ("group"), soloedID ("soloed"), lanesID ("wwdLanes"), takesID ("WWDTAKES"),
-                       shownSourceID ("wwdShownSource");
+                       shownSourceID ("wwdShownSource"), inRackID ("wwdRack");
 
 int trackIndex (te::Clip& clip)
 {
@@ -134,6 +135,8 @@ void SongPiece::clear()
 {
     entries.clear();
     lines.clear();
+    devices.clear();
+    links = juce::var();
     points = {};
     length = {};
 }
@@ -430,6 +433,106 @@ juce::Array<te::Clip*> SongPiece::paste (te::Edit& edit, te::Track& firstTrack, 
             addRowsForNotes (*clip->getTrack());   // any still missing: a row for each note it plays: none is silent and hidden
     }
     return pasted;
+}
+
+//==============================================================================
+void SongPiece::copy (te::Track& track, const juce::Array<te::Plugin*>& chosen, const Rack& rack)
+{
+    clear();
+    song = te::Edit::WeakRef (&track.edit);
+    for (auto* plugin : chosen)
+    {
+        collectState (*plugin);
+        Device device { plugin->state.createCopy(), isInstrument (*plugin) ? DeviceKind::instrument : isMidiEffect (*plugin) ? DeviceKind::midiEffect : DeviceKind::effect, {} };
+        // Its points stay behind; its rack and what moves it are in the links.
+        dropAutomation (device.state);
+        device.state.removeChild (device.state.getChildWithName (te::IDs::MODIFIERASSIGNMENTS), nullptr);
+        device.state.removeProperty (inRackID, nullptr);
+        if (auto* sampler = dynamic_cast<SamplerPlugin*> (plugin); sampler != nullptr && sampler->getSamplePath().isNotEmpty())
+            device.sample = songFolder (track.edit).getChildFile (sampler->getSamplePath());
+        devices.push_back (std::move (device));
+    }
+    links = describeLinks (track, chosen, rack);
+}
+
+bool SongPiece::devicesFit (te::Track& track) const
+{
+    const auto instruments = (int) std::count_if (devices.begin(), devices.end(), [] (auto& device) { return device.kind == DeviceKind::instrument; });
+    const auto rows = isBeatTrack (track) ? rowsOf (track) : juce::Array<SamplerPlugin*>();
+    const auto room = ! isBeatTrack (track) ? 1 : rows.isEmpty() ? maxRows : std::min (maxRows - rows.size(), 127 - rows.getLast()->getRowNote());
+    return hasDevices() && instruments <= room && std::all_of (devices.begin(), devices.end(), [&track] (const Device& device)
+    {
+        return device.kind == DeviceKind::effect || (device.kind == DeviceKind::midiEffect && playsMidi (track))
+               || (device.kind == DeviceKind::instrument && (kindOf (track) == TrackKind::midi
+                   || (isBeatTrack (track) && device.state[te::IDs::type].toString() == SamplerPlugin::xmlTypeName)));
+    });
+}
+
+juce::Array<te::Plugin*> SongPiece::pasteDevices (te::Track& track, te::Plugin* after, const juce::String& into) const
+{
+    auto& edit = track.edit;
+    if (! devicesFit (track))
+        return {};
+    const auto isHere = song.get() == &edit;
+    auto rack = into;
+    juce::Array<te::Plugin*> made;   // one for each copied
+    for (const auto& device : devices)
+    {
+        auto state = device.state.createCopy();
+        NewIDs ids;
+        ids.collect (state, edit);
+        ids.renumber (state);
+        if (! isHere)
+            state.removeProperty (te::IDs::sidechainSourceID, nullptr);   // another song's track
+        auto plugin = edit.getPluginCache().getOrCreatePluginFor (state);
+        made.add (nullptr);
+        if (plugin == nullptr)
+            continue;
+        if (sidechainOf (*plugin) == &track)
+            plugin->state.removeProperty (te::IDs::sidechainSourceID, nullptr);   // it would listen to itself
+        auto* sampler = dynamic_cast<SamplerPlugin*> (plugin.get());
+        if (sampler != nullptr && ! isHere && device.sample != juce::File())
+            if (const auto imported = importSample (edit, device.sample); imported.error.isEmpty())
+                sampler->setSample (imported.path, sampler->getSampleName());
+        auto* added = plugin.get();
+        if (isBeatTrack (track) && sampler != nullptr)
+        {
+            added = addRow (track, -1, plugin);
+            after = added;   // a rack of rows and effects stays in a row
+            rack = rackOf (*added).id();
+        }
+        else if (device.kind == DeviceKind::instrument)
+        {
+            if (sampler != nullptr)
+                sampler->setRowNote (-1);   // it plays every note here
+            added = setInstrument (track, plugin);
+            after = added;
+            rack = rackOf (*added).id();
+        }
+        else
+            insertDevice (track, plugin);
+        made.set (made.size() - 1, added);
+    }
+
+    for (const auto kind : { DeviceKind::midiEffect, DeviceKind::effect })
+    {
+        juce::Array<te::Plugin*> moving;
+        for (int i = 0; i < made.size(); ++i)
+            if (made[i] != nullptr && devices[(size_t) i].kind == kind)
+                moving.add (made[i]);
+        if (moving.isEmpty() || (after == nullptr && rack.isEmpty()))
+            continue;
+        auto chain = deviceChain (track);
+        chain.removeValuesIn (moving);
+        // The first place after it that keeps MIDI effects first and effects last; past its rack, in none.
+        const auto next = after != nullptr ? chain.indexOf (after) + 1 : chain.size();
+        for (int i = next; i <= chain.size(); ++i)
+            if (moveDevices (track, moving, chain[i], i == next ? rack : juce::String()))
+                break;
+    }
+    applyLinks (track, links, made);
+    made.removeAllInstancesOf (nullptr);
+    return made;
 }
 
 juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>& chosen, bool automation)

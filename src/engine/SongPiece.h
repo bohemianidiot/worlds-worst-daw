@@ -1,12 +1,14 @@
 #pragma once
 
 #include "Editing.h"
+#include "Devices.h"
+#include "Racks.h"
 
 namespace wwd
 {
-/** A piece of the song (docs/systems/editing.md, "One piece of song"): clips, the automation that goes with them, or
-    points off a lane. Everything that copies part of a song goes through it: copy, cut, paste, duplicate and
-    sections. The app has one as its clipboard, so it pastes into any song. */
+/** A piece of the song (docs/systems/editing.md, "One piece of song"): clips, the automation that goes with them,
+    points off a lane, or devices. Everything that copies part of a song goes through it: copy, cut, paste, duplicate
+    and sections. The app has one as its clipboard, so it pastes into any song. */
 class SongPiece
 {
 public:
@@ -29,8 +31,20 @@ public:
     bool isEmpty() const { return entries.empty() && lines.empty(); }
 
     /** Copied automation points share it, so Paste means whatever was copied last (editing.md). */
-    void copyPoints (const CurveClipboard& copied) { points = copied; entries.clear(); lines.clear(); }
+    void copyPoints (const CurveClipboard& copied) { clear(); points = copied; }
     const CurveClipboard& getPoints() const { return points; }
+
+    /** Devices as they're set, without their automation; `rack`: all of that one, which comes too. What moves them comes along. */
+    void copy (te::Track&, const juce::Array<te::Plugin*>&, const Rack& rack = {});
+    bool hasDevices() const { return ! devices.empty(); }
+    bool hasRack() const { return links["racks"].size() > 0; }
+    /** Whether the track takes all of the copied devices: an instrument goes on a MIDI track, a Sampler on a beat track
+        too, as a row; a MIDI effect where there are notes. */
+    bool devicesFit (te::Track&) const;
+    /** Adds the copied devices as near after `after` as their order allows, in the rack `into` ("" for none), or with
+        no `after` last of their sort. An instrument takes the place of the track's own, effects copied with it straight
+        after. A source this track can reach goes on moving the copy; any other is copied to it. */
+    juce::Array<te::Plugin*> pasteDevices (te::Track&, te::Plugin* after = nullptr, const juce::String& into = {}) const;
 
     /** Adds the copied clips with their first one on `firstTrack` at `time`, the rest in the same layout on the tracks
         below, on the same beats from there, replacing what they cover; a clip with no track that takes it is left out. A
@@ -62,10 +76,18 @@ private:
         struct Point { te::BeatDuration at; float value, curve; };   // from its start
         std::vector<Point> points;
     };
+    struct Device
+    {
+        juce::ValueTree state;
+        DeviceKind kind = DeviceKind::effect;
+        juce::File sample;   // a Sampler's
+    };
     static constexpr int onMain = std::numeric_limits<int>::min();
     CurveClipboard points;
     std::vector<Entry> entries;
     std::vector<Line> lines;
+    std::vector<Device> devices;
+    juce::var links;   // their racks, and the sources that move them (describeLinks)
     te::TimeDuration length;
     te::Edit::WeakRef song;   // the one the clips are from: there, they keep the files they play
     void clear();

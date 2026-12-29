@@ -166,7 +166,7 @@ juce::String rowName (SamplerPlugin& sampler)
     return sampler.getSampleName();
 }
 
-SamplerPlugin* addRow (te::Track& track, int note)
+SamplerPlugin* addRow (te::Track& track, int note, te::Plugin::Ptr from)
 {
     const auto rows = rowsOf (track);
     if (note < 0)
@@ -174,7 +174,7 @@ SamplerPlugin* addRow (te::Track& track, int note)
     if (! isBeatTrack (track) || rows.size() >= maxRows || note > 127 || rowFor (track, note) != nullptr)
         return nullptr;
 
-    auto plugin = track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {});
+    auto plugin = from != nullptr ? from : track.edit.getPluginCache().createNewPlugin (SamplerPlugin::xmlTypeName, {});
     setRole (*plugin, PluginRole::device);
     auto* sampler = dynamic_cast<SamplerPlugin*> (plugin.get());
     sampler->setRowNote (note);

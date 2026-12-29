@@ -528,7 +528,7 @@ void joinRackAround (te::Plugin& plugin)
 }
 
 //==============================================================================
-juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devices)
+juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devices, const std::optional<Rack>& picked)
 {
     const auto object = [] (std::initializer_list<std::pair<const char*, juce::var>> properties)
     {
@@ -544,6 +544,8 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
     std::vector<RackPartPlugin*> strips;   // beside those: a chain's
     for (const auto& rack : racksOf (track))
     {
+        if (const auto around = outwards (track, rack); picked.has_value() && std::find (around.begin(), around.end(), *picked) == around.end())
+            continue;
         const auto held = devicesIn (track, rack);
         const auto parent = std::find_if (kept.begin(), kept.end(), [&] (auto& r) { return r.id() == rack.parent(); });
         const auto asChain = isChain (rack) && parent != kept.end();   // saved on its own, it's a plain rack
@@ -615,6 +617,8 @@ juce::var describeLinks (te::Track& track, const juce::Array<te::Plugin*>& devic
         const auto rack = std::find_if (kept.begin(), kept.end(), [&] (auto& r) { return r.id() == rackOf (source); });
         described.add (object ({ { "kind", kindName (source.kind()) }, { "name", source.name() }, { "values", juce::var (values) }, { "steps", steps },
                                  { "moves", moves }, { "rack", rack == kept.end() ? -1 : (int) (rack - kept.begin()) } }));
+        if (picked.has_value())
+            described.getReference (described.size() - 1).getDynamicObject()->setProperty ("lasting", lastingIdOf (source));
     }
     return racks.isEmpty() && described.isEmpty() ? juce::var() : object ({ { "racks", racks }, { "sources", described } });
 }
@@ -640,6 +644,7 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
             if (auto* plugin = devices[(int) i])
                 putInRack (*plugin, racks.back().id());
     }
+    keepTogether (track);
     settleChains (track);
     std::vector<RackPartPlugin*> strips;
     for (size_t i = 0; i < racks.size(); ++i)
@@ -652,9 +657,20 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
     }
 
     std::vector<ModSource> sources;
+    std::set<size_t> there;   // the ones a copy found where they were
     for (const auto& described : listOf (sourceList))
     {
         ModSource source;
+        if (const auto lasting = described["lasting"].toString(); lasting.isNotEmpty() && (int) described["rack"] < 0)
+            for (const auto& s : sourcesFor (track))
+                if (lastingIdOf (s) == lasting)
+                    source = s;
+        if (source)
+        {
+            there.insert (sources.size());
+            sources.push_back (source);
+            continue;
+        }
         for (const auto& type : sourceTypes())
             if (described["kind"].toString() == type.name)
                 source = addSource (track, type.kind);
@@ -691,7 +707,9 @@ void applyLinks (te::Track& track, const juce::var& links, const juce::Array<te:
                 if (const auto c = (int) move["chain"]; c >= 0 && c < (int) strips.size() && strips[(size_t) c] != nullptr)
                     target = findParameter (strips[(size_t) c]->getAutomatableParameters(), control);
             }
-            else if (const auto other = (int) move["source"]; other >= 0 && other < (int) sources.size() && sources[(size_t) other])
+            else if (const auto other = (int) move["source"]; there.count ((size_t) other) > 0)
+                continue;   // it's moved as it was
+            else if (other >= 0 && other < (int) sources.size() && sources[(size_t) other])
                 for (const auto& c : sources[(size_t) other].controls())
                     if (controlKey (sources[(size_t) other], c.param->paramID) == control)
                         target = c.param;

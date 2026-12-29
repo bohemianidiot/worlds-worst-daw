@@ -418,6 +418,8 @@ private:
         const auto rack = rackOf (*plugin);
         auto& run = devicePanel.actions;
         juce::PopupMenu menu;
+        devicePanel.addEdits (menu);
+        menu.addSeparator();
         run.addTo (menu, "device.rack", &devicePanel, rack ? "Put in a rack inside " + rack.name() : juce::String());
         if (rack)
             run.addTo (menu, "device.takeOut", &devicePanel, "Take out of " + rack.name());
@@ -811,7 +813,7 @@ bool DevicePanel::refreshRacks()
 }
 
 //==============================================================================
-DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l, Actions& a) : learn (l), actions (a), selection (s), watcher (w), content (std::make_unique<Strip> (*this))
+DevicePanel::DevicePanel (Selection& s, SongWatcher& w, ControlLearn& l, Actions& a, SongPiece& c) : learn (l), actions (a), clipboard (c), selection (s), watcher (w), content (std::make_unique<Strip> (*this))
 {
     content->addMouseListener (&picker, true);
     rail.onPick = [this] (const ModSource& source) { pickSource (source); };
@@ -1044,7 +1046,7 @@ void DevicePanel::highlight (te::Plugin* plugin)
 const std::vector<DevicePanel::Everywhere>& DevicePanel::everywhere()
 {
     static const std::vector<Everywhere> list {
-        { "device.add", true }, { "device.next", true }, { "device.previous", true }, { "device.toggle", false }, { "device.remove", false },
+        { "device.add", true }, { "edit.paste", false }, { "device.next", true }, { "device.previous", true }, { "device.toggle", false }, { "device.remove", false },
         { "device.moveEarlier", false }, { "device.moveLater", false }, { "device.rack", false }, { "device.takeOut", false }, { "device.knobs", true },
         { "device.nextPreset", false }, { "device.previousPreset", false }, { "rack.fold", false }, { "rack.unpack", false }, { "rack.savePreset", false }, { "rack.addChain", false }, { "rack.soloChain", false },
         { "modulation.next", true }, { "modulation.previous", true }, { "modulation.map", false }, { "modulation.remove", false }, { "modulation.wholeSong", false } };
@@ -1148,6 +1150,24 @@ void DevicePanel::addActions()
         return to != nullptr && source.reachesSong() && ! canMoveSource (source, *to) ? name + " (it moves things, or takes kept, on other tracks)" : name;
     };
     // The keys every panel shares act on whichever is picked.
+    const auto copyable = [this] { return ! chosenDevices().isEmpty(); };
+    handle ("edit.copy", [this] { clipboard.copy (*track, chosenDevices(), chosenRack()); }, copyable);
+    handle ("edit.cut", [this]
+    {
+        clipboard.copy (*track, chosenDevices(), chosenRack());
+        actions.run ("device.remove", this);
+    }, copyable);
+    handle ("edit.paste", [this] { paste (clipboard); }, [this] { return track != nullptr && clipboard.devicesFit (*track); });
+    handle ("edit.duplicate", [this]
+    {
+        SongPiece copy;
+        copy.copy (*track, chosenDevices(), chosenRack());
+        paste (copy);
+    }, [this, copyable]   // a track has one instrument, but any number of rows
+    {
+        const auto devices = chosenDevices();
+        return copyable() && (isBeatTrack (*track) || std::none_of (devices.begin(), devices.end(), [] (auto* p) { return isInstrument (*p); }));
+    });
     handle ("edit.delete", [this] { actions.run (chosenSource() ? "modulation.remove" : "device.remove", this); }, [onEither, onSource] { return onEither() || onSource(); });
     handle ("edit.rename", [this]
     {
@@ -1156,6 +1176,25 @@ void DevicePanel::addActions()
         else
             actions.run ("edit.rename", nullptr);
     }, [this, onRack, onSource] { return onRack() || onSource() || actions.isEnabled ("edit.rename", nullptr); });
+}
+
+void DevicePanel::paste (const SongPiece& piece)
+{
+    const auto rack = chosenRack();
+    const auto picked = chosenDevices();
+    track->edit.getUndoManager().beginNewTransaction();
+    // After what's picked, beside it; into a chain, as its last.
+    const auto made = piece.pasteDevices (*track, picked.getLast(), rack ? isChain (rack) ? rack.id() : rack.parent() : picked.isEmpty() ? juce::String() : rackOf (*picked.getLast()).id());
+    if (made.isEmpty())
+        return notice ("This track has no room for it");
+    // What was pasted is picked, a rack as one.
+    const auto around = racksAround (*made.getFirst());
+    const auto whole = std::find_if (around.begin(), around.end(), [&] (const Rack& r) { return devicesIn (*track, r) == made; });
+    if (whole != around.end() && piece.hasRack())
+        pickRack (*whole);
+    else
+        pick (made.getLast());
+    showPicked();
 }
 
 void DevicePanel::rename()
@@ -1192,10 +1231,18 @@ void DevicePanel::saveRack()
     });
 }
 
+void DevicePanel::addEdits (juce::PopupMenu& menu)
+{
+    for (auto* id : { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate" })
+        actions.addTo (menu, id, this);
+}
+
 void DevicePanel::showRackMenu (const Rack& rack)
 {
     pickRack (rack);   // what the items act on
     juce::PopupMenu menu;
+    addEdits (menu);
+    menu.addSeparator();
     actions.addTo (menu, "edit.rename", this);
     actions.addTo (menu, "rack.savePreset", this, juce::String (juce::CharPointer_UTF8 ("Save as preset\xe2\x80\xa6")));
     actions.addTo (menu, "rack.fold", this, "Fold");

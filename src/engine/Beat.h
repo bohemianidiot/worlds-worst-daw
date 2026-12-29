@@ -30,8 +30,8 @@ SamplerPlugin* rowFor (te::Track&, int note);
 juce::String rowName (SamplerPlugin&);
 
 /** Adds an empty row on `note`, or with none the next note above the highest row (nullptr at `maxRows`, past 127, or
-    when the note is taken). */
-SamplerPlugin* addRow (te::Track&, int note = -1);
+    when the note is taken). `from`: a copied Sampler to be the row. */
+SamplerPlugin* addRow (te::Track&, int note = -1, te::Plugin::Ptr from = {});
 /** Removes the row and every note it plays from the track's clips. */
 void removeRow (SamplerPlugin&);
 /** Moves a row to place `index` (lowest first). The rows keep the notes they had between them, renumbered in their

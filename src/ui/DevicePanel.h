@@ -5,6 +5,7 @@
 #include "SoundDrop.h"
 #include "engine/Presets.h"
 #include "engine/Devices.h"
+#include "engine/SongPiece.h"
 #include "Selection.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -27,7 +28,7 @@ class DevicePanel final : public juce::Component,
 {
 public:
     /** Shows the selected track's chain; a card's + pins by touch through the song's `learn`. */
-    DevicePanel (Selection&, SongWatcher&, ControlLearn& learn, Actions&);
+    DevicePanel (Selection&, SongWatcher&, ControlLearn& learn, Actions&, SongPiece& clipboard);
     ~DevicePanel() override;
 
     /** Called with a short message for the status strip (a sample that couldn't load). */
@@ -68,6 +69,7 @@ private:
 
     ControlLearn& learn;
     Actions& actions;
+    SongPiece& clipboard;
     void notice (const juce::String& message) { if (onNotice != nullptr) onNotice (message); }
 
     Selection& selection;
@@ -126,6 +128,8 @@ private:
     juce::Array<te::Plugin*> chosenDevices() const;
     void bringIntoView (juce::Rectangle<int>);
     void showPicked();   // brings the picked device or rack into view, as the chain now stands
+    void paste (const SongPiece&);
+    void addEdits (juce::PopupMenu&);   // cut, copy, paste and duplicate
     void rename();
     void saveRack();
     void showRackMenu (const Rack&);

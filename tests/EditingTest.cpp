@@ -4,7 +4,10 @@
 #include "engine/NoteLayers.h"
 #include "engine/Notes.h"
 #include "engine/Devices.h"
+#include "engine/MidiEffects.h"
 #include "engine/Mixer.h"
+#include "engine/Racks.h"
+#include "engine/Sampler.h"
 #include "engine/Song.h"
 #include "engine/Timeline.h"
 #include "TestEngine.h"
@@ -464,6 +467,127 @@ public:
                     expect (both.contains (wwd::busOf (*wwd::sendsOf (*audio)[0])) && both.contains (wwd::outputOf (*audio)));
             wwd::undo (edit);
             expectEquals (te::getAudioTracks (edit).size(), before, "one undo step for both");
+        }
+
+        beginTest ("Devices copied: settings, racks, macros and what moves them, but no points; after the one picked, in its rack");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Copied").getChildFile ("Copied.wwdsong"));
+            auto& edit = song.getEdit();
+            auto& vox = *wwd::addAudioTrack (edit);
+            auto& bass = *wwd::addAudioTrack (edit);
+            const auto add = [] (te::Track& track, const char* type) { return wwd::insertDevice (track, wwd::createStock (track.edit, type)); };
+            const auto names = [] (te::Track& track)
+            {
+                juce::StringArray words;
+                for (auto* plugin : wwd::deviceChain (track))
+                    words.add (juce::String (wwd::racksAround (*plugin).size()) + plugin->getName());
+                return words.joinIntoString (" ");
+            };
+            auto* eq = add (vox, wwd::EqPlugin::xmlTypeName);
+            auto* delay = add (vox, wwd::DelayPlugin::xmlTypeName);
+            const auto rack = wwd::makeRack (vox, { eq, delay });
+            wwd::renameRack (vox, rack, "Space");
+            auto& moved = *delay->getAutomatableParameters()[0];
+            auto& other = *delay->getAutomatableParameters()[1];
+            const auto macro = wwd::addMacro (vox, rack);
+            const auto lfo = wwd::addSource (vox, wwd::SourceKind::lfo);
+            wwd::modulate (macro, moved, 0.25f);
+            wwd::modulate (lfo, other, 0.5f);
+            wwd::setValue (moved, moved.getValueRange().getEnd() * 0.5f);
+            const auto wanted = moved.getCurrentBaseValue();
+            moved.getCurve().addPoint (seconds (1.0), 0.0f, 0.0f);
+
+            // A device alone, on its own track: the same sources go on moving it.
+            edit.getUndoManager().beginNewTransaction();
+            wwd::SongPiece piece;
+            piece.copy (vox, { delay });
+            const auto alone = piece.pasteDevices (vox, delay, rack.id());
+            expectEquals (names (vox), juce::String ("1EQ 1Delay 1Delay"));
+            expectEquals ((int) wwd::sourcesOf (vox).size(), 2);
+            expectEquals ((int) wwd::targetsOf (lfo).size(), 2);
+            expectEquals ((int) wwd::targetsOf (macro).size(), 2);
+            expect (alone.size() == 1 && alone[0]->itemID != delay->itemID && alone[0]->getAutomatableParameters()[0]->getCurve().getNumPoints() == 0);
+            expectWithinAbsoluteError (alone[0]->getAutomatableParameters()[0]->getCurrentBaseValue(), wanted, 1.0e-4f);
+            wwd::undo (edit);
+            expectEquals (names (vox), juce::String ("1EQ 1Delay"));
+            expectEquals ((int) wwd::targetsOf (lfo).size(), 1);
+
+            // The rack, on another track: everything that moves it is copied.
+            piece.copy (vox, wwd::devicesIn (vox, rack), rack);
+            auto* first = add (bass, wwd::CompressorPlugin::xmlTypeName);
+            add (bass, wwd::ReverbPlugin::xmlTypeName);
+            expectEquals (piece.pasteDevices (bass, first).size(), 2);
+            expectEquals (names (bass), juce::String ("0Compressor 1EQ 1Delay 0Reverb"));
+            expectEquals (wwd::racksOf (bass)[0].name(), juce::String ("Space"));
+            expectEquals ((int) wwd::macrosOf (bass, wwd::racksOf (bass)[0]).size(), 1);
+            const auto sources = wwd::sourcesOf (bass);
+            expectEquals ((int) sources.size(), 2);
+            for (const auto& source : sources)
+                expect (wwd::targetsOf (source).size() == 1 && wwd::targetsOf (source)[0]->getTrack() == &bass);
+            expect (wwd::targetsOf (lfo).size() == 1 && wwd::targetsOf (macro).size() == 1, "the first ones' stay");
+
+            // A lone device that has a rack to itself comes without it.
+            auto* only = add (bass, wwd::EqPlugin::xmlTypeName);
+            wwd::makeRack (bass, { only });
+            piece.copy (bass, { only });
+            piece.pasteDevices (vox);
+            expect (names (vox).endsWith ("0EQ"));
+
+            // Into another song.
+            wwd::Song second (t.engine, t.folder.getChildFile ("Copied 2").getChildFile ("Copied 2.wwdsong"));
+            auto& there = *wwd::addAudioTrack (second.getEdit());
+            piece.copy (vox, wwd::devicesIn (vox, rack), rack);
+            piece.pasteDevices (there);
+            expectEquals (names (there), juce::String ("1EQ 1Delay"));
+            expectEquals ((int) wwd::sourcesOf (there).size(), 2);
+        }
+
+        beginTest ("Instruments and rows: an instrument replaces the track's own, a Sampler is a new row on a beat track with its sound; what doesn't fit doesn't go");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Rows").getChildFile ("Rows.wwdsong"));
+            auto& edit = song.getEdit();
+            auto& beat = *wwd::addBeatTrack (edit);
+            auto& keys = *wwd::addMidiTrack (edit, wwd::createStock (edit, wwd::SamplerPlugin::xmlTypeName));
+            auto& audio = *wwd::addAudioTrack (edit);
+            auto* row = wwd::rowsOf (beat)[0];
+            expect (wwd::loadSample (*row, tone).isEmpty());
+            const auto rows = wwd::rowsOf (beat).size();
+            wwd::SongPiece piece;
+            piece.copy (beat, { row });
+            expect (! piece.devicesFit (audio) && piece.devicesFit (keys) && piece.devicesFit (beat));
+            expect (piece.pasteDevices (audio).isEmpty());
+            piece.pasteDevices (beat);
+            expectEquals (wwd::rowsOf (beat).size(), rows + 1);
+            expectEquals (wwd::rowsOf (beat).getLast()->getSamplePath(), row->getSamplePath());
+            expect (wwd::rowsOf (beat).getLast()->getRowNote() != row->getRowNote());
+            wwd::insertDevice (beat, wwd::createStock (edit, wwd::EqPlugin::xmlTypeName));
+            const auto all = wwd::deviceChain (beat);
+            const auto kit = wwd::makeRack (beat, all);
+            wwd::SongPiece kitPiece;
+            kitPiece.copy (beat, wwd::devicesIn (beat, kit), kit);
+            expect (kitPiece.devicesFit (beat) && ! kitPiece.devicesFit (keys), "one instrument to a MIDI track");
+            const auto kitMade = kitPiece.pasteDevices (beat);
+            expect (kitMade.size() == all.size());
+            const auto inner = wwd::rackOf (*kitMade.getLast());
+            expect (inner && ! (inner == kit) && wwd::devicesIn (beat, inner) == kitMade, "the copied rack is whole");
+            while (kitPiece.devicesFit (beat))
+                kitPiece.pasteDevices (beat);
+            expect (wwd::rowsOf (beat).size() <= wwd::maxRows);
+
+            piece.pasteDevices (keys);
+            const auto chain = wwd::deviceChain (keys);
+            auto* sampler = dynamic_cast<wwd::SamplerPlugin*> (chain.getFirst());
+            expect (chain.size() == 1 && sampler != nullptr && sampler->getRowNote() == -1 && sampler->getSamplePath() == row->getSamplePath());
+
+            wwd::insertDevice (keys, wwd::createStock (edit, wwd::ArpPlugin::xmlTypeName));
+            piece.copy (keys, wwd::deviceChain (keys));
+            expect (piece.devicesFit (keys) && ! piece.devicesFit (beat) == ! wwd::playsMidi (beat) && ! piece.devicesFit (audio));
+
+            wwd::Song second (t.engine, t.folder.getChildFile ("Rows 2").getChildFile ("Rows 2.wwdsong"));
+            auto& there = *wwd::addMidiTrack (second.getEdit(), nullptr);
+            piece.pasteDevices (there);
+            auto* brought = dynamic_cast<wwd::SamplerPlugin*> (wwd::deviceChain (there).getLast());
+            expect (brought != nullptr && wwd::songFolder (second.getEdit()).getChildFile (brought->getSamplePath()).existsAsFile(), "its sound comes along");
         }
 
         beginTest ("Insert time moves everything after it later, tempo too; Delete time puts it all back");

@@ -31,7 +31,7 @@ std::vector<ActionInfo> makeList()
         { "edit.selectAll", "Select all", "Edit", "Selects everything in the focused panel", { key ('a', ctrl) } },
         { "edit.cut", "Cut", "Edit", "Copies what's selected and removes it", { key ('x', ctrl) } },
         { "edit.copy", "Copy", "Edit", "Copies what's selected", { key ('c', ctrl) } },
-        { "edit.paste", "Paste", "Edit", "Pastes where you last clicked in the arrangement, else at the playhead", { key ('v', ctrl) } },
+        { "edit.paste", "Paste", "Edit", "Pastes where you last clicked in the arrangement, else at the playhead; a device, on the selected track", { key ('v', ctrl) } },
         { "edit.duplicate", "Duplicate", "Edit", "Copies what's selected to right after it", { key ('d', ctrl) } },
         { "edit.rename", "Rename", "Edit", "Edits the name of what's selected: a clip, track, marker, section, cell, scene, beat row, rack, source or take", { key (juce::KeyPress::F2Key) } },
         { "time.insert", "Insert time", "Edit", "Puts empty time as long as the selected stretch in at its start: everything after moves later, on every track", {} },

@@ -144,6 +144,8 @@ New since the triage (push 2, session D's review): whether Properties start fold
 
 New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor. The transport (29 December): the order in which controls go behind its » button.
 
+New (copying devices, 29 December): whether a copy on the same track shares the macro or LFO that moves the first (it does) or gets its own.
+
 New (tools.md step 4, 29 December): how long a clip a click with Draw makes (a bar), and whether it opens as a double-click's does; whether the pen and its step are one choice for every window (they are) or each window's own.
 
 New (tools.md step 5, 29 December): whether Stretch takes a neighbour's room (it does) or stops at it, and moves the nearer end (it does) or only one you grab; whether a sound's fades stretch with it (no); whether the Pointer's button remembers the last of Slip and Stretch (no). Built as a setting: time in a clip's upper half. Step 6: whether a click with Marker takes the nearest hit (it does) or lands on the grid; how near a hit has to be.

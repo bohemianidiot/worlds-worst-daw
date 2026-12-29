@@ -76,7 +76,9 @@ void putInRack (te::Plugin&, const juce::String& id);
 void joinRackAround (te::Plugin&);
 
 /** Racks, sources and what they move, among `devices`, for a preset; and putting them on the devices made from it
-    (the same order; nullptr for one that couldn't be made). */
-juce::var describeLinks (te::Track&, const juce::Array<te::Plugin*>& devices);
+    (the same order; nullptr for one that couldn't be made). `picked`: for a copy, the rack that's copied (none: devices
+    alone), so no rack around it comes; and the sources say which they are, so ones the track can still reach go on
+    moving the copy, rather than copies of them. A rack's macros are always its own. */
+juce::var describeLinks (te::Track&, const juce::Array<te::Plugin*>& devices, const std::optional<Rack>& picked = {});
 void applyLinks (te::Track&, const juce::var& links, const juce::Array<te::Plugin*>& devices);
 } // namespace wwd

@@ -1138,13 +1138,19 @@ void SessionView::addActions()
     handle ("edit.cut", [this] { clipboard.copy (selectedCells()); removeCells(); }, anyCells);
     handle ("edit.paste", [this]
     {
+        if (clipboard.hasDevices())   // on the selected track
+            return (void) actions.run ("edit.paste", nullptr);
         fill ([this] (juce::String&)
         {
             std::vector<int> scenes;
             const auto pasted = clipboard.paste (edit, *chosenTrack(), spareTime (edit), &scenes);
             return moveIntoCells (pasted, chosen.scene, scenes);
         });
-    }, [this] { auto* track = chosenTrack(); return track != nullptr && ! isGroup (*track) && chosen.scene >= 0 && ! clipboard.isEmpty(); });
+    }, [this]
+    {
+        auto* track = chosenTrack();
+        return clipboard.hasDevices() ? actions.isEnabled ("edit.paste", nullptr) : track != nullptr && ! isGroup (*track) && chosen.scene >= 0 && ! clipboard.isEmpty();
+    });
     handle ("edit.duplicate", [this]   // into the next empty cell below
     {
         if (sceneChosen)

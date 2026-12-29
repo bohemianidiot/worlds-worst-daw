@@ -244,6 +244,15 @@ public:
             const auto pasted = wwd::moveIntoCells (board.paste (edit, *keys, wwd::spareTime (edit)), 6);
             expect (pasted.size() == 1 && wwd::cellClip (*keys, 6) != nullptr && keys->getClips().size() == 1);
 
+            // An automated clip in a cell: its lane is the timeline's, so it stays as it was.
+            auto& gain = keys->getVolumePlugin()->volParam->getCurve();
+            gain.addPoint (seconds (0.5), 0.2f, 0.0f);
+            gain.addPoint (seconds (1.5), 0.7f, 0.0f);
+            board.copy (juce::Array<te::Clip*> { lane }, true);
+            std::vector<int> one;
+            expectEquals (wwd::moveIntoCells (board.paste (edit, *keys, wwd::spareTime (edit), &one), 7, one).size(), 1);
+            expect (gain.getNumPoints() == 2 && keys->getClips().size() == 1);
+
             // Two scenes, one between them empty: both come, as far apart, and one whose loop is off stays so.
             auto* lower = wwd::copyToCell (*wwd::cellClip (*keys, 5), *keys, 8);
             wwd::setLooping (*lower, false);
