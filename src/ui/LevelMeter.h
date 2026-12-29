@@ -32,6 +32,12 @@ public:
         setTooltip ("Level. Click to clear the red clip light.");
         listen (&plugin->measurer);
     }
+    /** A device's own: `peak` gives a side's loudest since it was last asked, as a gain. */
+    LevelMeter (std::function<float (int side)> peak, const char* styleElement) : element (styleElement), peakOf (std::move (peak))
+    {
+        tagElement (*this, element);
+        setTooltip ("Level. Click to clear the red clip light.");
+    }
     ~LevelMeter() override { listen (nullptr); }
 
     /** Reads `input` instead of the track's own level, or the track again for nullptr. */
@@ -47,7 +53,7 @@ public:
         const auto elapsed = (float) std::min (0.1, now - lastRefresh);
         lastRefresh = now;
 
-        const auto mono = client.getNumChannelsUsed() < 2;
+        const auto mono = peakOf == nullptr && client.getNumChannelsUsed() < 2;
         const auto shown = [this]   // what's drawn of it: silence below the scale is all the same
         {
             const auto drawn = [] (float dB) { return std::max (dB, meterFloorDb); };
@@ -57,7 +63,7 @@ public:
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& c = channels[(size_t) ch];
-            const auto peak = client.getAndClearAudioLevel (mono ? 0 : ch).dB;
+            const auto peak = peakOf != nullptr ? juce::Decibels::gainToDecibels (peakOf (ch), silenceDb) : client.getAndClearAudioLevel (mono ? 0 : ch).dB;
             c.level = std::max (peak, c.level - meterFallDbPerSecond * elapsed);
             if (peak >= c.hold || now - c.holdSince > peakHoldSeconds)
             {
@@ -140,6 +146,7 @@ private:
 
     juce::ReferenceCountedObjectPtr<te::LevelMeterPlugin> plugin;
     const char* element;
+    std::function<float (int)> peakOf;
     juce::WeakReference<te::LevelMeasurer> source;   // an input's measurer can go with its device
     te::LevelMeasurer::Client client;
 

@@ -182,6 +182,38 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         }
     });
     add ([shoot, this] { shoot ("devices-sampler", *getTopLevelComponent()); });
+    group = "device-kit";   // the EQ on the kit, a band moved by an LFO, then beside devices still in columns; low, and with the panel tall
+    add ([this, editFirst]
+    {
+        editFirst (false);
+        auto* track = session->selection.getTrack();
+        for (auto* plugin : wwd::deviceChain (*track))
+            plugin->deleteFromParent();
+        const auto insert = [track] (const char* type) { auto plugin = wwd::createStock (track->edit, type); wwd::insertDevice (*track, plugin); return plugin; };
+        auto synth = insert ("wwdWavetable");   // folded away, so the EQ has something to show
+        wwd::setFolded (wwd::makeRack (*track, { synth.get() }), true);
+        auto eq = insert ("wwdEq");
+        for (const auto& [id, value] : { std::pair ("lowCutOn", 1.0f), std::pair ("lowCutFreq", 70.0f), std::pair ("bell1Gain", -7.0f), std::pair ("bell2Gain", 5.0f), std::pair ("highShelfGain", 3.0f), std::pair ("output", -2.0f) })
+            wwd::setValue (*eq->getAutomatableParameterByID (id), value);
+        const auto lfo = wwd::addSource (*track, wwd::SourceKind::lfo);
+        wwd::modulate (lfo, *eq->getAutomatableParameterByID ("bell2Gain"), 0.3f);
+        wwd::setShownSource (*track, {});
+        insert ("wwdFilter");
+        insert ("wwdPitch");
+        insert ("wwdDelay");
+        dockHost.showPanel ("devices");
+        session->devicePanel.highlight (eq.get());
+    });
+    add ([this, playSilently] { session->transport.jumpTo ({}); playSilently(); });
+    add ([shoot, this] { shoot ("device-kit", *getTopLevelComponent()); });
+    add ([this] { dockHost.toggleMaximised ("devices"); });
+    add ([shoot, this, restorePlayback]
+    {
+        shoot ("device-kit-tall", *getTopLevelComponent());
+        session->transport.stop();
+        (*restorePlayback)();
+        dockHost.toggleMaximised ("devices");
+    });
     group = "session";   // cells from the demo's clips, two of them launched, two scenes named
     add ([this]
     {

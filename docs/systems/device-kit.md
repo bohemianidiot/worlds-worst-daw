@@ -37,7 +37,7 @@ A setting takes its form from what it is, everywhere it shows (`usualForm`, `src
 | **Two-way** | one of two named things: 12 or 24, Song or Free | both words side by side, the one in use lit; a click on the other takes it. Words that don't fit fall back to a button that says which is on |
 | **Pictures** | a wave, a filter's type | small drawings: all in a row, the one in use lit, if there's room; else the one in use, its name under it, and the rest in its menu with their pictures |
 | **List** | named things without a picture, note lengths | a button that opens them |
-| **Stepper** | whole steps: octave, semitones, voices | the number between two arrows: click an arrow for one step, drag up and down for more |
+| **Stepper** | whole steps: octave, semitones, voices | the number between − and +: click one for a step, drag up and down for more |
 | **Number** | settings a picture already turns | the value in a field: drag up and down |
 | **Fader** | a level | upright, from 0 dB either way where it goes both ways, with a meter beside it |
 | **Handle** | what's best set on the picture | a dot on it: drag, turn the wheel over it, double-click |
@@ -95,7 +95,7 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 ### The EQ
 - **Picture** on top: 20 Hz to 20 kHz, ±18 dB. A handle a band: across is frequency, up is gain, the wheel is Q (a cut's slope), double-click switches the band.
 - **Low card:** one row under it: six buttons with the bands' shapes, the picked one lit and those switched off faint; then the picked band's switch and numbers. Pressing a handle picks its band.
-- **Tall card:** a column a band: its button and switch, then Freq, Gain and Q (a cut: Freq and Slope). Nothing to pick to see a value.
+- **Tall card:** a column a band: its button and switch, then Freq, Gain and Q (a cut: Freq and Slope). Nothing to pick to see a value. Its picture is where the work is done, so it may take more than half the body, but it's still never higher than three fifths of its width.
 - **Output** (new): −18 to +18 dB after the bands, at 0 in every song made before it, a fader at the card's right end beside a meter of what comes out.
 
 ## Connections
@@ -103,12 +103,12 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 - **Undo:** one step a drag, click, wheel turn or typed value. **Saving:** nothing new but the EQ's Output, a parameter like the rest; which band is picked isn't saved.
 - **Styles:** switches are the zone's switch, fields its field, lit halves and buttons *Buttons that are on*, pictures and icons follow *Icons* (weight), faders *Fader grooves*; new: *Device meters* (`devices/meter`). Screens as before.
 - **Held keys:** Ctrl finely, Alt-drag for how far a source moves it (`DragFeel.h`), as on a dial.
-- **Named actions:** none new: *Work its knobs* reaches every form. **Guide:** Devices. **Mac:** no OS code.
+- **Named actions:** none new: *Work its knobs* reaches every form, and on the EQ's low card Left and Right past the band's ends go on to the band beside. **Guide:** Devices. **Mac:** no OS code.
 - Not touched: routing, takes, the timeline, rendering (the EQ's Output is in its sound, so it's exported).
 
 ## Not covered
 Plugins' own faces. Dragging a source onto a handle. The smaller cards and A/B (above). Your own choice of essentials.
 
 ## Tests
-`tests/DeviceKitTest.cpp`: which form each kind of parameter gets, for every stock device; each form's click, drag, step, typed value and keys, and one undo step; the switch's halves; pictures for every wave and filter type we have; the tall and low layouts keep inside the card, never overlap and reach every control; a handle picks, drags, wheels and switches; a picture with nothing moving isn't redrawn. `MixDevicesTest`: the EQ's Output, and an EQ saved before it sounds as it did.
+`tests/DeviceKitTest.cpp`: which form each kind of parameter gets, and for every stock device that switches and wave and filter lists get theirs; clicks, drags, steps and Enter, and one undo step (typing a value: `SelectedPartsTest`); the tall and low layouts keep inside the card, never overlap and reach every control; a handle picks, drags, wheels and switches. `MixDevicesTest`: the EQ's Output, and an EQ saved before it sounds as it did.
 **Playtest:** set up an EQ on a vocal from the picture alone, then from the numbers. Is anything harder to find than before? Pull the Devices panel tall.

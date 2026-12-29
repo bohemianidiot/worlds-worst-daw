@@ -259,6 +259,7 @@ const std::vector<Thing>& things()
             { "clip", "Too loud", T::colour, 0, 0, nullptr, "clipping red", Tier::fine, "roles/meter.clip" },
             { "peak", "Peak line", T::colour, 0, 0, nullptr, "hold", Tier::fine, "roles/meter.peakHold" } }), { "parts:meter" }, "level volume" },
         { "strip.meter", "Mixer meters", "meter", false, meterRows, { "mixer/strip/meter" } },
+        { "device.meter", "Device meters", "meter", false, meterRows, { "devices/meter" }, "output" },
         { "header.meter", "Track header meters", "meter", false, meterRows, { "arrangement/header/meter" } },
         { "selection", "Selection", nullptr, false, with (selectionRows, {
             { "box", "Drag box", T::colour, 0, 0, nullptr, "marquee", Tier::fine, "roles/selection.box" } }), { "parts:selection" }, "selected" },

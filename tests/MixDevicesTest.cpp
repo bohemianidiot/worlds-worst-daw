@@ -142,6 +142,22 @@ public:
                 expectWithinAbsoluteError (gainAt (*plugin, frequency), 0.0f, 0.05f);
         }
 
+        beginTest ("EQ: Output turns the whole of it up or down, and an EQ saved before it had one plays as it did");
+        {
+            auto plugin = create (wwd::EqPlugin::xmlTypeName);
+            auto& eq = dynamic_cast<wwd::EqPlugin&> (*plugin);
+            eq.output->setParameter (-6.0f, juce::dontSendNotification);
+            for (auto frequency : { 50.0, 1000.0, 12000.0 })
+                expectWithinAbsoluteError (gainAt (*plugin, frequency), -6.0f, 0.05f);
+
+            auto saved = plugin->state.createCopy();
+            saved.removeProperty ("output", nullptr);
+            saved.removeProperty (te::IDs::id, nullptr);
+            auto old = edit->getPluginCache().getOrCreatePluginFor (saved);
+            expect (old != nullptr);
+            expectWithinAbsoluteError (gainAt (*old, 1000.0), 0.0f, 0.05f);
+        }
+
         beginTest ("Compressor: 4:1 at -20 dB, hard knee, takes a -8 dBFS sine to -17 dBFS and reads 9 dB GR");
         {
             auto plugin = create (wwd::CompressorPlugin::xmlTypeName);

@@ -273,18 +273,16 @@ juce::Font ThemeLookAndFeel::getTextButtonFont (juce::TextButton& button, int)
     return fontFor (button);
 }
 
-void ThemeLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button, bool, bool)
+void ThemeLookAndFeel::drawSwitch (juce::Graphics& g, juce::Component& c, juce::Rectangle<float> bounds, bool on) const
 {
     const auto& t = current;
-    const auto bounds = button.getLocalBounds().toFloat();
     const auto trackHeight = (float) (t.size.row - 2 * t.space.xs);
     const juce::Rectangle<float> track (bounds.getX(), bounds.getCentreY() - trackHeight / 2,
                                         (float) t.size.switchWidth, trackHeight);
-    const bool on = button.getToggleState();
 
-    PaintContext trackCtx { t, &button };
-    trackCtx.outline = button.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
-    paintMaterial (g, track, materialOf (button, MaterialRole::inset), trackCtx, trackHeight / 2);
+    PaintContext trackCtx { t, &c };
+    trackCtx.outline = c.hasKeyboardFocus (true) ? t.roles.focus : t.roles.edge;
+    paintMaterial (g, track, materialOf (c, MaterialRole::inset), trackCtx, trackHeight / 2);
 
     if (on)
     {
@@ -296,11 +294,18 @@ void ThemeLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& 
     // The thumb is a knob in the switch.knob colour, without its outline.
     const auto knobSize = trackHeight - 2.0f * (float) t.space.xxs;
     const auto knobX = on ? track.getRight() - (float) t.space.xxs - knobSize : track.getX() + (float) t.space.xxs;
-    PaintContext knobCtx { t, &button };
+    PaintContext knobCtx { t, &c };
     knobCtx.outline = juce::Colours::transparentBlack;
     knobCtx.fill = ThemeColour (t.roles.switchKnob);
     // It asks for a circle, as a knob cap does: a pixel material steps it.
     paintMaterial (g, { knobX, track.getCentreY() - knobSize / 2, knobSize, knobSize }, t.material (MaterialRole::knob), knobCtx, knobSize / 2);
+}
+
+void ThemeLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& button, bool, bool)
+{
+    const auto& t = current;
+    const auto bounds = button.getLocalBounds().toFloat();
+    drawSwitch (g, button, bounds, button.getToggleState());
 
     g.setColour (button.isEnabled() ? button.findColour (juce::ToggleButton::textColourId) : t.roles.textDisabled);
     g.setFont (fontFor (button));
@@ -417,9 +422,10 @@ void ThemeLookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int wi
     {
         const auto& m = materialOf (slider, fader.track);
         paintMaterial (art, track, m, ctx);
-        // Across, it can fill from its "arcOrigin", as a knob's ring does.
-        const auto origin = track.getX() + track.getWidth() * (float) slider.getProperties().getWithDefault ("arcOrigin", 0.0);
-        const auto fill = vertical ? track.withTop (sliderPos) : track.withX (std::min (origin, sliderPos)).withRight (std::max (origin, sliderPos));
+        // It can fill from its "arcOrigin", as a knob's ring does.
+        const auto from = (float) slider.getProperties().getWithDefault ("arcOrigin", 0.0);
+        const auto origin = vertical ? track.getBottom() - track.getHeight() * from : track.getX() + track.getWidth() * from;
+        const auto fill = vertical ? track.withTop (std::min (origin, sliderPos)).withBottom (std::max (origin, sliderPos)) : track.withX (std::min (origin, sliderPos)).withRight (std::max (origin, sliderPos));
         art.setGradientFill (vertical ? juce::ColourGradient::vertical (t.roles.accent, fill.getY(), t.roles.accentDeep, fill.getBottom())
                                       : juce::ColourGradient::horizontal (t.roles.accentDeep, fill.getX(), t.roles.accent, fill.getRight()));
         art.fillRoundedRectangle (fill, materialRadius (m, track));

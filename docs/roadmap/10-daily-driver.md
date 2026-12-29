@@ -146,6 +146,8 @@ New (playtest fixes, 29 December): whether turning Loop on takes the selection o
 
 New (clips on rows, 29 December): whether a clip dropped on a row is muted where it was (it plays on); whether it keeps its level and pitch; whether a written MIDI clip gets its tail; whether rows' names may shrink for the steps.
 
+New (the device kit, 29 December): how far one notch of the wheel moves a handle; whether a double-click on a handle switches it or puts it back; whether the EQ's low card shows one band's numbers or all; the EQ picture's range (±18 dB).
+
 New (the room rule, 29 December): the share a panel's main thing keeps (60%), and the rule off; whether empty ruler rows fold.
 
 New (copying devices, 29 December): whether a copy on the same track shares the macro or LFO that moves the first (it does) or gets its own.

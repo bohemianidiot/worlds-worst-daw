@@ -1,5 +1,5 @@
 #include "DevicePanel.h"
-#include "DeviceFace.h"
+#include "DeviceLayout.h"
 #include "Panel.h"
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
@@ -62,6 +62,11 @@ public:
         sidechain.setVisible (takesSidechain());
         if ((face = DeviceFace::forPlugin (*plugin)) != nullptr)
             addAndMakeVisible (*face);
+        if ((layout = DeviceLayout::forPlugin (*plugin, face.get())) != nullptr)
+        {
+            layout->onRearrange = [this] { resized(); };
+            addAndMakeVisible (*layout, 0);   // behind the picture and the controls
+        }
         rebuildKnobs();
         songChanged();
         lookAndFeelChanged();
@@ -72,7 +77,8 @@ public:
     {
         std::vector<Knob*> all;
         for (auto& knob : knobs)
-            all.push_back (knob.get());
+            if (knob->isVisible())   // not one its layout or a folded group has put away
+                all.push_back (knob.get());
         return all;
     }
 
@@ -142,6 +148,8 @@ public:
         }
         for (auto& knob : knobs)
             knob->refresh();
+        if (layout != nullptr)
+            layout->refresh();
         return rebuilt;
     }
 
@@ -149,12 +157,11 @@ public:
     int widthFor (int height) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto rows = std::max (1, (bodyHeight (height) - sectionTitleHeight()) / cellHeight());
         const auto header = t.size.switchWidth + textWidth (displayName(), TextStyle::label) + t.space.m + readoutWidth() + presetWidth() + t.space.s
                             + (takesSidechain() ? t.size.field + t.space.s : 0)
                             + t.size.toggle + 2 * t.space.s + (isHosted (*plugin) ? t.size.button + t.size.toggle + 2 * t.space.s : 0)
                             + (sampler != nullptr ? t.size.button + t.space.s : 0);
-        return 2 * inset() + std::max (header, faceWidth() + layoutKnobs ({}, rows, false));
+        return 2 * inset() + std::max (header, layout != nullptr ? layout->widthFor (bodyHeight (height)) : plan (bodyHeight (height)).width);
     }
 
     void paint (juce::Graphics& g) override
@@ -219,9 +226,15 @@ public:
         preset.setBounds (header.removeFromLeft (presetWidth()));
 
         area.removeFromTop (t.space.xs);
+        if (layout != nullptr)
+        {
+            layout->setBounds (getLocalBounds());
+            return layout->place (area, knobs);
+        }
+        const auto planned = plan (area.getHeight());
         if (face != nullptr)
-            face->setBounds (area.removeFromLeft (faceWidth()).withTrimmedRight (t.space.m));
-        layoutKnobs (area, std::max (1, (area.getHeight() - sectionTitleHeight()) / cellHeight()), true);
+            face->setBounds (planned.picture + area.getPosition());
+        layoutKnobs (planned.controls + area.getPosition(), planned.rows, true);
     }
 
     void lookAndFeelChanged() override
@@ -305,7 +318,8 @@ private:
     struct Section { size_t first; std::unique_ptr<SectionTitle> title; };   // `first`: its first knob
     StockPlugin* stock() const { return dynamic_cast<StockPlugin*> (plugin.get()); }
     std::vector<Section> sections;
-    std::unique_ptr<DeviceFace> face;   // a stock device's screen, left of the knobs
+    std::unique_ptr<DeviceFace> face;       // a stock device's screen, beside the knobs or over them
+    std::unique_ptr<DeviceLayout> layout;   // a device that arranges its card itself (after `face`, which it holds)
 
     /** Clear of the card's corners, outline, bevel and decals (the panel rule), and never tighter than space.m. */
     int inset() const
@@ -314,11 +328,12 @@ private:
         return containerInset (t, t.material (MaterialRole::card, "devices/card"));
     }
 
-    /** The face and its gap to the knobs: three knob columns wide (DRAFT). */
-    int faceWidth() const
+    /** The picture is three knob columns wide beside the knobs (DRAFT). */
+    CardPlan plan (int height) const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return face != nullptr ? 3 * t.size.knobCell + t.space.m : 0;
+        return planCard (height, face != nullptr ? 3 * t.size.knobCell : 0, t.space.m, sectionTitleHeight(), cellHeight(),
+                         [this] (int rows) { return layoutKnobs ({}, rows, false); });
     }
 
     juce::String pinPurpose() const { return "pin " + plugin->itemID.toString(); }
@@ -557,13 +572,19 @@ private:
         const auto grouped = std::any_of (params.begin(), params.end(), [&] (auto* p) { return titleOf (*p).isNotEmpty(); });
         for (auto* param : params)
         {
+            const auto label = stock() != nullptr ? stock()->labelOf (*param) : juce::String();
+            if (layout != nullptr)
+            {
+                addAndMakeVisible (*knobs.emplace_back (layout->makeKnob (*param, label)));
+                continue;
+            }
             // The first controls may have no group of their own: they stand under an empty name.
             if (const auto title = titleOf (*param); grouped && (sections.empty() || sections.back().title->getName() != title))
             {
                 sections.push_back ({ knobs.size(), std::make_unique<SectionTitle> (*this, title) });
                 addAndMakeVisible (*sections.back().title);
             }
-            addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param, stock() != nullptr ? stock()->labelOf (*param) : juce::String())));
+            addAndMakeVisible (*knobs.emplace_back (std::make_unique<Knob> (*param, label)));
         }
         lookAndFeelChanged();
     }

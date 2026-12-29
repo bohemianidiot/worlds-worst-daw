@@ -145,6 +145,8 @@ EqPlugin::EqPlugin (te::PluginCreationInfo info) : StockPlugin (info)
                                [] (float v) { return juce::String (v, 2); }, "How narrow the band is: higher touches less around it.");
         }
     }
+    section ("Output");
+    output = addFloat ("output", "Output", { -18.0f, 18.0f }, 0.0f, db, "How loud it comes out, after every band: to match how loud it was going in.");
 }
 
 EqPlugin::~EqPlugin()
@@ -167,6 +169,8 @@ void EqPlugin::initialise (const te::PluginInitialisationInfo& info)
         band.engaged.reset (rate / chunk, smoothingSeconds);
         band.engaged.setCurrentAndTargetValue (! isCut (i) || isOn (i) ? 1.0f : 0.0f);
     }
+    outputGain.reset (rate, smoothingSeconds);
+    outputGain.setCurrentAndTargetValue (dsp::dbToGain (output->getCurrentValue()));
     reset();
     updateFilters (0);
 }
@@ -284,6 +288,14 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
             }
         }
     }
+    outputGain.setTargetValue (dsp::dbToGain (output->getCurrentValue()));
+    if (outputGain.isSmoothing() || outputGain.getCurrentValue() != 1.0f)
+        for (int j = 0; j < fc.bufferNumSamples; ++j)
+        {
+            const auto gain = outputGain.getNextValue();
+            for (int ch = 0; ch < 2; ++ch)
+                *fc.destBuffer->getWritePointer (ch, fc.bufferStartSample + j) *= gain;
+        }
     heard.write (fc.destBuffer->getReadPointer (0, fc.bufferStartSample), fc.destBuffer->getReadPointer (1, fc.bufferStartSample), fc.bufferNumSamples);
 }
 

@@ -80,6 +80,9 @@ public:
     juce::Label* createSliderTextBox (juce::Slider&) override;
     void drawLevelMeter (juce::Graphics&, int width, int height, float level) override;
 
+    /** The pill of an on/off switch, at the left of `area` and halfway up it. `c`: what it's drawn on. */
+    void drawSwitch (juce::Graphics&, juce::Component& c, juce::Rectangle<float> area, bool on) const;
+
     /** What a drag has come to ("2.0.000  50% speed"), beside the mouse and inside `within`: a tooltip's box, solid over anything. */
     static void drawReadout (juce::Graphics&, const Theme&, const juce::String&, juce::Point<int> mouse, juce::Rectangle<int> within);
 

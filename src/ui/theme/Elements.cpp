@@ -100,6 +100,7 @@ std::vector<ElementInfo> build()
         { "devices/rack", "Rack", Zone::devices, MaterialRole::panel, nullptr, "fill, outline" },
         { "devices/chain", "Rack's chain", Zone::devices, MaterialRole::panel, nullptr, "fill, outline" },
         { "devices/screen", "Device screen", Zone::devices, MaterialRole::screen, nullptr, "fill, outline, text" },
+        { "devices/meter", "Device meter", Zone::devices, std::nullopt, "meter", "bars" },
         { "devices/source", "Modulation source", Zone::devices, MaterialRole::raised, nullptr, "fill, outline, text" },
         { "devices/modulation", "Modulation ring", Zone::devices, std::nullopt, "knobArc", "ring" },
         { "settings/section", "Section", Zone::settings, MaterialRole::card, nullptr, "fill, outline" },

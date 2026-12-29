@@ -31,7 +31,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
-| 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
+| 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | **first half done** 2026-12-29 (the spec and every device's planned look: device-kit.md; the kit; the EQ on it). Left: one device of each kind |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | **done** 2026-12-29, items 1 to 7 (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
@@ -249,6 +249,14 @@ Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a c
 ## 8 and 9. Devices
 Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: decisions.md 2026-12-23 "How devices look", `prototypes/device-looks/`, and 14-look.md: "Each control's form fits its job", "Devices rearrange when their panel is tall", Porcelain's colours. Write the spec first (`stock-devices.md` or a page of its own), with what well-loved plugins do for each kind of device. Session 8 builds the kit (pictures you drag, switches, steppers, type pickers, faders with meters, dials) and one device of each kind; session 9 does every other one. All controls stay reachable, automatable, mappable and modulated; songs open unchanged; pictures cost nothing when nothing moves and never touch the audio thread.
 
+**How it went**
+- **The spec and the kit** (29 December): [device-kit.md](../systems/device-kit.md) has the prior art, the forms, the layouts and a look for all 24 devices. The kit is `DeviceControls` (forms, pictures, buttons), `Knob` (one control under every form), `DeviceFace` (handles) and `DeviceLayout` (`planCard`, and a device's own card). `EqLayout` in DeviceLayout.cpp is the pattern to copy.
+- **Every device already gets the forms** (switches, two-ways, pictures, steppers) and the tall layout, in the old columns, until it has a look of its own.
+- **Next, the other half:** one device of each kind left: an instrument (the Synth), a dial device (Saturator), a MIDI effect (Arpeggiator), then session 9 the rest. A device joins by a class in `DeviceLayout::forPlugin` and by filling `handles` in its face.
+- **Not built, specified:** condensed and minimised cards, A/B, a stock device's own window. **Not touched:** "+ Macro" and "+ Chain" over a low rack's values (14-look.md).
+- **Seen, for the next half:** the Sampler's *Whole sample* and other long words in a two-way fall back to one button with tiny type; Pitch and Keys have no picture, so tall they're one column.
+- **Not tried by hand:** handles, steppers and switches are tested in code and looked at (`--screens=device-kit`), not worked with a mouse in the running app.
+
 ## 10. One piece of song, and the major windows
 Roadmap 22.3 and 22.4: [22-first-song.md](../roadmap/22-first-song.md) has the faults, the designs, the order in each window and the products studied. Too much for one chat: **work down this list, commit each, and hand over with a fresh chat when full** (tell the conductor).
 1. **`SongPiece`** (22.3). Write its spec into editing.md first. *Done:* every old copy path is gone, and a copied automated chorus renders as the first did.
@@ -414,3 +422,8 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   4. **A tap within 3% of a tempo that gives whole bars** becomes that one; any other becomes a whole number.
   5. **Reverse leaves the fades where they are,** at the clip's start and end. Or should they turn round with the sound?
 - **Browser and transport (29 December), DRAFT:** one star, no tags or colours; *This song* is what's in the song's `assets/` folder, used or not; the transport's icon shapes and their order; Tap rounds to one decimal and follows from the fourth tap.
+- **How devices look (session 8, 29 December), DRAFT.** Add an EQ and open the Devices panel, low and then tall. Every device's planned look is a table in `docs/systems/device-kit.md`: strike what's wrong before it's built.
+  1. **The EQ, low:** one band's numbers at a time, for the dot you pressed. Tall, all six. Or always all six, and a smaller picture?
+  2. **Output** is new on the EQ (-18 to +18 dB, at 0 in your old songs), a fader with a meter at its right end.
+  3. **Switches are pills and two-way choices show both words** (*12 | 24*) on every device; whole steps have - and +, without their unit ("+12").
+  4. **To try:** turn the wheel over a dot. Right speed?

@@ -17,12 +17,20 @@ public:
         if (watching.load (std::memory_order_relaxed) == 0)
             return;
         auto at = written.load (std::memory_order_relaxed);
+        for (const auto* side : { left, right })
+        {
+            const auto range = juce::FloatVectorOperations::findMinAndMax (side, samples);
+            auto& peak = peaks[side == left ? 0 : 1];
+            peak.store (std::max ({ peak.load (std::memory_order_relaxed), -range.getStart(), range.getEnd() }), std::memory_order_relaxed);
+        }
         for (int i = 0; i < samples; ++i)
             ring[(size_t) (at++ % size)].store ((left[i] + right[i]) * 0.5f, std::memory_order_relaxed);
         written.store (at, std::memory_order_release);
     }
 
     void watch (bool on) { watching.fetch_add (on ? 1 : -1, std::memory_order_relaxed); }
+    /** The loudest one side has been since this was last asked, as a gain: for a meter. */
+    float takePeak (int side) { return peaks[(size_t) side].exchange (0.0f, std::memory_order_relaxed); }
     juce::uint32 count() const { return written.load (std::memory_order_acquire); }
     /** The last `size` samples, oldest first. */
     void read (float* out) const
@@ -35,6 +43,7 @@ public:
 private:
     static_assert (juce::isPowerOfTwo (size));   // so the count can wrap
     std::array<std::atomic<float>, size> ring {};
+    std::array<std::atomic<float>, 2> peaks {};
     std::atomic<juce::uint32> written { 0 };
     std::atomic<int> watching { 0 };
 };

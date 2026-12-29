@@ -31,12 +31,16 @@ double parametersState (te::Plugin& plugin)
 }
 
 //==============================================================================
-/** 20 Hz to 20 kHz across, ±18 dB up the screen (the bands' gain range). Drag a handle: frequency and gain, one undo
-    step. Mouse wheel over a handle: its Q. Double-click a handle: the band on or off. */
+/** 20 Hz to 20 kHz across, ±18 dB up the screen (the bands' gain range), with a handle a band: frequency and gain, the
+    wheel its Q, a double-click the band on or off. */
 class EqFace final : public DeviceFace
 {
 public:
-    explicit EqFace (EqPlugin& p) : eq (p), spectrum (p.heard) {}
+    explicit EqFace (EqPlugin& p) : eq (p), spectrum (p.heard)
+    {
+        for (auto& band : eq.bands)   // a cut has no gain: it stays on the middle line, and its wheel is its slope
+            handles.push_back ({ hertz (band.frequency), { band.gain.get(), {}, {} }, band.q.get(), band.on.get() });
+    }
 
 private:
     static constexpr double lowest = 20.0, highest = 20000.0;
@@ -44,9 +48,6 @@ private:
     EqPlugin& eq;
     Spectrum spectrum;
     double frames = 0.0;   // counts the pictures while there's sound
-    int dragged = -1, wheeled = -1;
-    juce::uint32 lastWheel = 0;
-    std::unique_ptr<ParameterGesture> frequencyMove, gainMove;
 
     double state() override
     {
@@ -76,21 +77,11 @@ private:
     float xOf (double hz, juce::Rectangle<float> a) const   { return a.getX() + a.getWidth() * (float) (std::log (hz / lowest) / std::log (highest / lowest)); }
     double hzAt (float x, juce::Rectangle<float> a) const   { return lowest * std::pow (highest / lowest, juce::jlimit (0.0, 1.0, (double) ((x - a.getX()) / a.getWidth()))); }
     float yOf (double dB, juce::Rectangle<float> a) const   { return a.getCentreY() - a.getHeight() / 2.0f * (float) juce::jlimit (-1.0, 1.0, dB / range); }
-    float dBAt (float y, juce::Rectangle<float> a) const    { return juce::jlimit (-range, range, (a.getCentreY() - y) / (a.getHeight() / 2.0f) * range); }
 
-    /** The plot inside the screen: inset by half a handle so handles at the ends of the range stay whole. */
-    juce::Rectangle<float> plotIn (juce::Rectangle<float> screen) const { return screen.reduced ((float) themeOf (*this).space.m / 2.0f); }
-
-    juce::Point<float> handleOf (size_t band, juce::Rectangle<float> a) const
-    {
-        const auto& b = eq.bands[band];
-        return { xOf (baseValue (*b.frequency), a), yOf (EqPlugin::isCut (band) ? 0.0 : baseValue (*b.gain), a) };   // where the hand put it; the curve moves with modulation
-    }
-
-    void paintScreen (juce::Graphics& g, juce::Rectangle<float> screen, juce::Colour ink, juce::Colour faint) override
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
-        const auto a = plotIn (screen);
+        const auto a = plotArea();
         if (t.parts.screenGuides)
         {
             g.setColour (faint);
@@ -118,101 +109,7 @@ private:
         g.setColour (ink);
         g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // A handle per band: filled while on, an outline while off.
-        const auto d = (float) t.space.m;
-        for (size_t i = 0; i < eq.bands.size(); ++i)
-        {
-            const auto dot = juce::Rectangle<float> (d, d).withCentre (handleOf (i, a));
-            g.setColour (ink);
-            if (eq.isOn (i))
-                g.fillEllipse (dot);
-            else
-                g.drawEllipse (dot.reduced ((float) t.line / 2.0f), (float) t.line);
-        }
-    }
-
-    int handleAt (juce::Point<float> p) const
-    {
-        const auto a = plotIn (screenArea());
-        const auto reach = (float) themeOf (*this).size.toggle / 2.0f;
-        int best = -1;
-        float nearest = reach;
-        for (size_t i = 0; i < eq.bands.size(); ++i)
-            if (const auto distance = handleOf (i, a).getDistanceFrom (p); distance <= nearest)
-            {
-                nearest = distance;
-                best = (int) i;
-            }
-        return best;
-    }
-
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        dragged = e.mods.isPopupMenu() ? -1 : handleAt (e.position);
-        if (dragged < 0)
-            return DeviceFace::mouseDown (e);
-        auto& band = eq.bands[(size_t) dragged];
-        frequencyMove = std::make_unique<ParameterGesture> (*band.frequency);
-        frequencyMove->begin();
-        if (! EqPlugin::isCut ((size_t) dragged))
-        {
-            gainMove = std::make_unique<ParameterGesture> (*band.gain);
-            gainMove->begin (false);   // the same undo step as the frequency
-        }
-    }
-
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (dragged < 0)
-            return;
-        const auto a = plotIn (screenArea());
-        auto& band = eq.bands[(size_t) dragged];
-        frequencyMove->set (band.frequency->valueRange.convertTo0to1 ((float) hzAt (e.position.x, a)));
-        if (gainMove != nullptr)
-            gainMove->set (band.gain->valueRange.convertTo0to1 (dBAt (e.position.y, a)));
-    }
-
-    void mouseUp (const juce::MouseEvent&) override
-    {
-        for (auto* move : { frequencyMove.get(), gainMove.get() })
-            if (move != nullptr)
-                move->end();
-        frequencyMove.reset();
-        gainMove.reset();
-        dragged = -1;
-    }
-
-    void mouseDoubleClick (const juce::MouseEvent& e) override
-    {
-        if (const auto i = handleAt (e.position); i >= 0)
-            ParameterGesture (*eq.bands[(size_t) i].on).set (eq.isOn ((size_t) i) ? 0.0f : 1.0f);
-    }
-
-    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
-    {
-        const auto i = handleAt (e.position);
-        if (i < 0 || wheel.deltaY == 0.0f)
-            return Component::mouseWheelMove (e, wheel);   // off the handles the panel still scrolls
-
-        // A wheel turn moves Q a quarter of its range per unit of wheel, or a cut's slope one step per notch.
-        auto& q = *eq.bands[(size_t) i].q;
-        const auto& values = q.valueRange;
-        const auto step = values.interval > 0.0f ? std::copysign (values.interval, wheel.deltaY)
-                                                 : wheel.deltaY * 0.25f * (values.end - values.start);
-
-        // One turn of the wheel is one undo step: a notch soon after the last on the same handle joins its step.
-        const auto now = juce::Time::getMillisecondCounter();
-        ParameterGesture turn (q);
-        turn.begin (i != wheeled || now - lastWheel > 500);
-        turn.set (values.convertTo0to1 (values.snapToLegalValue (baseValue (q) + step)));
-        turn.end();
-        wheeled = i;
-        lastWheel = now;
-    }
-
-    void mouseMove (const juce::MouseEvent& e) override
-    {
-        setMouseCursor (handleAt (e.position) >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+        paintHandles (g, ink);
     }
 };
 
@@ -285,11 +182,6 @@ public:
     static Axis scale (const te::AutomatableParameter::Ptr& p, float low, float high)
     {
         return { p.get(), [=] (float v) { return (v - low) / (high - low); }, [=] (float place) { return low + place * (high - low); } };
-    }
-    /** 20 Hz to 20 kHz. */
-    static Axis hertz (const te::AutomatableParameter::Ptr& p)
-    {
-        return { p.get(), [] (float v) { return std::log (std::max (1.0f, v) / 20.0f) / std::log (1000.0f); }, [] (float place) { return 20.0f * std::pow (1000.0f, place); } };
     }
 
 private:
@@ -769,6 +661,99 @@ juce::Rectangle<float> DeviceFace::screenArea() const
     return getLocalBounds().toFloat().reduced ((float) inset);
 }
 
+juce::Rectangle<float> DeviceFace::plotArea() const
+{
+    return handles.empty() ? screenArea() : screenArea().reduced ((float) themeOf (*this).space.m / 2.0f);
+}
+
+DeviceFace::Axis DeviceFace::hertz (const te::AutomatableParameter::Ptr& p)
+{
+    return { p.get(), [] (float v) { return std::log (std::max (1.0f, v) / 20.0f) / std::log (1000.0f); }, [] (float place) { return 20.0f * std::pow (1000.0f, place); } };
+}
+
+namespace
+{
+float placeOn (const DeviceFace::Axis& axis, float value, float rest)
+{
+    return axis.param == nullptr ? rest : axis.toPlace != nullptr ? axis.toPlace (value) : axis.param->valueRange.convertTo0to1 (value);
+}
+
+juce::Point<float> pointIn (juce::Rectangle<float> a, float across, float up)
+{
+    return { a.getX() + a.getWidth() * juce::jlimit (0.0f, 1.0f, across), a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, up) };
+}
+} // namespace
+
+juce::Point<float> DeviceFace::centreOf (const Handle& h) const
+{
+    // Where the hand put it; the picture itself moves with modulation.
+    const auto set = [] (const Axis& axis) { return axis.param != nullptr ? baseValue (*axis.param) : 0.0f; };
+    return pointIn (plotArea(), placeOn (h.across, set (h.across), h.rest.x), placeOn (h.up, set (h.up), h.rest.y));
+}
+
+int DeviceFace::handleAt (juce::Point<float> p) const
+{
+    auto nearest = (float) themeOf (*this).size.toggle / 2.0f;
+    auto best = -1;
+    for (size_t i = 0; i < handles.size(); ++i)
+    {
+        // Of two in one place, the picked one stays in reach.
+        const auto distance = centreOf (handles[i]).getDistanceFrom (p) - ((int) i == picked ? 1.0f : 0.0f);
+        if (distance <= nearest)
+        {
+            nearest = distance;
+            best = (int) i;
+        }
+    }
+    return best;
+}
+
+void DeviceFace::pickHandle (int index)
+{
+    if (std::exchange (picked, index) == index)
+        return;
+    repaint();
+    if (onPick != nullptr)
+        onPick();
+}
+
+DeviceFace::Drag DeviceFace::dragAt (juce::Point<float> p)
+{
+    if (const auto i = handleAt (p); i >= 0)
+        return { handles[(size_t) i].across, handles[(size_t) i].up };
+    return dragFor (placeOf (p));
+}
+
+void DeviceFace::paintHandles (juce::Graphics& g, juce::Colour ink) const
+{
+    const auto& t = themeOf (*this);
+    const auto d = (float) t.space.m;
+    for (size_t i = 0; i < handles.size(); ++i)
+    {
+        const auto& h = handles[i];
+        const auto centre = centreOf (h);
+        // From where it's set to where its sources have it now.
+        for (const auto* axis : { &h.across, &h.up })
+            if (axis->param != nullptr && axis->param->hasActiveModifierAssignments())
+                if (const auto moving = modulationsOf (*axis->param); ! moving.empty())
+                {
+                    const auto now = [] (const Axis& a) { return a.param != nullptr ? a.param->getCurrentValue() : 0.0f; };
+                    g.setColour (t.trackColour (moving.front().source.colour()));
+                    g.drawLine ({ centre, pointIn (plotArea(), placeOn (h.across, now (h.across), h.rest.x), placeOn (h.up, now (h.up), h.rest.y)) },
+                                t.partsOf ("devices/modulation").knobArc.width);
+                    break;
+                }
+        const auto dot = juce::Rectangle<float> (d, d).withCentre (centre);
+        g.setColour (ink);
+        if (h.onOff == nullptr || h.onOff->getCurrentValue() >= 0.5f)
+            g.fillEllipse (dot);
+        else
+            g.drawEllipse (dot.reduced ((float) t.line / 2.0f), (float) t.line);
+        if ((int) i == picked)
+            g.drawEllipse (dot.expanded ((float) t.space.xxs), (float) t.line);
+    }
+}
+
 void DeviceFace::paint (juce::Graphics& g)
 {
     const auto& t = themeOf (*this);
@@ -804,12 +789,19 @@ juce::Point<float> DeviceFace::placeOf (juce::Point<float> p) const
 
 juce::String DeviceFace::getTooltip()
 {
-    const auto drag = dragFor (placeOf (getMouseXYRelative().toFloat()));
+    const auto mouse = getMouseXYRelative().toFloat();
+    const auto drag = dragAt (mouse);
     juce::StringArray ways;
     if (drag.across.param != nullptr)
         ways.add ("across for " + drag.across.param->getParameterName());
     if (drag.up.param != nullptr)
         ways.add ("up and down for " + drag.up.param->getParameterName());
+    if (const auto i = handleAt (mouse); i >= 0)
+    {
+        const auto& h = handles[(size_t) i];
+        return "Drag " + ways.joinIntoString (", ") + "." + (h.wheel != nullptr ? " Turn the wheel for " + h.wheel->getParameterName() + "." : juce::String())
+               + (h.onOff != nullptr ? " Double-click to switch it on or off." : "");
+    }
     return ways.isEmpty() ? juce::String() : "Drag " + ways.joinIntoString (", ") + ". Double-click to put it back.";
 }
 
@@ -818,9 +810,11 @@ void DeviceFace::mouseDown (const juce::MouseEvent& e)
     turning.clear();
     if (auto* card = getParentComponent(); card != nullptr && e.mods.isPopupMenu())   // its menu, as anywhere else on the card
         return card->mouseDown (e.getEventRelativeTo (card));
-    if (e.getNumberOfClicks() > 1)   // a second click puts it back
+    if (e.getNumberOfClicks() > 1)   // a second click puts it back, or switches a handle
         return;
-    const auto drag = dragFor (placeOf (e.position));
+    const auto drag = dragAt (e.position);
+    if (const auto handle = handleAt (e.position); handle >= 0)
+        pickHandle (handle);
     for (const auto* axis : { &drag.across, &drag.up })
         if (axis->param != nullptr)
         {
@@ -834,7 +828,7 @@ void DeviceFace::mouseDown (const juce::MouseEvent& e)
 
 void DeviceFace::mouseDrag (const juce::MouseEvent& e)
 {
-    const auto a = screenArea();
+    const auto a = plotArea();
     for (size_t i = 0; i < turning.size(); ++i)
     {
         auto& t = turning[i];
@@ -852,8 +846,36 @@ void DeviceFace::mouseUp (const juce::MouseEvent&)
     turning.clear();
 }
 
+void DeviceFace::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
+{
+    const auto i = handleAt (e.position);
+    if (i < 0 || handles[(size_t) i].wheel == nullptr || wheel.deltaY == 0.0f)
+        return Component::mouseWheelMove (e, wheel);   // off the handles the panel still scrolls
+
+    // A quarter of its travel for a whole unit of wheel, or a step a notch for one that has steps.
+    auto& param = *handles[(size_t) i].wheel;
+    const auto& values = param.valueRange;
+    const auto step = values.interval > 0.0f ? std::copysign (values.interval / (values.end - values.start), wheel.deltaY) : wheel.deltaY * 0.25f;
+
+    // One turn of the wheel is one undo step: a notch soon after the last on the same handle joins its step.
+    const auto now = juce::Time::getMillisecondCounter();
+    ParameterGesture turn (param);
+    turn.begin (i != wheeled || now - lastWheel > 500);
+    turn.set (juce::jlimit (0.0f, 1.0f, baseNormalised (param) + step));
+    turn.end();
+    wheeled = i;
+    lastWheel = now;
+    pickHandle (i);
+}
+
 void DeviceFace::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (const auto i = handleAt (e.position); i >= 0)
+    {
+        if (auto* onOff = handles[(size_t) i].onOff)
+            ParameterGesture (*onOff).set (baseNormalised (*onOff) >= 0.5f ? 0.0f : 1.0f);
+        return;
+    }
     const auto drag = dragFor (placeOf (e.position));
     auto first = true;
     for (const auto* axis : { &drag.across, &drag.up })
@@ -869,6 +891,8 @@ void DeviceFace::mouseDoubleClick (const juce::MouseEvent& e)
 
 void DeviceFace::mouseMove (const juce::MouseEvent& e)
 {
+    if (handleAt (e.position) >= 0)
+        return setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     const auto drag = dragFor (placeOf (e.position));
     const auto across = drag.across.param != nullptr, up = drag.up.param != nullptr;
     setMouseCursor (across && up ? juce::MouseCursor::DraggingHandCursor : across ? juce::MouseCursor::LeftRightResizeCursor

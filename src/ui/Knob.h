@@ -1,6 +1,8 @@
 #pragma once
 
+#include "DeviceControls.h"
 #include "InlineName.h"
+#include "LevelMeter.h"
 #include "MapSpot.h"
 #include "engine/Modulation.h"
 #include "theme/ThemeLookAndFeel.h"
@@ -29,11 +31,17 @@ std::optional<float> parseAmount (const juce::String&);
     of `control`. */
 void paintAutomatedMark (juce::Graphics&, const Theme&, juce::Rectangle<float> control);
 
-/** A rotary slider that leaves right-clicks to a menu. */
+/** A rotary slider that leaves right-clicks to a menu. It can wear other faces: an upright fader, a field to drag, or
+    a field between two arrows that step. */
 class Dial final : public juce::Slider
 {
 public:
     Dial() : juce::Slider (RotaryHorizontalVerticalDrag, NoTextBox) {}
+
+    /** dial, fader, number or stepper. */
+    void setForm (ControlForm);
+    std::function<void (int by)> onStep;   // a stepper's arrow: 1 or -1
+    std::function<void()> onType;          // a field double-clicked
 
     std::function<void()> onMenu;
     /** An Alt-drag that something else takes: true from onAltDown and the dial stays put, onAltDrag getting how far up
@@ -44,24 +52,20 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void paint (juce::Graphics&) override;
 
 private:
-    bool altDragging = false;
+    ControlForm form = ControlForm::dial;
+    bool altDragging = false, stepping = false;
+    bool isField() const { return form == ControlForm::number || form == ControlForm::stepper; }
+    /** 1 or -1 over a stepper's arrows, else 0. */
+    int arrowAt (float x) const;
 };
 
-/** A button that leaves right-clicks to a menu. */
-class SwitchButton final : public juce::TextButton
-{
-public:
-    std::function<void()> onMenu;
-
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-};
-
-/** One parameter: its name above a dial and the value as the device spells it, or, for a parameter with two states
-    (on/off, 12/24 dB), above a button that shows the value and flips it with a click; one that picks from named things (a
-    filter's type, a note length) has a button that opens them as a menu. Polled with refresh(). A small
+/** One parameter in the form that fits it (`ControlForm`, device-kit.md): its name above the control and, where the
+    control doesn't say it, the value below as the device spells it. In a low space (a row in a table) only the control
+    shows. Polled with refresh(). A small
     accent dot marks a parameter mapped to a MIDI controller, and the automation mark one with automation.
     Right-click for Modulate, MIDI learn and Show automation. A modulation source dropped on it moves it: a ring outside
     the dial shows how far, in the source's colour, with a dot where it is now; Alt-drag changes how far; so does How far... in its menu. The dial and
@@ -72,8 +76,11 @@ class Knob final : public juce::Component,
                    public juce::DragAndDropTarget
 {
 public:
-    /** `label` replaces the parameter's own name. */
-    explicit Knob (te::AutomatableParameter&, const juce::String& label = {});
+    /** `label` replaces the parameter's own name; no `form`: the usual one for it. */
+    explicit Knob (te::AutomatableParameter&, const juce::String& label = {}, std::optional<ControlForm> form = {});
+
+    /** Beside a fader: the level it sets. */
+    void setMeter (std::unique_ptr<LevelMeter>);
 
     /** What a dragged modulation source carries. */
     static juce::var sourceDrag (const ModSource&);
@@ -85,6 +92,8 @@ public:
 
     te::AutomatableParameter& getParameter() { return *param; }
     void refresh();
+    /** Left or Right with no control further that way (-1 or 1): a layout that shows some at a time brings the next. */
+    std::function<void (int way)> onPastEnd;
     /** Gives it the keys: a click doesn't, so shortcuts keep working while you turn knobs. */
     void takeKeys();
 
@@ -99,9 +108,10 @@ public:
 private:
     te::AutomatableParameter::Ptr param;
     const juce::StringArray choices;   // what its menu offers; empty for a dial or a switch
-    const bool isSwitch;
+    const ControlForm form;
     Dial dial;
-    SwitchButton toggle;
+    ChoiceButton toggle;
+    std::unique_ptr<LevelMeter> meter;
     ParameterGesture gesture;
     bool mapped = false, automated = false, sourceOver = false;
     /** What the ring shows: the source whose card is open if it moves this, else the first that does. */
@@ -119,7 +129,12 @@ private:
     void typeValue (const juce::String& start, bool byKeys);
 
     juce::Component& control() { return usesButton() ? static_cast<juce::Component&> (toggle) : dial; }
-    bool usesButton() const { return isSwitch || ! choices.isEmpty(); }
+    bool isSwitch() const { return form == ControlForm::onOff || form == ControlForm::twoWay; }
+    bool usesButton() const { return isSwitch() || ! choices.isEmpty(); }
+    bool isField() const { return form == ControlForm::number || form == ControlForm::stepper; }
+    /** No room for a name or a value around the control. */
+    bool isLow() const;
+    juce::String shownText() const;
     void choose();
 };
 } // namespace wwd

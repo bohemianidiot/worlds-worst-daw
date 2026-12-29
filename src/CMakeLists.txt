@@ -113,6 +113,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/WorkspaceBar.cpp
     ui/Workspace.cpp
     ui/DeviceFace.cpp
+    ui/DeviceControls.cpp
+    ui/DeviceLayout.cpp
     ui/DevicePanel.cpp
     ui/Knob.cpp
     ui/MapSpot.cpp

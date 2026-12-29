@@ -84,6 +84,8 @@ void showParameterMenu (te::AutomatableParameter& parameter, juce::PopupMenu ext
         menu.addSubMenu ("Modulate", sources);
     }
     menu.addItem ("Show automation", [param] { showLane (*param); });
+    if (const auto usual = param->getDefaultValue(); usual.has_value() && param->valueToString (*usual) != baseText (*param))
+        menu.addItem ("Put back to " + param->valueToString (*usual), [param, usual] { ParameterGesture (*param).set (param->valueRange.convertTo0to1 (*usual)); });
     if (MidiLearn::isLearning (*param))
         menu.addItem ("Cancel MIDI learn", [param] { MidiLearn::cancel (param->getEdit().engine); });
     else
@@ -117,7 +119,11 @@ void Dial::mouseDown (const juce::MouseEvent& e)
     altDragging = e.mods.isAltDown() && ! e.mods.isPopupMenu() && onAltDown != nullptr && onAltDown();
     if (altDragging)
         return;
-    if (! e.mods.isPopupMenu())
+    const auto arrow = e.mods.isPopupMenu() ? 0 : arrowAt (e.position.x);
+    stepping = arrow != 0;
+    if (stepping)
+        onStep (arrow);
+    else if (! e.mods.isPopupMenu())
         Slider::mouseDown (e);
     else if (onMenu != nullptr)
         onMenu();
@@ -127,42 +133,98 @@ void Dial::mouseDrag (const juce::MouseEvent& e)
 {
     if (altDragging)
         onAltDrag (-e.getDistanceFromDragStartY());
-    else if (! e.mods.isPopupMenu())
+    else if (! stepping && ! e.mods.isPopupMenu())
         Slider::mouseDrag (e);
 }
 
 void Dial::mouseUp (const juce::MouseEvent& e)
 {
-    if (! std::exchange (altDragging, false) && ! e.mods.isPopupMenu())
+    const auto stepped = std::exchange (stepping, false);
+    if (! std::exchange (altDragging, false) && ! stepped && ! e.mods.isPopupMenu())
         Slider::mouseUp (e);
 }
 
-void SwitchButton::mouseDown (const juce::MouseEvent& e)
+void Dial::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu())
-        TextButton::mouseDown (e);
-    else if (onMenu != nullptr)
-        onMenu();
+    if (! isField())
+        Slider::mouseDoubleClick (e);
+    else if (arrowAt (e.position.x) == 0 && onType != nullptr)
+        onType();
 }
 
-void SwitchButton::mouseUp (const juce::MouseEvent& e) { if (! e.mods.isPopupMenu()) TextButton::mouseUp (e); }
+void Dial::setForm (ControlForm f)
+{
+    form = f;
+    if (form == ControlForm::fader)
+    {
+        setSliderStyle (LinearVertical);
+        setSliderSnapsToMousePosition (false);   // a press never jumps the level
+    }
+    else if (isField())
+    {
+        setSliderStyle (RotaryVerticalDrag);
+        tagElement (*this, "devices/field");
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    }
+}
+
+int Dial::arrowAt (float x) const
+{
+    const auto arrow = (float) getHeight() * 0.75f;
+    return form != ControlForm::stepper ? 0 : x < arrow ? -1 : x >= (float) getWidth() - arrow ? 1 : 0;
+}
+
+void Dial::paint (juce::Graphics& g)
+{
+    if (! isField())
+        return Slider::paint (g);
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    const auto area = getLocalBounds().toFloat();
+    paintMaterial (g, area, t.material (MaterialRole::inset, "devices/field"), { t, this, isMouseOverOrDragging() });
+    if (form != ControlForm::stepper)
+        return;
+    g.setColour (t.roles.textMuted);
+    const auto in = area.getHeight() * 0.375f, length = (float) t.space.s, thin = (float) t.line * t.partsOf ("window/icon").icon.weight;
+    const auto stroke = [&] (float x, float w, float h) { g.fillRect (juce::Rectangle<float> (w, h).withCentre ({ x, area.getCentreY() })); };
+    stroke (area.getX() + in, length, thin);   // a minus
+    stroke (area.getRight() - in, length, thin);   // and a plus
+    stroke (area.getRight() - in, thin, length);
+}
 
 //==============================================================================
-Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p), choices (choicesOf (p)), isSwitch (hasTwoStates (p)), gesture (p), spot (p)
+Knob::Knob (te::AutomatableParameter& p, const juce::String& label, std::optional<ControlForm> wanted)
+    : param (&p), choices (choicesOf (p)), form (wanted.value_or (usualForm (p))), gesture (p), spot (p)
 {
     addChildComponent (spot);
     if (! choices.isEmpty())
     {
         toggle.setWantsKeyboardFocus (false);
         toggle.setTriggeredOnMouseDown (true);   // as every drop-down opens
-        toggle.onClick = [this] { choose(); };
+        juce::StringArray pictures;
+        for (auto& choice : choices)
+            pictures.add (pictureOf (choice));
+        toggle.setForm (form, form == ControlForm::pictures ? pictures : juce::StringArray());
+        toggle.onClick = [this]
+        {
+            if (const auto part = toggle.clickedPart())
+                gesture.set ((float) *part / (float) (choices.size() - 1));
+            else
+                choose();
+        };
         toggle.onMenu = [this] { showParameterMenu (*param); };
         addAndMakeVisible (toggle);
+        addAndMakeVisible (value);
     }
-    else if (isSwitch)
+    else if (isSwitch())
     {
         toggle.setWantsKeyboardFocus (false);
-        toggle.onClick = [this] { gesture.set (baseNormalised (*param) >= 0.5f ? 0.0f : 1.0f); };
+        toggle.setForm (form, form == ControlForm::twoWay ? twoWayWords (p) : juce::StringArray());
+        toggle.onClick = [this]
+        {
+            const auto now = baseNormalised (*param) >= 0.5f ? 1 : 0, to = toggle.clickedPart().value_or (1 - now);
+            if (to != now)
+                gesture.set ((float) to);
+        };
         toggle.onMenu = [this] { showParameterMenu (*param); };
         addAndMakeVisible (toggle);
     }
@@ -172,9 +234,15 @@ Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p)
         addAndMakeVisible (value);
     }
 
-    dial.setRange (0.0, 1.0);
-    dial.setWantsKeyboardFocus (false);
+    dial.setForm (form);
     const auto range = param->getValueRange();
+    const auto steps = form == ControlForm::stepper ? juce::roundToInt (range.getLength() / param->valueRange.interval) : 0;
+    dial.setRange (0.0, 1.0, steps > 0 ? 1.0 / steps : 0.0);
+    if (steps > 0)
+        dial.setMouseDragSensitivity (juce::jlimit (60, 250, steps * 12));   // a few pixels a step, however many there are
+    dial.onStep = [this, steps] (int by) { gesture.set (juce::jlimit (0.0f, 1.0f, baseNormalised (*param) + (float) by / (float) steps)); refresh(); };
+    dial.onType = [this] { typeValue ({}, false); };
+    dial.setWantsKeyboardFocus (false);
     if (range.getStart() < 0.0f && range.getEnd() > 0.0f)   // the value arc grows from zero (Pan, Gain in dB)
         dial.getProperties().set ("arcOrigin", -range.getStart() / range.getLength());
     if (const auto initial = param->getDefaultValue())
@@ -210,30 +278,64 @@ Knob::Knob (te::AutomatableParameter& p, const juce::String& label) : param (&p)
     refresh();
 }
 
+void Knob::setMeter (std::unique_ptr<LevelMeter> m)
+{
+    meter = std::move (m);
+    addAndMakeVisible (*meter);
+    resized();
+}
+
+bool Knob::isLow() const { return getHeight() < 2 * ThemeLookAndFeel::theme (*this).size.row; }
+
+juce::String Knob::shownText() const
+{
+    if (MidiLearn::isLearning (*param))
+        return "Move a control";
+    const auto text = baseText (*param);
+    if (form == ControlForm::stepper)   // the unit would run into the minus and the plus: a step is a semitone or one of what it's named after
+        return text.upToFirstOccurrenceOf (" ", false, false);
+    // Alone in a row, a bare number says what it is: "Q 0.71".
+    const auto bare = text.containsOnly ("+-0123456789.");
+    return form == ControlForm::number && bare && isLow() ? name.getText() + " " + text : text;
+}
+
 void Knob::choose()
 {
     juce::PopupMenu menu;
     const auto now = juce::roundToInt (baseNormalised (*param) * (float) (choices.size() - 1));
+    const auto& t = ThemeLookAndFeel::theme (*this);
     for (int i = 0; i < choices.size(); ++i)
-        menu.addItem (choices[i], true, i == now, [knob = SafePointer (this), i]
+    {
+        juce::PopupMenu::Item item (choices[i]);
+        item.isTicked = i == now;
+        if (form == ControlForm::pictures)
+            item.image = iconImage (t, iconNamed (t, pictureOf (choices[i])), i == now ? t.roles.accent : t.roles.textPrimary);
+        item.action = [knob = SafePointer (this), i]
         {
             if (knob != nullptr)
                 knob->gesture.set ((float) i / (float) (knob->choices.size() - 1));
-        });
+        };
+        menu.addItem (std::move (item));
+    }
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (toggle).withMinimumWidth (toggle.getWidth()).withInitiallySelectedItem (now + 1));
 }
 
 void Knob::refresh()
 {
-    const auto text = MidiLearn::isLearning (*param) ? juce::String ("Move a control") : baseText (*param);
+    if (meter != nullptr)
+        meter->refresh();
+    const auto text = shownText();
     const auto position = baseNormalised (*param);
     if (! choices.isEmpty())
     {
         toggle.setButtonText (text);
+        toggle.setChosen (juce::roundToInt (position * (float) (choices.size() - 1)));
+        value.setText (toggle.showsOnePicture() ? text : juce::String(), juce::dontSendNotification);
     }
-    else if (isSwitch)
+    else if (isSwitch())
     {
         toggle.setToggleState (position >= 0.5f, juce::dontSendNotification);
+        toggle.setChosen (position >= 0.5f ? 1 : 0);
         toggle.setButtonText (text);
     }
     else
@@ -336,10 +438,13 @@ bool Knob::keyPressed (const juce::KeyPress& key)
         const auto to = (int) (std::find (beside.begin(), beside.end(), this) - beside.begin()) + (back ? -1 : 1);
         if (juce::isPositiveAndBelow (to, (int) beside.size()))
             beside[(size_t) to]->takeKeys();
+        else if (onPastEnd != nullptr)
+            onPastEnd (back ? -1 : 1);
     }
     else if (is (juce::KeyPress::upKey) || is (juce::KeyPress::downKey))
     {
-        const auto step = ! choices.isEmpty() ? 1.0f / (float) std::max (1, choices.size() - 1) : isSwitch ? 1.0f
+        const auto step = ! choices.isEmpty() ? 1.0f / (float) std::max (1, choices.size() - 1) : isSwitch() ? 1.0f
+                        : form == ControlForm::stepper ? (float) dial.getInterval()
                         : 0.01f * (key.getModifiers().isCommandDown() ? fineDrag : 1.0f);
         if (! std::exchange (turning, true))
             gesture.begin();
@@ -419,7 +524,7 @@ void Knob::paintOverChildren (juce::Graphics& g)
         paintSelection (g, t, getLocalBounds().toFloat(), (float) t.radius.s, "devices/card");
     if (automated)
         paintAutomatedMark (g, t, control().getBounds().toFloat());
-    if (! choices.isEmpty())   // after its name: a button that opens a menu, not a switch
+    if (! choices.isEmpty() && ! isLow() && ! toggle.showsAll())   // after its name: a button that opens a menu, not a switch
     {
         const auto at = name.getBounds().toFloat();
         const auto text = (float) ThemeText::fitWidth (t, TextStyle::small, name.getText());
@@ -436,6 +541,24 @@ void Knob::paintOverChildren (juce::Graphics& g)
         g.setColour (colour);
         if (usesButton())
             g.drawRoundedRectangle (area, (float) t.radius.s, (float) t.line);
+        else if (form != ControlForm::dial)
+        {
+            // Along a field's bottom edge, or up a fader's left.
+            const auto upright = form == ControlForm::fader;
+            const auto at = [&] (float place)
+            {
+                place = juce::jlimit (0.0f, 1.0f, place);
+                return upright ? juce::Point<float> (area.getX() + part.width / 2.0f, area.getBottom() - place * area.getHeight())
+                               : juce::Point<float> (area.getX() + place * area.getWidth(), area.getBottom() - part.width / 2.0f);
+            };
+            const auto from = sourceOver ? 0.0f : ring.both ? ring.base - ring.amount : ring.base;
+            g.drawLine ({ at (from), at (sourceOver ? 1.0f : ring.base + ring.amount) }, part.width);
+            if (! sourceOver)
+            {
+                g.setColour (t.roles.textPrimary);
+                g.fillEllipse (juce::Rectangle<float> (part.width * 2.0f, part.width * 2.0f).withCentre (at (ring.now)));
+            }
+        }
         else
         {
             const auto angles = dial.getRotaryParameters();
@@ -467,11 +590,35 @@ void Knob::resized()
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
     spot.setBounds (area);
+    const auto low = isLow();
+    name.setVisible (! low);
+    if (low || form == ControlForm::fader)
+    {
+        const auto line = low ? 0 : t.size.row - t.space.s;
+        name.setBounds (area.removeFromTop (line));
+        value.setBounds (low ? area.reduced (t.space.xs, 0) : area.removeFromBottom (line));
+        value.setVisible (! usesButton());
+        if (meter != nullptr)
+        {
+            // The two side by side in the middle.
+            auto both = area.withSizeKeepingCentre (std::min (area.getWidth(), t.size.toggle + t.space.xs + meter->widthNeeded()), area.getHeight());
+            meter->setBounds (both.removeFromRight (meter->widthNeeded()));
+            both.removeFromRight (t.space.xs);
+            area = both;
+        }
+        dial.setBounds (area);
+        toggle.setBounds (area);
+        return;
+    }
     const auto textHeight = (area.getHeight() - t.size.knob) / 2;
     name.setBounds (area.removeFromTop (textHeight));
     value.setBounds (area.removeFromBottom (textHeight));
-    dial.setBounds (area);
-    toggle.setBounds (area.withSizeKeepingCentre (area.getWidth() - 2 * t.space.xs, t.size.row));
+    const auto field = area.withSizeKeepingCentre (area.getWidth() - 2 * t.space.xxs, t.size.row);
+    dial.setBounds (isField() ? field : area);
+    toggle.setBounds (field);
+    if (isField())
+        value.setBounds (field);
+    value.setVisible (true);
 }
 
 void Knob::lookAndFeelChanged()

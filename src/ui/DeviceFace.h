@@ -49,6 +49,25 @@ public:
     };
     struct Drag { Axis across, up; };
 
+    /** A dot on the picture. Drag it: what `across` and `up` turn (one undo step). The wheel over it: `wheel`. A
+        double-click: `onOff`, which also fills it. A press picks it. */
+    struct Handle
+    {
+        Axis across, up;
+        te::AutomatableParameter* wheel = nullptr;
+        te::AutomatableParameter* onOff = nullptr;
+        juce::Point<float> rest { 0.5f, 0.5f };   // where it stays along an axis that turns nothing
+    };
+    const std::vector<Handle>& getHandles() const { return handles; }
+    /** In this component. */
+    juce::Point<float> centreOf (const Handle&) const;
+    int getPickedHandle() const { return picked; }   // -1: none
+    void pickHandle (int);
+    std::function<void()> onPick;   // another one was picked
+
+    /** 20 Hz to 20 kHz. */
+    static Axis hertz (const te::AutomatableParameter::Ptr&);
+
 protected:
     DeviceFace();
 
@@ -58,8 +77,12 @@ protected:
     virtual double state() = 0;
     /** The screen's drawing area in this component, clear of its corners and outline. */
     juce::Rectangle<float> screenArea() const;
+    /** The part of it that values are placed on: clear of the edges where there are handles, so they stay whole. */
+    juce::Rectangle<float> plotArea() const;
+    std::vector<Handle> handles;   // set once, by the picture that has them
+    void paintHandles (juce::Graphics&, juce::Colour ink) const;
 
-    /** `at`: 0..1 across and up. A face with handles of its own takes the mouse itself instead. */
+    /** `at`: 0..1 across and up, off any handle. */
     virtual Drag dragFor (juce::Point<float> /*at*/) { return {}; }
 
     void mouseDown (const juce::MouseEvent&) override;
@@ -67,8 +90,13 @@ protected:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;   // puts back what a drag there turns
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
+    int picked = -1, wheeled = -1;
+    juce::uint32 lastWheel = 0;
+    int handleAt (juce::Point<float>) const;
+    Drag dragAt (juce::Point<float>);   // the handle's there, else the picture's
     struct Turning { Axis axis; std::unique_ptr<ParameterGesture> gesture; float from = 0.0f; };
     std::vector<Turning> turning;   // while dragging: across, up
     bool turns[2] {};

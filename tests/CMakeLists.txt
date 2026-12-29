@@ -20,6 +20,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ExportTest.cpp
     SongWatcherTest.cpp
     DevicesTest.cpp
+    DeviceKitTest.cpp
     UtilityTest.cpp
     MixerPartsTest.cpp
     MixerTest.cpp
@@ -201,6 +202,8 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewPaint.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/ArrangementViewTakes.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/DeviceFace.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/DeviceControls.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/DeviceLayout.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/InsertList.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/MixerPortal.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/MixerView.cpp

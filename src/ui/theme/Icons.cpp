@@ -184,11 +184,83 @@ Icon metronome()
     return icon;
 }
 
+// Waves, one turn each; and what a filter or an EQ band does, low sounds at the left.
+Icon sine()
+{
+    Icon icon;
+    icon.line.startNewSubPath (0.04f, 0.5f);
+    icon.line.cubicTo (0.2f, 0.0f, 0.34f, 0.0f, 0.5f, 0.5f);
+    icon.line.cubicTo (0.66f, 1.0f, 0.8f, 1.0f, 0.96f, 0.5f);
+    return icon;
+}
+
+Icon drawn (Points points)
+{
+    Icon icon;
+    line (icon.line, points);
+    return icon;
+}
+
+Icon triangle()     { return drawn ({ { 0.04f, 0.5f }, { 0.27f, 0.14f }, { 0.73f, 0.86f }, { 0.96f, 0.5f } }); }
+Icon saw()          { return drawn ({ { 0.04f, 0.84f }, { 0.5f, 0.16f }, { 0.5f, 0.84f }, { 0.96f, 0.16f }, { 0.96f, 0.84f } }); }
+Icon square()       { return drawn ({ { 0.04f, 0.84f }, { 0.04f, 0.16f }, { 0.5f, 0.16f }, { 0.5f, 0.84f }, { 0.96f, 0.84f }, { 0.96f, 0.16f } }); }
+Icon randomSteps()  { return drawn ({ { 0.04f, 0.6f }, { 0.27f, 0.6f }, { 0.27f, 0.2f }, { 0.5f, 0.2f }, { 0.5f, 0.84f }, { 0.73f, 0.84f }, { 0.73f, 0.4f }, { 0.96f, 0.4f } }); }
+Icon flat()         // nothing done: a level line between two ends
+{
+    auto icon = drawn ({ { 0.04f, 0.5f }, { 0.96f, 0.5f } });
+    line (icon.line, { { 0.04f, 0.36f }, { 0.04f, 0.64f } });
+    line (icon.line, { { 0.96f, 0.36f }, { 0.96f, 0.64f } });
+    return icon;
+}
+
+/** Level until it bends down at `from`, reaching the bottom at `to`. */
+Icon falling (float from, float to)
+{
+    Icon icon;
+    const auto left = from < to ? 0.04f : 0.96f;
+    icon.line.startNewSubPath (left, 0.3f);
+    icon.line.lineTo (from, 0.3f);
+    icon.line.quadraticTo (from + (to - from) * 0.55f, 0.3f, to, 0.88f);
+    return icon;
+}
+Icon lowPass()      { return falling (0.4f, 0.92f); }
+Icon lowPassSteep() { return falling (0.5f, 0.74f); }
+Icon highPass()     { return falling (0.6f, 0.08f); }
+
+/** Up (or down) to the middle and back. */
+Icon hump (float foot, float top)
+{
+    Icon icon;
+    icon.line.startNewSubPath (0.04f, foot);
+    icon.line.cubicTo (0.38f, foot, 0.36f, top, 0.5f, top);
+    icon.line.cubicTo (0.64f, top, 0.62f, foot, 0.96f, foot);
+    return icon;
+}
+Icon bandPass()     { return hump (0.86f, 0.2f); }
+Icon bell()         { return hump (0.66f, 0.2f); }
+Icon notch()        { return hump (0.24f, 0.86f); }
+
+/** One level, then another. */
+Icon shelf (float left, float right)
+{
+    Icon icon;
+    icon.line.startNewSubPath (0.04f, left);
+    icon.line.lineTo (0.24f, left);
+    icon.line.cubicTo (0.54f, left, 0.46f, right, 0.76f, right);
+    icon.line.lineTo (0.96f, right);
+    return icon;
+}
+Icon lowShelf()     { return shelf (0.24f, 0.7f); }
+Icon highShelf()    { return shelf (0.7f, 0.24f); }
+
 const std::pair<const char*, Icon (*)()> stock[] = { { "record", record }, { "mute", mute }, { "solo", solo }, { "input", input },
                                                      { "automation", automation }, { "takes", takes }, { "bus", bus }, { "loop", loop },
                                                      { "star", star },
                                                      { "play", play }, { "stop", stop }, { "punch", punch }, { "overdub", overdub },
-                                                     { "capture", capture }, { "metronome", metronome } };
+                                                     { "capture", capture }, { "metronome", metronome },
+                                                     { "sine", sine }, { "triangle", triangle }, { "saw", saw }, { "square", square }, { "random", randomSteps },
+                                                     { "lowPass", lowPass }, { "lowPassSteep", lowPassSteep }, { "highPass", highPass }, { "bandPass", bandPass },
+                                                     { "notch", notch }, { "flat", flat }, { "bell", bell }, { "lowShelf", lowShelf }, { "highShelf", highShelf } };
 } // namespace
 
 const juce::StringArray& iconNames()
@@ -217,6 +289,23 @@ void paintIcon (juce::Graphics& g, const Theme& t, const Icon& icon, juce::Recta
     lines.applyTransform (place);
     g.strokePath (lines, juce::PathStrokeType ((float) t.line * t.partsOf ("window/icon").icon.weight * icon.weight,
                                                juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+std::unique_ptr<juce::Drawable> iconImage (const Theme& t, const Icon& icon, juce::Colour colour)
+{
+    const auto side = (float) t.size.portalIcon;
+    auto shape = icon.line;
+    juce::Path stroked;
+    shape.applyTransform (juce::AffineTransform::scale (side));
+    juce::PathStrokeType ((float) t.line * t.partsOf ("window/icon").icon.weight * icon.weight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)
+        .createStrokedPath (stroked, shape);
+    auto solid = icon.solid;
+    solid.applyTransform (juce::AffineTransform::scale (side));
+    stroked.addPath (solid);
+    auto image = std::make_unique<juce::DrawablePath>();
+    image->setPath (stroked);
+    image->setFill (colour);
+    return image;
 }
 
 IconButton::IconButton (const char* iconName, const juce::String& letter) : juce::TextButton (letter), icon (iconName) {}

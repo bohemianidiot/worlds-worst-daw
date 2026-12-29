@@ -130,13 +130,16 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - Where a device has Timing, Song follows the tempo and Free uses the time you set by hand; the knob beside it changes to match.
 - The Sampler shows its sound's waveform: drag the dots to set where it starts and ends, and with Loop on, where it loops from. Drop a sound from the Browser or a clip from your song on it to play that. Choke, on a beat track, makes one row stop another with the same number, as a closed hat stops an open one.
 - Wavetable is the synth for sounds that move. Drag up or down on its picture to pick a shape, and open Links to have an envelope, an LFO or your playing move a control, separately for every note.
-- A device's picture can be dragged: hold the mouse over it to see what it turns. The EQ also shows the sound going through it.
+- A device's picture can be dragged: hold the mouse over it to see what it turns.
+- The EQ is worked on its picture: drag a dot across to choose which sounds and up or down for how much, turn the wheel over it to make it narrower or wider, double-click to switch it on or off. The buttons under it, drawn as what each band does, pick one, and its exact numbers are beside them. Make the panel taller and every band's numbers show at once. Behind the curve is the sound going through; Output, at the end, evens out how loud it is.
+- Controls look like what they do: a dial for an amount, a switch for on or off, small pictures for waves and filter types, - and + for whole steps (or drag the number up and down), and a fader beside a meter for a level.
+- Pull the Devices panel tall and the pictures move above the knobs.
 - Click a group's name on a device, like More, to fold or unfold its knobs. More holds the deeper controls, and each does nothing until you turn it.
 - Presets, beside a device's name, sets all its knobs at once to a ready-made sound. "Save as preset..." there keeps your own. To save a whole track's devices, right-click the track and choose "Save devices as preset...".
 - Click a device to pick it (it gets an outline). Then "{device.nextPreset}" and "{device.previousPreset}" step through its sounds while you play, and "{device.toggle}", "{device.next}" and "{device.previous}" work from the keyboard or a button on your controller: give them keys in Settings, Keys and MIDI, or find them in the command palette.
 - The switch on a device turns it off and on; the x removes it.
 - Edit opens a plugin's own window. Its "+" adds one of the plugin's controls to the card: click it, then move that control.
-- Right-click a knob to link it to a knob on a MIDI controller or to automate it.
+- Right-click a knob, a switch or a number to link it to a knob on a MIDI controller, to automate it or to put it back.
 - {automation.learn} waits for you to move any control. While it waits, as after a device card's +, the devices it can learn from are tinted and outlined.
 - A note that starts before its clip but runs into it plays from the clip's start. Right-click the clip and untick "Play notes started before the clip" to leave it silent.
 - Drag a device by its card to change the order the sound passes through.

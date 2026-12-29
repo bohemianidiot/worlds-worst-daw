@@ -235,7 +235,7 @@ Where the build differs from the design:
 | `field` | `ruler`, `lanes`, `velocity`, `cell.empty`, `slider`, `fader`, `switch` |
 | `screen` | `position`, `device.screen` |
 | `knob` | `cap` (fader caps) |
-| Not surfaces | `clip` (and under it `take`, `cell`, `sound`), `note` (`note.ghost`, `note.written`), `keys`, `mark`, `meter`, `playhead` (`cell.progress`), `grid`, `selection` (`range`, `adjusted`), `curve` (automation and lanes), `marker`, `timeline.section`, `tempo`, `ring` (knob rings, modulation), `scrollbar`, `drop`, `icon`, `list`, `cable` |
+| Not surfaces | `clip` (and under it `take`, `cell`, `sound`), `note` (`note.ghost`, `note.written`), `keys`, `mark`, `meter` (`strip.meter`, `header.meter`, and since the device kit `device.meter`), `playhead` (`cell.progress`), `grid`, `selection` (`range`, `adjusted`), `curve` (automation and lanes), `marker`, `timeline.section`, `tempo`, `ring` (knob rings, modulation), `scrollbar`, `drop`, `icon`, `list`, `cable` |
 
 - `notes`, `audio`, `session` and `guide` are panels of their own since 6.1; before, they borrowed the arrangement's zone or the browser's.
 - The rest of `Elements.cpp` moves over one for one: step 5.4 ends with a table of old name → new key, tested to have no gap.

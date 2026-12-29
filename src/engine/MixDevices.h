@@ -184,8 +184,9 @@ public:
         dsp::Biquad stages[2];
     };
     std::array<Band, 6> bands;
+    te::AutomatableParameter::Ptr output;   // dB, after the bands
 
-    /** The whole EQ's boost or cut at `frequency` in dB, at the values set now (what playback glides to). Message
+    /** The bands' boost or cut at `frequency` in dB, at the values set now (what playback glides to). Message
         thread: for the response curve. */
     double responseDb (double frequency) const;
     bool isOn (size_t band) const;
@@ -195,6 +196,7 @@ public:
 
 private:
     double rate = 48000.0;
+    juce::SmoothedValue<float> outputGain;
     std::tuple<float, float, float> targetsFor (size_t band) const;   // log frequency, gain, Q (or slope)
     /** The band's filter sections at these values: one, or two for a 24 dB/oct cut. Returns how many. */
     int setStages (size_t band, dsp::Biquad (&stages)[2], double atRate, double frequency, double q, double gain) const;
