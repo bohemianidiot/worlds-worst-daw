@@ -2,6 +2,7 @@
 #include "engine/Devices.h"
 #include "engine/Effects.h"
 #include "engine/Instruments.h"
+#include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
 #include "engine/Modulation.h"
 #include "engine/Song.h"
@@ -71,6 +72,8 @@ public:
             handles (song.getEdit(), create);
             plans();
             eqLayout (create);
+            everyCard (create);
+            pictures (song.getEdit(), create);
         }
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     }
@@ -247,20 +250,23 @@ private:
     void plans()
     {
         beginTest ("A card: the picture beside the controls while it's low, over them in sensible proportions when it's tall");
-        const auto controls = [] (int rows) { return (12 + rows - 1) / rows * 68; };   // twelve knobs
-        const auto low = wwd::planCard (140, 204, 8, 18, 68, controls);
+        const auto controls = [] (int height, bool) { const auto rows = std::max (1, height / 68); return (12 + rows - 1) / rows * 68; };   // twelve knobs
+        const auto low = wwd::planCard (140, 204, 8, controls);
         expect (low.picture == juce::Rectangle<int> (0, 0, 204, 140));
         expectEquals (low.controls.getX(), 212);
-        expectEquals (low.width, 212 + 12 * 68);
+        expectEquals (low.width, 212 + 6 * 68);
+        expect (! low.tall);
         for (const auto height : { 205, 300, 600, 1000 })
         {
-            const auto tall = wwd::planCard (height, 204, 8, 18, 68, controls);
+            const auto tall = wwd::planCard (height, 204, 8, controls);
+            expect (tall.tall);
             expect (tall.picture.getHeight() <= height / 2 && tall.picture.getHeight() * 5 <= tall.picture.getWidth() * 3, juce::String (height));
             expect (tall.controls.getY() >= tall.picture.getBottom() && tall.controls.getBottom() == height);
-            expect (18 + tall.rows * 68 <= tall.controls.getHeight(), "every row fits");
-            expect (controls (tall.rows) <= tall.width);
+            expect (controls (tall.controls.getHeight(), true) <= tall.width);
         }
-        expectEquals (wwd::planCard (600, 0, 8, 0, 68, controls).rows, 8, "no picture: the controls have it all");
+        expectEquals (wwd::planCard (600, 204, 8, controls, 900).picture.getWidth(), 900, "a card that's wider anyway: the picture fills it");
+        const auto bare = wwd::planCard (600, 0, 8, controls);
+        expect (! bare.tall && bare.controls == juce::Rectangle<int> (0, 0, 2 * 68, 600), "no picture: the controls have it all");
     }
 
     template <typename Create>
@@ -287,7 +293,7 @@ private:
         for (const auto height : { 120, 140, 240, 600 })
         {
             const juce::Rectangle<int> area (8, 30, layout->widthFor (height), height);
-            layout->place (area, knobs);
+            layout->place (area);
             expectEquals ((int) shown().size(), height < 200 ? 5 : (int) knobs.size(), juce::String (height));
             std::vector<juce::Rectangle<int>> taken { face->getBounds() };
             for (auto* k : shown())
@@ -304,7 +310,7 @@ private:
 
         // Low again: each band's button brings its controls.
         const juce::Rectangle<int> area (0, 0, layout->widthFor (140), 140);
-        layout->onRearrange = [&] { layout->place (area, knobs); };
+        layout->onRearrange = [&] { layout->place (area); };
         std::set<te::AutomatableParameter*> reached;
         for (int band = 0; band < 6; ++band)
         {
@@ -320,6 +326,142 @@ private:
         expectEquals (face->getPickedHandle(), 5);
         expect (reached.count (eq.output.get()) == 1);
         layout.reset();   // before the picture it holds
+    }
+
+    template <typename Create>
+    void everyCard (const Create& create)
+    {
+        beginTest ("Every stock device's card, low and tall: nothing over anything else or out of the card, and every control in it");
+        std::set<juce::String> seen;
+        for (const auto& device : wwd::stockDevices())
+        {
+            auto plugin = create (device.type);
+            auto& stock = dynamic_cast<wwd::StockPlugin&> (*plugin);
+            seen.insert (stock.getName());
+            juce::Component card;
+            auto face = wwd::DeviceFace::forPlugin (*plugin);
+            if (face != nullptr)
+                card.addAndMakeVisible (*face);
+            auto layout = wwd::DeviceLayout::forPlugin (*plugin, face.get());
+            card.addAndMakeVisible (*layout, 0);
+            std::vector<std::unique_ptr<wwd::Knob>> knobs;
+            for (auto* p : wwd::shownParameters (*plugin))
+            {
+                if (stock.sectionOf (*p).isNotEmpty())
+                    stock.setSectionFolded (stock.sectionOf (*p), false);
+                if (stock.isInUse (*p))
+                    card.addAndMakeVisible (*knobs.emplace_back (layout->makeKnob (*p, stock.labelOf (*p))));
+            }
+            if (stock.getName() == "EQ")   // one band at a time: its own test
+                continue;
+            for (const auto height : { 120, 162, 320, 700 })
+            {
+                const auto name = stock.getName() + " at " + juce::String (height);
+                const juce::Rectangle<int> area (8, 30, layout->widthFor (height), height);
+                layout->place (area);
+                std::vector<juce::Rectangle<int>> taken;
+                if (face != nullptr)
+                    taken.push_back (face->getBounds());
+                for (auto& k : knobs)
+                {
+                    expect (k->isVisible(), name + ": " + k->getParameter().getParameterName());
+                    taken.push_back (k->getBounds());
+                }
+                for (auto* title : layout->getChildren())
+                    if (title->isVisible())
+                        taken.push_back (title->getBounds());
+                for (size_t i = 0; i < taken.size(); ++i)
+                {
+                    expect (area.contains (taken[i]) && ! taken[i].isEmpty(), name + ": " + taken[i].toString() + " in " + area.toString());
+                    for (size_t j = i + 1; j < taken.size(); ++j)
+                        expect (! taken[i].intersects (taken[j]), name + ": " + taken[i].toString() + " over " + taken[j].toString());
+                }
+            }
+            layout.reset();
+        }
+        for (const auto* name : { "Compressor", "Filter", "Delay", "Saturator", "Tremolo", "Synth", "Chord" })
+            expect (seen.count (name) == 1, juce::String (name) + " was looked at");
+    }
+
+    template <typename Create>
+    void pictures (te::Edit& edit, const Create& create)
+    {
+        beginTest ("The pictures' handles stay under the mouse, and a drag is one undo step");
+        const auto pull = [&] (te::Plugin& plugin, size_t handle, juce::Point<float> by, bool across, bool up)
+        {
+            auto face = wwd::DeviceFace::forPlugin (plugin);
+            face->setSize (400, 200);
+            const auto name = plugin.getName() + ", handle " + juce::String ((int) handle);
+            expectGreaterThan ((int) face->getHandles().size(), (int) handle, name);
+            const auto at = face->centreOf (face->getHandles()[handle]);
+            edit.getUndoManager().beginNewTransaction();
+            drag (*face, at, at + by);
+            const auto now = face->centreOf (face->getHandles()[handle]);
+            expectWithinAbsoluteError (now.x, at.x + (across ? by.x : 0.0f), 1.5f, name);
+            expectWithinAbsoluteError (now.y, at.y + (up ? by.y : 0.0f), 1.5f, name);
+            wwd::undo (edit);
+            const auto back = face->centreOf (face->getHandles()[handle]);
+            expectWithinAbsoluteError (back.x, at.x, 0.5f, name);
+            expectWithinAbsoluteError (back.y, at.y, 0.5f, name);
+        };
+        auto compressor = create (wwd::CompressorPlugin::xmlTypeName), filter = create (wwd::FilterPlugin::xmlTypeName), delayPlugin = create (wwd::DelayPlugin::xmlTypeName),
+             tremolo = create (wwd::TremoloPlugin::xmlTypeName), synth = create (wwd::SynthPlugin::xmlTypeName), chordPlugin = create (wwd::ChordPlugin::xmlTypeName);
+        pull (*compressor, 0, { 10.0f, 30.0f }, false, true);
+        pull (*filter, 0, { 40.0f, -10.0f }, true, true);
+        pull (*tremolo, 0, { 20.0f, 20.0f }, true, true);
+        pull (*synth, 0, { 25.0f, 10.0f }, true, false);
+        pull (*synth, 1, { 15.0f, 30.0f }, true, true);
+        pull (*synth, 2, { -20.0f, -10.0f }, true, true);
+        auto& delay = dynamic_cast<wwd::DelayPlugin&> (*delayPlugin);
+        delay.sync->setParameter (0.0f, juce::sendNotification);
+        pull (delay, 0, { 30.0f, 20.0f }, true, true);
+        pull (delay, 1, { 0.0f, -20.0f }, false, true);
+        delay.pingPong->setParameter (1.0f, juce::sendNotification);
+        pull (delay, 1, { 0.0f, 10.0f }, false, true);
+        delay.pingPong->setParameter (0.0f, juce::sendNotification);
+        delay.sync->setParameter (1.0f, juce::sendNotification);
+        {
+            auto face = wwd::DeviceFace::forPlugin (delay);
+            face->setSize (400, 200);
+            const auto at = face->centreOf (face->getHandles()[0]);
+            const auto before = delay.note->getCurrentValue();
+            drag (*face, at, at.translated (60.0f, 0.0f));
+            expectGreaterThan (delay.note->getCurrentValue(), before, "in the song's time it takes the nearest note");
+        }
+
+        beginTest ("Chord: a click on a key adds it or takes it out, one undo step");
+        auto& chord = dynamic_cast<wwd::ChordPlugin&> (*chordPlugin);   // Major: 0, 4, 7
+        auto face = wwd::DeviceFace::forPlugin (chord);
+        face->setSize (320, 100);
+        const auto white = [&] (float n) { return juce::Point<float> ((float) face->getWidth() * (n + 0.5f) / 15.0f, (float) face->getHeight() - 14.0f); };   // two octaves and a C
+        const auto notes = [&]
+        {
+            const auto all = chord.notes();
+            juce::StringArray out;
+            for (size_t i = 0; i < all.count; ++i)
+                out.add (juce::String (all.steps[i]));
+            return out.joinIntoString (" ");
+        };
+        expectEquals (notes(), juce::String ("0 4 7"));
+        edit.getUndoManager().beginNewTransaction();
+        click (*face, white (6.0f));   // B
+        expectEquals (notes(), juce::String ("0 4 7 11"));
+        expectEquals (juce::roundToInt (chord.chord->getCurrentValue()), 0, "now your own");
+        click (*face, white (2.0f));   // E
+        expectEquals (notes(), juce::String ("0 7 11"));
+        wwd::undo (edit);
+        expectEquals (notes(), juce::String ("0 4 7 11"));
+        wwd::undo (edit);
+        expectEquals (notes(), juce::String ("0 4 7"));
+        expectEquals (juce::roundToInt (chord.chord->getCurrentValue()), 3);
+        click (*face, white (0.0f));
+        expectEquals (notes(), juce::String ("0 4 7"), "the key you play is always there");
+        chord.inversion->setParameter (2.0f, juce::sendNotification);
+        expectEquals (notes(), juce::String ("7 12 16"));
+        click (*face, white (2.0f));   // the E that Inversion had moved up
+        expectEquals (notes(), juce::String ("0 4 7 16"), "a click lights the key it's on, whatever Inversion was");
+        click (*face, white (9.0f));   // the high E
+        expectEquals (notes(), juce::String ("0 4 7"));
     }
 };
 const DeviceKitTest deviceKitTest;

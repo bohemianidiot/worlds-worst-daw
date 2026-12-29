@@ -326,24 +326,29 @@ ChordPlugin::ChordPlugin (te::PluginCreationInfo info) : MidiEffectPlugin (info)
     softer = addFloat ("softer", "Added level", { 0.0f, 100.0f }, 90.0f, percent, "How loud the added notes are against the key you play.");
 }
 
-void ChordPlugin::keyDown (int sample, int channel, int note, float velocity)
+ChordPlugin::Notes ChordPlugin::notes() const
 {
-    std::array<int, 5> notes { note };
-    size_t total = 1;
+    Notes n;
+    n.count = 1;   // the key itself
     const auto& shape = chordShapes[(size_t) juce::jlimit (0, (int) std::size (chordShapes) - 1, stepOf (chord))];
     for (size_t i = 0; i < 4; ++i)
         if (const auto up = stepOf (chord) == 0 ? stepOf (added[i]) : shape.notes[i]; up != 0)
-            notes[total++] = note + up;
-    std::sort (notes.begin(), notes.begin() + total);
-    for (int i = 0; i < std::min (stepOf (inversion), (int) total - 1); ++i)
-        notes[(size_t) i] += 12;
-    std::sort (notes.begin(), notes.begin() + total);
+            n.steps[n.count++] = up;
+    std::sort (n.steps.begin(), n.steps.begin() + n.count);
+    for (int i = 0; i < std::min (stepOf (inversion), (int) n.count - 1); ++i)
+        n.steps[(size_t) i] += 12;
+    std::sort (n.steps.begin(), n.steps.begin() + n.count);
+    return n;
+}
 
+void ChordPlugin::keyDown (int sample, int channel, int note, float velocity)
+{
+    const auto [steps, total] = notes();
     const auto spread = strum->getCurrentValue() * 0.001 * rate / std::max<size_t> (1, total - 1);
     for (size_t i = 0; i < total; ++i)
     {
         const auto wait = spread >= 0.0 ? spread * (double) i : -spread * (double) (total - 1 - i);
-        play (sample + (int) wait, channel, notes[i], velocity * (notes[i] == note ? 1.0f : share (softer)), note);
+        play (sample + (int) wait, channel, note + steps[i], velocity * (steps[i] == 0 ? 1.0f : share (softer)), note);
     }
 }
 

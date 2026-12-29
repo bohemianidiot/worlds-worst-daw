@@ -57,6 +57,21 @@ private:
     juce::Rectangle<float> partArea (int) const;
 };
 
+/** A group's name over its controls: a click folds the group to it. */
+class GroupTitle final : public juce::Button
+{
+public:
+    explicit GroupTitle (const juce::String& text);
+    void setFolded (bool);
+    // A right-click is the card's, as on the rest of it.
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) Button::mouseUp (e); }
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+
+private:
+    bool folded = false;
+};
+
 /** A square button with an icon, lit while it's picked and faint while what it stands for is off. */
 class PictureButton final : public juce::Button
 {

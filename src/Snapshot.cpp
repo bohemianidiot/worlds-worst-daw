@@ -214,6 +214,48 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         (*restorePlayback)();
         dockHost.toggleMaximised ("devices");
     });
+    // One of each kind of device on it, two or three to a picture: playing, low and tall.
+    for (const auto& [name, types] : { std::pair ("device-kinds-synth", juce::StringArray ("wwdChord", "wwdSynth")),
+                                       std::pair ("device-kinds-effects", juce::StringArray ("wwdCompressor", "wwdSaturator", "wwdDelay")),
+                                       std::pair ("device-kinds-moving", juce::StringArray ("wwdFilter", "wwdTremolo", "wwdSampler")) })
+    {
+        group = "device-kinds";
+        add ([this, editFirst, types]
+        {
+            editFirst (false);
+            auto* track = session->selection.getTrack();
+            for (auto* plugin : wwd::deviceChain (*track))
+                plugin->deleteFromParent();
+            const auto insert = [track] (const juce::String& type) { auto plugin = wwd::createStock (track->edit, type); wwd::insertDevice (*track, plugin); return plugin; };
+            if (! types.contains ("wwdSynth"))
+                wwd::setFolded (wwd::makeRack (*track, { insert ("wwdWavetable").get() }), true);   // so the effects have something to show
+            for (const auto& type : types)
+            {
+                auto plugin = insert (type);
+                for (const auto& [id, value] : { std::pair ("threshold", -30.0f), std::pair ("follow", 45.0f), std::pair ("shape", 40.0f) })
+                    if (auto param = plugin->getAutomatableParameterByID (id))
+                        wwd::setValue (*param, value);
+            }
+            wwd::setShownSource (*track, {});
+            dockHost.showPanel ("devices");
+        });
+        add ([this, playSilently] { session->transport.jumpTo ({}); playSilently(); });
+        add ([shoot, this, name = juce::String (name)]
+        {
+            auto& panel = session->devicePanel;   // as low as it's docked, and wide enough for them all
+            panel.setSize (1900, panel.getHeight());
+            shoot (name, panel);
+            dockHost.toggleMaximised ("devices");
+        });
+        add ([] {});   // a moment for the pictures
+        add ([shoot, this, restorePlayback, name = juce::String (name)]
+        {
+            shoot (name + "-tall", *getTopLevelComponent());
+            session->transport.stop();
+            (*restorePlayback)();
+            dockHost.toggleMaximised ("devices");
+        });
+    }
     group = "session";   // cells from the demo's clips, two of them launched, two scenes named
     add ([this]
     {

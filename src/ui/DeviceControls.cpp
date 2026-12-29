@@ -146,6 +146,47 @@ void ChoiceButton::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
+namespace
+{
+/** A press that isn't this button's: what it stands on takes a right-click. */
+bool passOn (juce::Component& button, const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        return false;
+    if (auto* under = button.getParentComponent())
+        under->mouseDown (e.getEventRelativeTo (under));
+    return true;
+}
+} // namespace
+
+GroupTitle::GroupTitle (const juce::String& text) : juce::Button (text)
+{
+    setWantsKeyboardFocus (false);
+    setTooltip ("Click to fold or unfold these controls.");
+}
+
+void GroupTitle::setFolded (bool now)
+{
+    if (std::exchange (folded, now) != now)
+        repaint();
+}
+
+void GroupTitle::mouseDown (const juce::MouseEvent& e)
+{
+    if (! passOn (*this, e))
+        Button::mouseDown (e);
+}
+
+void GroupTitle::paintButton (juce::Graphics& g, bool over, bool)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    g.setColour (over ? t.roles.textPrimary : t.roles.textMuted);
+    auto area = getLocalBounds().toFloat();
+    paintChevron (g, t, area.removeFromLeft ((float) t.space.l).getCentre(), folded ? Chevron::right : Chevron::down);
+    ThemeText::draw (g, t, TextStyle::label, getName(), area, juce::Justification::centredLeft);
+}
+
+//==============================================================================
 PictureButton::PictureButton (const juce::String& name, const juce::String& iconName) : juce::Button (name), icon (iconName)
 {
     setWantsKeyboardFocus (false);
@@ -154,10 +195,8 @@ PictureButton::PictureButton (const juce::String& name, const juce::String& icon
 
 void PictureButton::mouseDown (const juce::MouseEvent& e)
 {
-    if (! e.mods.isPopupMenu())
+    if (! passOn (*this, e))
         Button::mouseDown (e);
-    else if (auto* under = getParentComponent())
-        under->mouseDown (e.getEventRelativeTo (under));
 }
 
 void PictureButton::setFaint (bool now)

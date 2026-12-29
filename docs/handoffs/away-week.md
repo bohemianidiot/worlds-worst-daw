@@ -31,7 +31,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
-| 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | **first half done** 2026-12-29 (the spec and every device's planned look: device-kit.md; the kit; the EQ on it). Left: one device of each kind |
+| 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | done 2026-12-29, to playtest: the kit and EQ, then Compressor, Filter, Delay, Saturator, Tremolo, Synth, Chord ("8 and 9. Devices"; "For Stephen") |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | **done** 2026-12-29, items 1 to 7 (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
@@ -252,9 +252,10 @@ Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: 
 **How it went**
 - **The spec and the kit** (29 December): [device-kit.md](../systems/device-kit.md) has the prior art, the forms, the layouts and a look for all 24 devices. The kit is `DeviceControls` (forms, pictures, buttons), `Knob` (one control under every form), `DeviceFace` (handles) and `DeviceLayout` (`planCard`, and a device's own card). `EqLayout` in DeviceLayout.cpp is the pattern to copy.
 - **Every device already gets the forms** (switches, two-ways, pictures, steppers) and the tall layout, in the old columns, until it has a look of its own.
-- **Next, the other half:** one device of each kind left: an instrument (the Synth), a dial device (Saturator), a MIDI effect (Arpeggiator), then session 9 the rest. A device joins by a class in `DeviceLayout::forPlugin` and by filling `handles` in its face.
+- **One device of each kind** (29 December, second half): dynamics (Compressor), filter (Filter), time (Delay), colour (Saturator, the one with a main dial), movement (Tremolo), synth (Synth), MIDI effect (Chord). Every card now goes through one layout, `BlockLayout`; a device's look is a short table (`arrange` in DeviceLayout.cpp) and, where the plan says so, handles on its picture in DeviceFace.cpp. The Sampler's *Whole sample* reads at full size: long words take two cells.
+- **Left for section 9:** Limiter, Gate, Reverb, Chorus, Phaser, Crusher, Pitch, Vocoder, Utility, Sampler, Wavetable, Keys, Arpeggiator, Scale, Randomiser, Note echo. For each: a table, its picture from device-kit.md, and `levelOut.write` in the device if it gets a fader with a meter (every effect and synth has it; the Limiter, Utility and Sampler don't). `ChordFace`'s keyboard is there for Scale to share.
+- **Not tried with a real mouse:** the handles, folding and the keyboard are tested with made-up mouse events and looked at in the three themes (`--screens=device-kinds`).
 - **Not built, specified:** condensed and minimised cards, A/B, a stock device's own window. **Not touched:** "+ Macro" and "+ Chain" over a low rack's values (14-look.md).
-- **Seen, for the next half:** the Sampler's *Whole sample* and other long words in a two-way fall back to one button with tiny type; Pitch and Keys have no picture, so tall they're one column.
 - **Not tried by hand:** handles, steppers and switches are tested in code and looked at (`--screens=device-kit`), not worked with a mouse in the running app.
 
 ## 10. One piece of song, and the major windows
@@ -427,3 +428,7 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **Output** is new on the EQ (-18 to +18 dB, at 0 in your old songs), a fader with a meter at its right end.
   3. **Switches are pills and two-way choices show both words** (*12 | 24*) on every device; whole steps have - and +, without their unit ("+12").
   4. **To try:** turn the wheel over a dot. Right speed?
+  5. **Seven more devices have their looks:** Compressor, Filter, Delay, Saturator, Tremolo, Synth, Chord. Does each put first what you reach for? The rest keep the plain columns for now.
+  6. **The Compressor's picture** is now the sound over the last four seconds, with what it takes away bright. The old curve is faint over it. Clearer, or too much at once?
+  7. **Click keys on the Chord's picture** to build a chord. A click changes the picked chord to *Your own*.
+  8. **The Synth** reads left to right as the sound goes: oscillators, volume, filter, LFO. It's still wide when the panel is low. Fold what you don't use, or should some start folded?

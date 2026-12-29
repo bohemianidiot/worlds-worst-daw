@@ -91,6 +91,9 @@ public:
     void itemDropped (const SourceDetails&) override;
 
     te::AutomatableParameter& getParameter() { return *param; }
+    ControlForm getForm() const { return form; }
+    /** How wide it must be for the words of a two-way switch or a list to stand whole; 0 for the forms that fit anywhere. */
+    int widthNeeded() const;
     void refresh();
     /** Left or Right with no control further that way (-1 or 1): a layout that shows some at a time brings the next. */
     std::function<void (int way)> onPastEnd;

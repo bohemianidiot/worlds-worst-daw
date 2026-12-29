@@ -4,6 +4,7 @@
 #include "engine/Modulation.h"
 #include "Panel.h"
 #include "engine/Devices.h"
+#include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
 #include "engine/Sampler.h"
 #include "theme/ThemeText.h"
@@ -114,54 +115,81 @@ private:
 };
 
 //==============================================================================
-/** Level in across, level out up, −60 to 0 dB each; the gain reduction now as a bar down the right edge (0–24 dB). */
+/** What it listens to over the last four seconds, -60 to 0 dB up the screen, newest at the right: what's left of it, and
+    over that, brighter, what's taken away. The threshold is a line across, with a handle: up and down for it, the wheel
+    for the ratio. The curve of level in (across) against out (up) lies over it, on the same scale: it's what shows while
+    nothing plays. */
 class CompressorFace final : public DeviceFace
 {
 public:
-    explicit CompressorFace (CompressorPlugin& p) : compressor (p) {}
-
-private:
-    static constexpr float floor = -60.0f, reductionRange = 24.0f;
-    CompressorPlugin& compressor;
-
-    double state() override { return parametersState (compressor) * 7.0 + compressor.getGainReduction(); }
-    /** Across: Threshold. Down, as the curve bends: more Ratio. */
-    Drag dragFor (juce::Point<float>) override
+    explicit CompressorFace (CompressorPlugin& p) : compressor (p), listening (p.detected)
     {
-        const auto& range = compressor.ratio->valueRange;
-        return { { compressor.threshold.get(), [] (float v) { return (v - floor) / -floor; }, [] (float place) { return floor - floor * place; } },
-                 { compressor.ratio.get(), [&range] (float v) { return 1.0f - range.convertTo0to1 (v); }, [&range] (float place) { return range.convertFrom0to1 (1.0f - juce::jlimit (0.0f, 1.0f, place)); } } };
+        handles.push_back ({ {}, scale (p.threshold, floor, 0.0f), p.ratio.get(), nullptr, { 0.04f, 0.0f } });
     }
 
-    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+private:
+    static constexpr float floor = -60.0f;
+    CompressorPlugin& compressor;
+    LevelTap::Watch listening;
+    struct Moment { float level = floor, taken = 0.0f; };
+    std::array<Moment, 120> history {};   // 30 a second
+    size_t next = 0;
+
+    double state() override
+    {
+        const auto peak = std::max (compressor.detected.takePeak (0), compressor.detected.takePeak (1));
+        history[next] = { std::max (floor, dsp::gainToDb (peak)), compressor.getGainReduction() };
+        next = (next + 1) % history.size();
+        // It scrolls while there's anything to see.
+        const auto showing = std::any_of (history.begin(), history.end(), [] (auto& m) { return m.level > floor; });
+        return parametersState (compressor) + (showing ? (double) next + 1.0 : 0.0);
+    }
+    Drag dragFor (juce::Point<float>) override { return { { compressor.ratio.get(), {}, {} }, handles.front().up }; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
-        auto meter = a.removeFromRight ((float) t.space.s);
-        a.removeFromRight ((float) t.space.s);
-        const auto x = [&] (float dB) { return a.getX() + a.getWidth() * (dB - floor) / -floor; };
+        const auto a = plotArea();
         const auto y = [&] (float dB) { return a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (dB - floor) / -floor); };
-
         if (t.parts.screenGuides)
         {
             g.setColour (faint);
-            g.drawLine (a.getX(), a.getBottom(), a.getRight(), a.getY(), (float) t.line);   // 1:1, nothing done
-            g.fillRect (x (compressor.threshold->getCurrentValue()), a.getY(), (float) t.line, a.getHeight());
+            for (const auto dB : { -48.0f, -36.0f, -24.0f, -12.0f })
+                g.fillRect (a.getX(), y (dB), a.getWidth(), (float) t.line);
         }
+
+        const auto step = a.getWidth() / (float) (history.size() - 1);
+        const auto between = [&] (auto top, auto low)   // two heights over time
+        {
+            juce::Path shape;
+            for (size_t i = 0; i < history.size(); ++i)
+            {
+                const juce::Point<float> p (a.getX() + step * (float) i, y (top (history[(next + i) % history.size()])));
+                if (i == 0)
+                    shape.startNewSubPath (p);
+                else
+                    shape.lineTo (p);
+            }
+            for (size_t i = history.size(); i-- > 0;)
+                shape.lineTo (a.getX() + step * (float) i, y (low (history[(next + i) % history.size()])));
+            shape.closeSubPath();
+            return shape;
+        };
+        const auto left = [] (const Moment& m) { return m.level - m.taken; };
+        g.setColour (ink.withMultipliedAlpha (0.25f));
+        g.fillPath (between (left, [] (const Moment&) { return floor; }));
+        g.setColour (ink.withMultipliedAlpha (0.7f));
+        g.fillPath (between ([] (const Moment& m) { return m.level; }, left));
 
         ScreenLine curve;
-        for (float px = a.getX(); px <= a.getRight(); px += (float) t.space.xxs)
-        {
-            const auto in = floor + (px - a.getX()) / a.getWidth() * -floor;
-            const juce::Point<float> p (px, y (compressor.outputDb (in)));
-            curve.add (p);
-        }
-        g.setColour (ink);
+        for (float x = 0.0f; x <= a.getWidth(); x += (float) t.space.xxs)
+            curve.add ({ a.getX() + x, y (compressor.outputDb (floor - floor * x / a.getWidth())) });
+        g.setColour (ink.withMultipliedAlpha (0.45f));
         g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        g.setColour (faint);
-        g.fillRect (meter);
         g.setColour (ink);
-        g.fillRect (meter.withHeight (meter.getHeight() * juce::jlimit (0.0f, 1.0f, compressor.getGainReduction() / reductionRange)));
+        g.fillRect (a.getX(), y (compressor.threshold->getCurrentValue()) - (float) t.line / 2.0f, a.getWidth(), (float) t.line);
+        paintHandles (g, ink);
     }
 };
 
@@ -173,16 +201,14 @@ class PlotFace final : public DeviceFace
 public:
     using Line = std::function<float (float)>;
     using Turns = std::function<Drag (juce::Point<float>)>;
-    PlotFace (te::Plugin& p, std::vector<Line> l, Turns t = {}, bool straight = false) : plugin (p), lines (std::move (l)), drags (std::move (t)), diagonal (straight) {}
+    PlotFace (te::Plugin& p, std::vector<Line> l, Turns t = {}, bool straight = false, std::vector<Handle> h = {})
+        : plugin (p), lines (std::move (l)), drags (std::move (t)), diagonal (straight) { handles = std::move (h); }
+    /** For a picture that moves by itself: a number that changes as it does. */
+    std::function<double()> moving;
 
     /** The same controls wherever the drag starts. */
     static Turns both (Axis across, Axis up) { return [=] (juce::Point<float>) { return Drag { across, up }; }; }
     static Axis along (const te::AutomatableParameter::Ptr& p) { return { p.get(), {}, {} }; }
-    /** From `low` at one end to `high` at the other, evenly. */
-    static Axis scale (const te::AutomatableParameter::Ptr& p, float low, float high)
-    {
-        return { p.get(), [=] (float v) { return (v - low) / (high - low); }, [=] (float place) { return low + place * (high - low); } };
-    }
 
 private:
     te::Plugin& plugin;
@@ -190,12 +216,13 @@ private:
     Turns drags;
     bool diagonal;   // with a guide where out is in
 
-    double state() override { return parametersState (plugin); }
+    double state() override { return parametersState (plugin) + (moving != nullptr ? moving() : 0.0); }
     Drag dragFor (juce::Point<float> at) override { return drags != nullptr ? drags (at) : Drag(); }
 
-    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
+        const auto a = plotArea();
         if (diagonal && t.parts.screenGuides)
         {
             g.setColour (faint);
@@ -210,38 +237,85 @@ private:
             g.setColour (i == 0 ? ink : ink.withMultipliedAlpha (0.45f));
             g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
+        paintHandles (g, ink);
     }
 };
 
-/** A delay's repeats over two seconds, each as loud as it comes back; with Ping-pong the right's hang below the middle. */
+/** A delay's repeats over two seconds, each as loud as it comes back; with Ping-pong the right's hang below the middle.
+    The first repeat's top is a handle for the time between them and Mix, the second's for Feedback. */
 class DelayFace final : public DeviceFace
 {
 public:
-    explicit DelayFace (DelayPlugin& p) : delay (p) {}
+    explicit DelayFace (DelayPlugin& p) : delay (p) { aimHandles(); }
 
 private:
     static constexpr double seconds = 2.0;
     DelayPlugin& delay;
+    double aimedFor = 0.0;
 
-    double state() override { return parametersState (delay) + delay.delaySeconds() * 100.0; }
-    Drag dragFor (juce::Point<float>) override
+    bool isSynced() const { return delay.sync->getCurrentValue() >= 0.5f; }
+    bool isPingPong() const { return delay.pingPong->getCurrentValue() >= 0.5f; }
+    double offset() const { return 1.0 + delay.offset->getCurrentValue() / 100.0; }
+    bool isTwoSided() const { return isPingPong() || std::abs (offset() - 1.0) > 0.001; }   // left above the line, right below
+    static float loudness (float mix) { return std::sqrt (mix / 100.0f); }
+
+    /** Along the time between repeats: in steps of a note length while it follows the song. */
+    Axis timeAxis() const
     {
-        const auto synced = delay.sync->getCurrentValue() >= 0.5f;
-        return { { synced ? delay.note.get() : delay.time.get(), {}, {} }, { delay.feedback.get(), {}, {} } };
+        if (! isSynced())
+            return scale (delay.time, 0.0f, (float) seconds * 1000.0f);
+        return { delay.note.get(), [this] (float note) { return (float) (delay.noteSeconds (note) / seconds); },
+                 [this] (float place)
+                 {
+                     auto best = 0.0f;
+                     const auto away = [&] (float note) { return std::abs (delay.noteSeconds (note) - place * seconds); };
+                     for (auto note = 0.0f; note <= delay.note->getValueRange().getEnd(); note += 1.0f)
+                         best = away (note) < away (best) ? note : best;
+                     return best;
+                 } };
     }
 
-    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    /** What the handles turn follows Timing and Ping-pong. */
+    void aimHandles()
+    {
+        const auto half = [this] { return isTwoSided() ? 0.5f : 1.0f; };
+        const auto base = [this] { return isTwoSided() ? 0.5f : 0.0f; };
+        const auto first = [this] { return std::max (0.05f, loudness (baseValue (*delay.mix))); };   // as loud as the repeats start
+        const auto way = [this] { return isPingPong() ? -1.0f : 1.0f; };   // the second hangs down
+        const auto apart = [this] { return isSynced() ? (float) delay.noteSeconds (baseValue (*delay.note)) : baseValue (*delay.time) / 1000.0f; };
+        const auto spread = [this] { return isPingPong() ? (float) (1.0 + offset()) : 2.0f; };
+        handles.assign ({
+            { timeAxis(),
+              { delay.mix.get(), [=] (float v) { return base() + half() * loudness (v); }, [=] (float place) { return 100.0f * juce::square (std::max (0.0f, (place - base()) / half())); } } },
+            { {},
+              { delay.feedback.get(), [=] (float v) { return base() + way() * half() * first() * v / 100.0f; }, [=] (float place) { return 100.0f * way() * (place - base()) / (half() * first()); } },
+              nullptr, nullptr, { apart() * spread() / (float) seconds, 0.0f } } });
+    }
+
+    double state() override
+    {
+        const auto now = parametersState (delay) + delay.delaySeconds() * 100.0;
+        if (std::exchange (aimedFor, now) != now)
+            aimHandles();
+        return now;
+    }
+    /** Anywhere else: the time across, Feedback up. */
+    Drag dragFor (juce::Point<float>) override
+    {
+        return { { isSynced() ? delay.note.get() : delay.time.get(), {}, {} }, { delay.feedback.get(), {}, {} } };
+    }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
-        const auto pingPong = delay.pingPong->getCurrentValue() >= 0.5f;
-        const auto offset = 1.0 + delay.offset->getCurrentValue() / 100.0;
-        const auto twoSided = pingPong || std::abs (offset - 1.0) > 0.001;   // left above the line, right below
+        const auto a = plotArea();
+        const auto pingPong = isPingPong(), twoSided = isTwoSided();
         const auto width = curveWidth (t) * 2.0f, base = twoSided ? a.getCentreY() : a.getBottom(), most = twoSided ? a.getHeight() / 2.0f : a.getHeight();
         g.setColour (faint);
         g.fillRect (a.withY (base - (float) t.line).withHeight ((float) t.line));
         const auto bar = [&] (double at, float level, bool down)
         {
-            const auto x = a.getX() + (a.getWidth() - width) * (float) (at / seconds);
+            const auto x = a.getX() + a.getWidth() * (float) (at / seconds) - width / 2.0f;
             g.fillRect (juce::Rectangle<float> (x, down ? base : base - most * level, width, most * level));
         };
         bar (0.0, 1.0f, false);   // the sound itself
@@ -249,21 +323,160 @@ private:
             bar (0.0, 1.0f, true);
         const auto apart = std::max (0.004, delay.delaySeconds());
         const auto fed = delay.feedback->getCurrentValue() / 100.0f;
-        auto level = std::sqrt (delay.mix->getCurrentValue() / 100.0f);
+        auto level = loudness (delay.mix->getCurrentValue());
         g.setColour (ink);
         const auto held = delay.hold->getCurrentValue() >= 0.5f;
         double left = 0.0, right = 0.0;
         for (int n = 1; n < 500 && std::min (left, right) <= seconds && level > 0.01f; ++n, level = held ? level : std::min (1.0f, level * fed))
         {
             // A repeat that crosses over takes the time of the side it plays on.
-            left += pingPong && n % 2 == 0 ? apart * offset : apart;
-            right += apart * offset;
+            left += pingPong && n % 2 == 0 ? apart * offset() : apart;
+            right += apart * offset();
             const auto down = pingPong && n % 2 == 0;
             if (left <= seconds)
                 bar (left, level, down);
             if (! pingPong && twoSided && right <= seconds)
                 bar (right, level, true);
         }
+        paintHandles (g, ink);
+    }
+};
+
+/** The keys from the one you play up, with those the Chord adds lit; the one you play has a ring. A click on another adds
+    it or takes it out, which makes the chord your own. */
+class ChordFace final : public DeviceFace
+{
+public:
+    explicit ChordFace (ChordPlugin& p) : chord (p) {}
+
+private:
+    ChordPlugin& chord;
+
+    double state() override { return parametersState (chord); }
+
+    static bool isBlack (int step) { return juce::MidiMessage::isMidiNoteBlack (60 + step); }
+    /** From a C to a C: two octaves, or as many as hold the notes there are. */
+    juce::Range<int> shown() const
+    {
+        const auto notes = chord.notes();
+        const auto lowest = notes.steps[0], highest = notes.steps[notes.count - 1];
+        return { -12 * ((11 - std::min (0, lowest)) / 12), 12 * std::max (2, (highest + 11) / 12) + 1 };
+    }
+    juce::Rectangle<float> keyArea (int step) const
+    {
+        const auto a = screenArea();
+        const auto range = shown();
+        const auto whitesTo = [&] (int to) { int n = 0; for (int i = range.getStart(); i < to; ++i) n += isBlack (i) ? 0 : 1; return (float) n; };
+        const auto width = a.getWidth() / whitesTo (range.getEnd());
+        const auto x = a.getX() + whitesTo (step) * width;
+        return isBlack (step) ? juce::Rectangle<float> (x - width * 0.3f, a.getY(), width * 0.6f, a.getHeight() * 0.6f)
+                              : juce::Rectangle<float> (x, a.getY(), width - (float) themeOf (*this).line, a.getHeight());
+    }
+    std::optional<int> keyAt (juce::Point<float> p) const
+    {
+        for (const auto black : { true, false })
+            for (int step = shown().getStart(); step < shown().getEnd(); ++step)
+                if (isBlack (step) == black && keyArea (step).contains (p))
+                    return step;
+        return std::nullopt;
+    }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto notes = chord.notes();
+        const auto lit = [&] (int step) { return std::find (notes.steps.begin(), notes.steps.begin() + notes.count, step) != notes.steps.begin() + notes.count; };
+        const auto range = shown();
+        for (const auto black : { false, true })
+        {
+            juce::Graphics::ScopedSaveState clip (g);
+            for (int step = range.getStart(); ! black && step < range.getEnd(); ++step)   // the white keys leave room for the black ones
+                if (isBlack (step))
+                    g.excludeClipRegion (keyArea (step).expanded ((float) t.line).toNearestInt());
+            for (int step = range.getStart(); step < range.getEnd(); ++step)
+                if (isBlack (step) == black)
+                {
+                    g.setColour (lit (step) ? ink : black ? faint.withMultipliedAlpha (0.5f) : faint);
+                    if (step != 0)
+                        g.fillRect (keyArea (step));
+                }
+        }
+        // The one you play: a ring, cut out of the key while it's lit.
+        const auto played = keyArea (0);
+        const auto d = (float) t.space.s;
+        const auto ring = juce::Rectangle<float> (d, d).withCentre ({ played.getCentreX(), played.getBottom() - d });
+        juce::Path key;
+        key.setUsingNonZeroWinding (false);
+        key.addRectangle (played);
+        key.addEllipse (ring);
+        key.addEllipse (ring.reduced ((float) t.line * 1.5f));
+        g.excludeClipRegion (keyArea (1).expanded ((float) t.line).toNearestInt());
+        g.setColour (lit (0) ? ink : faint);
+        g.fillPath (key);
+        if (! lit (0))
+        {
+            g.setColour (ink);
+            g.drawEllipse (ring, (float) t.line * 1.5f);
+        }
+    }
+
+    juce::String getTooltip() override
+    {
+        const auto key = keyAt (getMouseXYRelative().toFloat());
+        return key.value_or (0) == 0 ? "The key you play has a ring. Click another to add it to the chord or take it out." : "Click to add this note to the chord, or take it out.";
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        setMouseCursor (keyAt (e.position).value_or (0) != 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const auto key = keyAt (e.position).value_or (0);
+        if (e.mods.isPopupMenu() || key == 0)
+            return DeviceFace::mouseDown (e);
+
+        // What's lit becomes the chord, with no Inversion left to move what's clicked: only the key you play comes back
+        // down if it had been moved up.
+        const auto heard = chord.notes();
+        std::vector<int> own (heard.steps.begin(), heard.steps.begin() + heard.count);
+        const auto takeOut = [&] (int step)
+        {
+            const auto found = std::find (own.begin(), own.end(), step);
+            const auto there = found != own.end();
+            if (there)
+                own.erase (found);
+            return there;
+        };
+        const auto lit = std::find (own.begin(), own.end(), key) != own.end();
+        if (! takeOut (0))
+            takeOut (12);
+        if (! lit && (own.size() >= chord.added.size() || key > 24))
+            return;
+        if (! lit)
+            own.push_back (key);
+        else
+            takeOut (key);
+        for (auto& step : own)   // as far as a note of your own goes
+            step = step > 24 ? step - 12 : step;
+        std::sort (own.begin(), own.end());
+        own.resize (chord.added.size());
+
+        auto first = true;   // all one undo step
+        const auto put = [&] (const te::AutomatableParameter::Ptr& p, int value)
+        {
+            if (juce::roundToInt (baseValue (*p)) == value)
+                return;
+            ParameterGesture turn (*p);
+            turn.begin (std::exchange (first, false));
+            turn.set (p->valueRange.convertTo0to1 ((float) value));
+            turn.end();
+        };
+        for (size_t i = 0; i < own.size(); ++i)
+            put (chord.added[i], own[i]);
+        put (chord.chord, 0);
+        put (chord.inversion, 0);
     }
 };
 
@@ -330,10 +543,13 @@ private:
 };
 
 /** Attack, decay, sustain, release across the width: each time takes more room the longer it is, never all of it. */
+constexpr float leastRoom = 0.01f, mostRoom = 0.28f;
+float envelopeRoom (float seconds) { return leastRoom + mostRoom * std::sqrt (std::min (1.0f, seconds / 10.0f)); }
+float secondsIn (float room) { return 10.0f * juce::square (std::max (0.0f, room - leastRoom) / mostRoom); }
+
 float envelopeAt (float x, float attack, float decay, float sustain, float release)
 {
-    const auto room = [] (float s) { return 0.01f + 0.28f * std::sqrt (std::min (1.0f, s / 10.0f)); };
-    const auto a = room (attack), d = room (decay), r = room (release), held = 1.0f - r;
+    const auto a = envelopeRoom (attack), d = envelopeRoom (decay), r = envelopeRoom (release), held = 1.0f - r;
     if (x < a)
         return x / a;
     if (x < a + d)
@@ -555,17 +771,15 @@ private:
     }
 };
 
-/** Lines for the devices whose knobs shape a level, a wave or a tone. */
 /** Dragging an envelope as envelopeAt draws it: its attack, its decay with Sustain, Sustain, or its release, by where. */
 DeviceFace::Drag envelopeDrag (float x, const te::AutomatableParameter::Ptr& attack, const te::AutomatableParameter::Ptr& decay,
                                const te::AutomatableParameter::Ptr& sustain, const te::AutomatableParameter::Ptr& release)
 {
     const auto time = [] (const te::AutomatableParameter::Ptr& p, float way) -> DeviceFace::Axis
     {
-        return { p.get(), [way] (float s) { return way * 0.28f * std::sqrt (std::min (1.0f, s / 10.0f)); },
-                 [way] (float place) { return 10.0f * juce::square (std::max (0.0f, way * place) / 0.28f); } };
+        return { p.get(), [way] (float s) { return way * envelopeRoom (s); }, [way] (float place) { return secondsIn (way * place); } };
     };
-    const auto room = [] (const te::AutomatableParameter::Ptr& p) { return 0.01f + 0.28f * std::sqrt (std::min (1.0f, baseValue (*p) / 10.0f)); };
+    const auto room = [] (const te::AutomatableParameter::Ptr& p) { return envelopeRoom (baseValue (*p)); };
     const DeviceFace::Axis level { sustain.get(), {}, {} };
     const auto a = std::max (0.05f, room (attack)), d = std::max (0.08f, room (decay));   // wide enough to catch
     if (x < a)
@@ -575,14 +789,40 @@ DeviceFace::Drag envelopeDrag (float x, const te::AutomatableParameter::Ptr& att
     return x < 1.0f - std::max (0.08f, room (release)) ? DeviceFace::Drag { {}, level } : DeviceFace::Drag { time (release, -1.0f), {} };
 }
 
+/** Its corners: the top of the attack, where the decay meets Sustain, and where the release begins. */
+std::vector<DeviceFace::Handle> envelopeHandles (const te::AutomatableParameter::Ptr& attack, const te::AutomatableParameter::Ptr& decay,
+                                                 const te::AutomatableParameter::Ptr& sustain, const te::AutomatableParameter::Ptr& release)
+{
+    const auto after = [attack] { return envelopeRoom (baseValue (*attack)); };
+    const auto level = DeviceFace::scale (sustain, 0.0f, 100.0f);
+    return { { { attack.get(), envelopeRoom, secondsIn }, {}, nullptr, nullptr, { 0.0f, 1.0f } },
+             { { decay.get(), [after] (float s) { return after() + envelopeRoom (s); }, [after] (float place) { return secondsIn (place - after()); } }, level },
+             { { release.get(), [] (float s) { return 1.0f - envelopeRoom (s); }, [] (float place) { return secondsIn (1.0f - place); } }, level } };
+}
+
+/** Lines for the devices whose knobs shape a level, a wave or a tone. */
 std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
 {
     const auto value = [] (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue(); };
     const auto percent = [] (const te::AutomatableParameter::Ptr& p) { return p->getCurrentValue() / 100.0f; };
     const auto hertz = [] (float x) { return 20.0f * std::pow (1000.0f, x); };
-    if (auto* filter = dynamic_cast<FilterPlugin*> (&plugin))   // 20 Hz to 20 kHz, -36 to +24 dB
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return (filter->responseDb (hertz (x)) + 36.0f) / 60.0f; } },
-                                           PlotFace::both (PlotFace::hertz (filter->cutoff), PlotFace::along (filter->resonance)));
+    if (auto* filter = dynamic_cast<FilterPlugin*> (&plugin))   // 20 Hz to 20 kHz, -36 to +24 dB; fainter, where the LFO and Follow have it
+    {
+        const auto moved = [=]
+        {
+            const auto moves = value (filter->amount) != 0.0f || value (filter->follow) != 0.0f;
+            return moves && filter->movedCutoff() > 0.0f ? filter->movedCutoff() : value (filter->cutoff);
+        };
+        const auto at = [=] (float x, float cutoff) { return (filter->responseDb (hertz (x), cutoff) + 36.0f) / 60.0f; };
+        // The handle rides the curve, which at the cutoff is as high as Resonance makes it (responseDb, for a low or high pass).
+        const DeviceFace::Axis peak { filter->resonance.get(), [] (float v) { return (36.0f - 20.0f * std::log10 (2.0f - 0.0196f * v)) / 60.0f; },
+                                      [] (float place) { return (2.0f - std::pow (10.0f, (36.0f - 60.0f * place) / 20.0f)) / 0.0196f; } };
+        auto face = std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return at (x, value (filter->cutoff)); }, [=] (float x) { return at (x, moved()); } },
+                                                PlotFace::both (PlotFace::hertz (filter->cutoff), PlotFace::along (filter->resonance)), false,
+                                                std::vector<DeviceFace::Handle> { { DeviceFace::hertz (filter->cutoff), peak, filter->resonance.get() } });
+        face->moving = [=] { return (double) moved(); };
+        return face;
+    }
     if (auto* saturator = dynamic_cast<SaturatorPlugin*> (&plugin))   // level in across, out up
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return 0.5f + 0.5f * saturator->shape (2.0f * x - 1.0f); } },
                                            PlotFace::both (PlotFace::along (saturator->tone), PlotFace::along (saturator->drive)), true);
@@ -601,7 +841,10 @@ std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
     if (auto* tremolo = dynamic_cast<TremoloPlugin*> (&plugin))   // two pulses, left over right
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 0); },
                                                                                [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 1); } },
-                                           PlotFace::both (PlotFace::along (tremolo->shape), PlotFace::along (tremolo->depth)));
+                                           PlotFace::both (PlotFace::along (tremolo->shape), PlotFace::scale (tremolo->depth, 100.0f, 0.0f)), false,
+                                           // Where the first pulse is quietest, which widens as Shape hardens.
+                                           std::vector<DeviceFace::Handle> { { { tremolo->shape.get(), [] (float v) { return 0.25f + 0.2f * v / 100.0f; }, [] (float place) { return (place - 0.25f) / 0.2f * 100.0f; } },
+                                                                               PlotFace::scale (tremolo->depth, 100.0f, 0.0f) } });
     const auto sweep = [=] (te::AutomatableParameter::Ptr depth, te::AutomatableParameter::Ptr width, float apart)
     {
         return [=] (float x) { return 0.5f + 0.45f * percent (depth) * std::sin (juce::MathConstants<float>::twoPi * (x + apart * percent (width))); };
@@ -618,11 +861,12 @@ std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
             const auto in = -80.0f + 80.0f * x;
             return x + (in < value (gate->threshold) ? value (gate->range) / 80.0f : 0.0f);
         } }, PlotFace::both (PlotFace::scale (gate->threshold, -80.0f, 0.0f), PlotFace::scale (gate->range, -80.0f, 0.0f)), true);
-    if (auto* synth = dynamic_cast<SynthPlugin*> (&plugin))   // the volume's envelope over the filter's
+    if (auto* synth = dynamic_cast<SynthPlugin*> (&plugin))   // the volume's envelope, with its handles, over the filter's
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> {
             [=] (float x) { return envelopeAt (x, value (synth->attack), value (synth->decay), percent (synth->sustain), value (synth->release)); },
             [=] (float x) { return envelopeAt (x, value (synth->filterAttack), value (synth->filterDecay), percent (synth->filterSustain), value (synth->filterRelease)); } },
-            [=] (juce::Point<float> at) { return envelopeDrag (at.x, synth->attack, synth->decay, synth->sustain, synth->release); });
+            [=] (juce::Point<float> at) { return envelopeDrag (at.x, synth->attack, synth->decay, synth->sustain, synth->release); }, false,
+            envelopeHandles (synth->attack, synth->decay, synth->sustain, synth->release));
     return nullptr;
 }
 } // namespace
@@ -643,6 +887,8 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<WavetableFace> (*wavetable);
     if (auto* delay = dynamic_cast<DelayPlugin*> (&plugin))
         return std::make_unique<DelayFace> (*delay);
+    if (auto* chord = dynamic_cast<ChordPlugin*> (&plugin))
+        return std::make_unique<ChordFace> (*chord);
     return plotFor (plugin);
 }
 
@@ -664,6 +910,11 @@ juce::Rectangle<float> DeviceFace::screenArea() const
 juce::Rectangle<float> DeviceFace::plotArea() const
 {
     return handles.empty() ? screenArea() : screenArea().reduced ((float) themeOf (*this).space.m / 2.0f);
+}
+
+DeviceFace::Axis DeviceFace::scale (const te::AutomatableParameter::Ptr& p, float low, float high)
+{
+    return { p.get(), [=] (float v) { return (v - low) / (high - low); }, [=] (float place) { return low + place * (high - low); } };
 }
 
 DeviceFace::Axis DeviceFace::hertz (const te::AutomatableParameter::Ptr& p)

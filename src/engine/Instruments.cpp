@@ -158,6 +158,7 @@ void InstrumentPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         }
     if (done < fc.bufferNumSamples)
         render (left + done, right + done, fc.bufferNumSamples - done);
+    levelOut.write (left, right, fc.bufferNumSamples);
 }
 
 //==============================================================================

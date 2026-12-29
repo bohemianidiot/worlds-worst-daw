@@ -1,27 +1,61 @@
 #include "DeviceLayout.h"
+#include "engine/Effects.h"
+#include "engine/Instruments.h"
+#include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
+#include "theme/ThemeText.h"
 
 namespace wwd
 {
-CardPlan planCard (int height, int pictureWidth, int gap, int titles, int row, const std::function<int (int)>& controlsWidth)
+CardPlan planCard (int height, int pictureWidth, int gap, const std::function<int (int, bool)>& controlsWidth, int least)
 {
     CardPlan plan;
-    const auto rowsIn = [&] (int room) { return std::max (1, (room - titles) / row); };
     if (pictureWidth == 0 || height <= pictureWidth)
     {
         const auto left = pictureWidth > 0 ? pictureWidth + gap : 0;
-        plan.rows = rowsIn (height);
-        const auto controls = controlsWidth (plan.rows);
+        const auto controls = controlsWidth (height, false);
         plan.width = left + controls;
         plan.picture = { 0, 0, pictureWidth, height };
         plan.controls = { left, 0, controls, height };
         return plan;
     }
-    plan.rows = rowsIn (height - height / 2 - gap);
-    plan.width = std::max (pictureWidth, controlsWidth (plan.rows));
+    plan.tall = true;
+    plan.width = std::max ({ least, pictureWidth, controlsWidth (height - height / 2 - gap, true) });
     plan.picture = { 0, 0, plan.width, std::min (height / 2, tallestPicture (plan.width)) };
     plan.controls = { 0, plan.picture.getBottom() + gap, plan.width, height - plan.picture.getBottom() - gap };
     return plan;
+}
+
+std::vector<Knob*> DeviceLayout::made() const
+{
+    std::vector<Knob*> all;
+    for (auto& knob : knobs)
+        if (knob != nullptr)
+            all.push_back (knob.getComponent());
+    return all;
+}
+
+Knob* DeviceLayout::knobFor (const te::AutomatableParameter::Ptr& param) const
+{
+    for (auto& knob : knobs)
+        if (knob != nullptr && &knob->getParameter() == param.get())
+            return knob.getComponent();
+    return nullptr;
+}
+
+std::unique_ptr<Knob> DeviceLayout::keep (std::unique_ptr<Knob> knob)
+{
+    knobs.erase (std::remove (knobs.begin(), knobs.end(), nullptr), knobs.end());
+    knobs.push_back (knob.get());
+    return knob;
+}
+
+std::unique_ptr<Knob> DeviceLayout::levelFader (te::AutomatableParameter& param, const juce::String& label)
+{
+    auto fader = std::make_unique<Knob> (param, label, ControlForm::fader);
+    fader->setMeter (std::make_unique<LevelMeter> ([device = te::makeSafeRef (dynamic_cast<StockPlugin&> (*param.getPlugin()))] (int side)
+                                                   { return device != nullptr ? device->levelOut.takePeak (side) : 0.0f; }, "devices/meter"));
+    return fader;
 }
 
 namespace
@@ -30,7 +64,7 @@ namespace
 class EqLayout final : public DeviceLayout
 {
 public:
-    EqLayout (EqPlugin& p, DeviceFace& f) : eq (p), face (f)
+    EqLayout (EqPlugin& p, DeviceFace& f) : eq (p), face (f), metering (p.levelOut)
     {
         const char* icons[] = { "highPass", "lowShelf", "bell", "bell", "highShelf", "lowPass" };
         for (size_t i = 0; i < eq.bands.size(); ++i)
@@ -47,13 +81,9 @@ public:
     std::unique_ptr<Knob> makeKnob (te::AutomatableParameter& param, const juce::String& label) override
     {
         if (&param == eq.output.get())
-        {
-            auto fader = std::make_unique<Knob> (param, label, ControlForm::fader);
-            fader->setMeter (std::make_unique<LevelMeter> ([device = te::makeSafeRef (eq)] (int side) { return device != nullptr ? device->heard.takePeak (side) : 0.0f; }, "devices/meter"));
-            return keep (std::move (fader));
-        }
+            return stepping (levelFader (param, label));
         const auto usual = usualForm (param);
-        return keep (std::make_unique<Knob> (param, label, usual == ControlForm::dial ? ControlForm::number : usual));
+        return stepping (std::make_unique<Knob> (param, label, usual == ControlForm::dial ? ControlForm::number : usual));
     }
 
     int widthFor (int) const override
@@ -62,16 +92,9 @@ public:
         return bandsWidth (t) + t.space.m + t.size.knobCell;
     }
 
-    void place (juce::Rectangle<int> area, const std::vector<std::unique_ptr<Knob>>& knobs) override
+    void place (juce::Rectangle<int> area) override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto knobFor = [&] (const te::AutomatableParameter::Ptr& p) -> Knob*
-        {
-            for (auto& knob : knobs)
-                if (&knob->getParameter() == p.get())
-                    return knob.get();
-            return nullptr;
-        };
         const auto put = [&] (const te::AutomatableParameter::Ptr& p, juce::Rectangle<int> where, bool shown = true)
         {
             if (auto* knob = p != nullptr ? knobFor (p) : nullptr)
@@ -145,29 +168,28 @@ public:
 private:
     EqPlugin& eq;
     DeviceFace& face;
+    LevelTap::Watch metering;
     std::vector<std::unique_ptr<PictureButton>> buttons;
-    std::vector<juce::Component::SafePointer<Knob>> made;   // in order
 
     /** With the keys, past the last control shown is the next band's first, and before the first the previous one's last. */
-    std::unique_ptr<Knob> keep (std::unique_ptr<Knob> knob)
+    std::unique_ptr<Knob> stepping (std::unique_ptr<Knob> knob)
     {
-        made.erase (std::remove (made.begin(), made.end(), nullptr), made.end());
-        made.push_back (knob.get());
         knob->onPastEnd = [this] (int way)
         {
             const auto next = face.getPickedHandle() + way;
-            const auto allShown = std::all_of (made.begin(), made.end(), [] (auto& k) { return k == nullptr || k->isVisible(); });
+            const auto all = made();
+            const auto allShown = std::all_of (all.begin(), all.end(), [] (auto* k) { return k->isVisible(); });
             if (allShown || ! juce::isPositiveAndBelow (next, (int) eq.bands.size()))
                 return;
             face.pickHandle (next);
             Knob* to = nullptr;
-            for (auto& k : made)
-                if (k != nullptr && k->isVisible() && (to == nullptr || (way < 0 && &k->getParameter() != eq.output.get())))
-                    to = k.getComponent();
+            for (auto* k : all)
+                if (k->isVisible() && (to == nullptr || (way < 0 && &k->getParameter() != eq.output.get())))
+                    to = k;
             if (to != nullptr)
                 to->takeKeys();
         };
-        return knob;
+        return keep (std::move (knob));
     }
 
     /** The wider of the two arrangements, so pulling the panel taller doesn't push the cards after it about. */
@@ -178,12 +200,324 @@ private:
                          bands * (t.size.row + t.space.xxs) + 2 * t.space.s + t.size.switchWidth + 3 * (t.size.knobCell + t.space.xxs));
     }
 };
+
+//==============================================================================
+/** One control in a block: how it looks, its name there (none: the device's own), and how many cells it's across. */
+struct Item
+{
+    te::AutomatableParameter::Ptr param;
+    std::optional<ControlForm> form {};
+    juce::String label {};
+    int across = 1;
+};
+
+/** Controls that belong together: laid in rows `across` cells wide, and in columns of those where there's no height. */
+struct Block
+{
+    juce::String title;   // a click on it folds the block; none: it's always open
+    int across = 1;
+    std::vector<Item> items;
+    bool grid = false;    // every control in a cell of one height, as in a device's own groups
+};
+
+/** A device's own arrangement (device-kit.md "Every stock device"). Controls it doesn't name follow in the device's own
+    groups, so none can be left out. */
+struct Arrangement
+{
+    te::AutomatableParameter::Ptr main;    // large, first
+    std::vector<Block> blocks;
+    te::AutomatableParameter::Ptr level;   // a fader with a meter, last
+    int picture = 3;   // how many cells wide it is beside the controls
+    size_t before = 0; // how many blocks come before it there
+};
+
+class BlockLayout final : public DeviceLayout
+{
+public:
+    BlockLayout (te::Plugin& p, DeviceFace* f, Arrangement a) : plugin (p), face (f), arrangement (std::move (a))
+    {
+        if (arrangement.level != nullptr)
+            metering.emplace (stock()->levelOut);
+    }
+
+    std::unique_ptr<Knob> makeKnob (te::AutomatableParameter& param, const juce::String& label) override
+    {
+        if (&param == arrangement.level.get())
+            return keep (levelFader (param, label));
+        for (const auto& block : arrangement.blocks)
+            for (const auto& item : block.items)
+                if (item.param.get() == &param)
+                    return keep (std::make_unique<Knob> (param, item.label.isNotEmpty() ? item.label : label, item.form));
+        return keep (std::make_unique<Knob> (param, label));
+    }
+
+    int widthFor (int height) const override
+    {
+        const auto level = knobFor (arrangement.level) != nullptr ? theme().space.m + theme().size.knobCell : 0;
+        return plan (height, blocks()).width + level;
+    }
+
+    void place (juce::Rectangle<int> area) override
+    {
+        const auto& t = theme();
+        const auto all = blocks();
+        for (auto& [name, title] : titles)
+            title->setVisible (false);
+
+        auto* level = knobFor (arrangement.level);
+        auto levelArea = level != nullptr ? area.removeFromRight (t.size.knobCell) : juce::Rectangle<int>();
+        if (level != nullptr)
+            area.removeFromRight (t.space.m);
+
+        const auto planned = plan (area.getHeight(), all, area.getWidth());
+        const auto height = planned.controls.getHeight();
+        const juce::Point<int> from (area.getX(), area.getY() + planned.controls.getY());
+        auto bottom = from.y;
+        if (auto* main = knobFor (arrangement.main))
+        {
+            main->setBounds (from.x, from.y, mainCells * t.size.knobCell, std::min (height, mainCells * cellHeight()));
+            bottom = main->getBottom();
+        }
+
+        const auto spots = spotsFor (all, height, planned.tall);
+        const auto before = std::min (arrangement.before, all.size());
+        const auto beside = face != nullptr && ! planned.tall;
+        const auto pictureWidth = beside ? planned.picture.getWidth() + t.space.m : 0;   // what follows it starts after it
+        for (size_t i = 0; i < all.size(); ++i)
+        {
+            const auto spot = spots[i] + from.translated (i >= before ? pictureWidth : 0, 0);
+            lay (all[i], height, spot.getPosition());
+            if (all[i].title.isNotEmpty())
+                titleOf (all[i]).setBounds (spot.withHeight (line()));
+            bottom = std::max (bottom, spot.getBottom());
+        }
+        if (beside)
+            face->setBounds (planned.picture + area.getPosition().translated (before < all.size() ? spots[before].getX() : spots.empty() ? mainWidth() : spots.back().getRight() + t.space.m, 0));
+        else if (face != nullptr)
+            face->setBounds (planned.picture + area.getPosition());
+        if (level != nullptr)   // as far down as the controls go
+            level->setBounds (planned.tall ? levelArea.withBottom (bottom) : levelArea);
+    }
+
+private:
+    static constexpr int mainCells = 2;   // the main dial is this many cells across and down (DRAFT)
+    te::Plugin& plugin;
+    DeviceFace* face;
+    const Arrangement arrangement;
+    std::optional<LevelTap::Watch> metering;
+    std::map<juce::String, std::unique_ptr<GroupTitle>> titles;
+
+    const Theme& theme() const { return ThemeLookAndFeel::theme (*this); }
+    StockPlugin* stock() const { return dynamic_cast<StockPlugin*> (&plugin); }
+    bool isFolded (const Block& b) const { return b.title.isNotEmpty() && stock()->isSectionFolded (b.title); }
+    int line() const { return theme().size.row - theme().space.s; }
+    /** A dial with its name above it and its value below. */
+    int cellHeight() const { return theme().size.knob + 2 * line(); }
+    int mainWidth() const { return knobFor (arrangement.main) != nullptr ? mainCells * theme().size.knobCell + theme().space.m : 0; }
+
+    /** The arrangement's, then what it doesn't name by the device's own groups. */
+    std::vector<Block> blocks() const
+    {
+        auto all = arrangement.blocks;
+        const auto named = [this] (const te::AutomatableParameter& p)
+        {
+            return &p == arrangement.main.get() || &p == arrangement.level.get()
+                   || std::any_of (arrangement.blocks.begin(), arrangement.blocks.end(), [&] (auto& b)
+                                   { return std::any_of (b.items.begin(), b.items.end(), [&] (auto& i) { return i.param.get() == &p; }); });
+        };
+        const auto own = all.size();
+        for (auto* knob : made())
+        {
+            auto& param = knob->getParameter();
+            if (named (param))
+                continue;
+            const auto title = stock() != nullptr ? stock()->sectionOf (param) : juce::String();
+            if (all.size() == own || all.back().title != title)
+                all.push_back ({ title, stock() != nullptr ? stock()->rowLengthOf (title) : 1, {}, true });
+            all.back().items.push_back ({ &param });
+        }
+        return all;
+    }
+
+    CardPlan plan (int height, const std::vector<Block>& all, int least = 0) const
+    {
+        const auto& t = theme();
+        return planCard (height, face != nullptr ? arrangement.picture * t.size.knobCell : 0, t.space.m, [&] (int room, bool tall)
+        {
+            auto right = mainWidth() - t.space.m;
+            for (const auto& spot : spotsFor (all, room, tall))
+                right = std::max (right, spot.getRight());
+            return std::max (0, right);
+        }, least);
+    }
+
+    /** Where each block goes, after the main dial: side by side, and in a tall card one under another while there's room. */
+    std::vector<juce::Rectangle<int>> spotsFor (const std::vector<Block>& all, int height, bool tall) const
+    {
+        const auto gap = theme().space.m;
+        std::vector<juce::Rectangle<int>> spots;
+        auto x = mainWidth(), right = x;
+        for (const auto& block : all)
+        {
+            const auto size = lay (block, height);
+            const auto below = spots.empty() ? 0 : spots.back().getBottom() + gap;
+            const auto under = tall && ! spots.empty() && below + size.getHeight() <= height;
+            if (! under && ! spots.empty())
+                x = right + gap;
+            spots.push_back (size.withPosition (x, under ? below : 0));
+            right = std::max (right, spots.back().getRight());
+        }
+        return spots;
+    }
+
+    /** A block in rows, going on beside itself where the height runs out: its size, and its controls placed if it's told where. */
+    juce::Rectangle<int> lay (const Block& block, int height, std::optional<juce::Point<int>> at = {}) const
+    {
+        const auto& t = theme();
+        const auto titleSpace = block.title.isEmpty() ? 0 : line();
+        const auto folded = isFolded (block);
+        struct Row { std::vector<std::pair<Knob*, int>> knobs; int cells = 0, height = 0; };
+        std::vector<Row> rows;
+        auto across = block.across;
+        for (const auto& item : block.items)
+            if (auto* knob = knobFor (item.param))
+                across = std::max (across, cellsOf (*knob, item));
+        for (const auto& item : block.items)
+        {
+            auto* knob = knobFor (item.param);
+            if (knob == nullptr)   // the other of a pair is in use
+                continue;
+            if (at.has_value())
+                knob->setVisible (! folded);
+            const auto cells = cellsOf (*knob, item);
+            if (rows.empty() || rows.back().cells + cells > across)
+                rows.emplace_back();
+            auto& row = rows.back();
+            row.knobs.push_back ({ knob, cells });
+            row.cells += cells;
+            // A field needs less height than a dial.
+            row.height = std::max (row.height, block.grid || knob->getForm() == ControlForm::dial ? cellHeight() : t.size.row + line());
+        }
+
+        auto x = 0, y = 0, deepest = 0;
+        for (const auto& row : rows)
+        {
+            if (folded)
+                break;
+            if (y > 0 && y + row.height > height - titleSpace)
+            {
+                x += across * t.size.knobCell;
+                y = 0;
+            }
+            auto left = x;
+            for (const auto& [knob, cells] : row.knobs)
+            {
+                if (at.has_value())
+                    knob->setBounds (juce::Rectangle<int> (left, titleSpace + y, cells * t.size.knobCell, row.height) + *at);
+                left += cells * t.size.knobCell;
+            }
+            y += row.height;
+            deepest = std::max (deepest, y);
+        }
+        const auto named = block.title.isEmpty() ? 0 : juce::roundToInt (ThemeText::width (t, TextStyle::label, block.title)) + t.space.l + t.space.m;
+        return { std::max (folded || rows.empty() ? 0 : x + across * t.size.knobCell, named), titleSpace + deepest };
+    }
+
+    /** A choice whose words are too long for one cell takes two. */
+    int cellsOf (Knob& knob, const Item& item) const { return std::max (item.across, knob.widthNeeded() > theme().size.knobCell ? 2 : 1); }
+
+    GroupTitle& titleOf (const Block& block)
+    {
+        auto& title = titles[block.title];
+        if (title == nullptr)
+        {
+            title = std::make_unique<GroupTitle> (block.title);
+            title->onClick = [this, name = block.title]
+            {
+                stock()->setSectionFolded (name, ! stock()->isSectionFolded (name));
+                if (onRearrange != nullptr)
+                    onRearrange();
+            };
+            addChildComponent (*title);
+        }
+        title->setVisible (true);
+        title->setFolded (isFolded (block));
+        return *title;
+    }
+};
+
+//==============================================================================
+// The tables: what device-kit.md "Every stock device" plans, one device after another. All DRAFT.
+constexpr auto number = ControlForm::number;
+
+Arrangement arrange (CompressorPlugin& c)
+{
+    return { nullptr, { { {}, 2, { { c.threshold, number }, { c.ratio, number }, { c.attack, number }, { c.release, number }, { c.knee, number }, { c.mix, number } } } }, c.makeup, 4 };
+}
+
+Arrangement arrange (FilterPlugin& f)
+{
+    return { nullptr, { { {}, 2, { { f.mode, {}, {}, 2 }, { f.cutoff, number }, { f.resonance, number }, { f.drive }, { f.mix } } },
+                        { {}, 2, { { f.sync }, { f.note }, { f.speed, number }, { f.amount }, { f.follow } } } } };
+}
+
+Arrangement arrange (DelayPlugin& d)
+{
+    return { nullptr, { { {}, 2, { { d.sync }, { d.note }, { d.time, number }, { d.pingPong }, { d.wobble, number }, { d.lowCut, number }, { d.highCut, number } } },
+                        { {}, 1, { { d.feedback }, { d.mix } } } }, nullptr, 4 };
+}
+
+Arrangement arrange (SaturatorPlugin& s)
+{
+    return { s.drive, { { {}, 2, { { s.kind, {}, {}, 2 }, { s.tone }, { s.mix } } } }, s.output };
+}
+
+Arrangement arrange (TremoloPlugin& p)
+{
+    return { nullptr, { { {}, 2, { { p.sync }, { p.note }, { p.speed, number }, { p.depth, number }, { p.shape, number }, { p.stereo }, { p.mix } } } } };
+}
+
+/** In the order the sound goes: the oscillators, the volume's envelope and its picture, the filter, what moves it. */
+Arrangement arrange (SynthPlugin& s)
+{
+    return { nullptr,
+             { { "Oscillator 1", 2, { { s.wave1, {}, "Wave", 2 }, { s.octave1, {}, "Octave" }, { s.level1, {}, "Level" } } },
+               { "Oscillator 2", 3, { { s.wave2, {}, "Wave", 2 }, { s.pulse, number }, { s.pitch2, ControlForm::stepper, "Pitch" }, { s.fine2, {}, "Fine" }, { s.level2, {}, "Level" } } },
+               { "Extra", 1, { { s.sub, number }, { s.noise, number } } },
+               { "Unison", 1, { { s.unison }, { s.detune, number }, { s.spread, number } } },
+               { "Volume", 2, { { s.attack, number }, { s.decay, number }, { s.sustain, number }, { s.release, number }, { s.velocity, number } } },
+               { "Filter", 3, { { s.filterType, {}, {}, 2 }, { s.drive, number }, { s.cutoff }, { s.resonance }, { s.filterKeys } } },
+               { "Filter envelope", 2, { { s.filterAttack, number }, { s.filterDecay, number }, { s.filterSustain, number }, { s.filterRelease, number }, { s.filterEnv, number, "Amount" } } },
+               { "LFO", 4, { { s.lfoWave, {}, {}, 2 }, { s.lfoSync }, { s.lfoNote }, { s.lfoSpeed, number }, { s.lfoPitch }, { s.lfoCutoff }, { s.lfoLevel } } },
+               { "Playing", 1, { { s.mono }, { s.glide, number } } } },
+             s.volume, 3, 4 };
+}
+
+Arrangement arrange (ChordPlugin& c)
+{
+    return { nullptr, { { {}, 2, { { c.chord, {}, {}, 2 }, { c.inversion }, { c.strum, number }, { c.softer, number, {}, 2 } } },
+                        { "Your own", 2, { { c.added[0] }, { c.added[1] }, { c.added[2] }, { c.added[3] } } } }, nullptr, 4 };
+}
+
+/** The table of the device, if it's one of these. */
+template <typename... Types>
+Arrangement arrangementOf (te::Plugin& plugin)
+{
+    Arrangement found;
+    const auto look = [&] (auto* device)
+    {
+        if (device != nullptr)
+            found = arrange (*device);
+    };
+    (look (dynamic_cast<Types*> (&plugin)), ...);
+    return found;
+}
 } // namespace
 
 std::unique_ptr<DeviceLayout> DeviceLayout::forPlugin (te::Plugin& plugin, DeviceFace* face)
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin); eq != nullptr && face != nullptr)
         return std::make_unique<EqLayout> (*eq, *face);
-    return nullptr;
+    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin> (plugin));
 }
 } // namespace wwd

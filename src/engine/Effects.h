@@ -127,6 +127,8 @@ public:
     void reset() override;
     double getTailLength() const override;
     double delaySeconds() const;
+    /** A note length at the song's tempo. */
+    double noteSeconds (float noteValue) const { return std::min (8.0, rhythm::at (noteValue).beats * 60.0 / bpm); }
 
     te::AutomatableParameter::Ptr sync, time, note, feedback, pingPong, lowCut, highCut, wobble, offset, dirt, smear, duck, width, hold;
 
@@ -321,8 +323,10 @@ public:
     juce::String getName() const override { return getPluginName(); }
     void reset() override;
 
-    /** What it does at a frequency, in dB, where its knobs put it: for the face. */
-    float responseDb (float frequency) const;
+    /** What it does at a frequency, in dB, with its cutoff there: for the face. */
+    float responseDb (float frequency, float cutoffHz) const;
+    /** Where the LFO and Follow have the cutoff. */
+    float movedCutoff() const { return moved.load (std::memory_order_relaxed); }
 
     te::AutomatableParameter::Ptr mode, cutoff, resonance, drive, follow, sync, speed, note, amount;
 
@@ -331,6 +335,7 @@ private:
     void prepare() override;
     void process (float*, float*, int) override;
     dsp::StateFilter filter;
+    std::atomic<float> moved { 0.0f };
     float envelope = 0.0f;
     dsp::SlowPhase lfo;
     juce::SmoothedValue<float> logCutoff, peak, driveDb;

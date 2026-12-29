@@ -111,6 +111,7 @@ void EffectPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         keys[ch] = fc.destBuffer->getNumChannels() >= 4 ? fc.destBuffer->getReadPointer (2 + ch, fc.bufferStartSample) : nullptr;
     wet.setTargetValue (mix->getCurrentValue() / 100.0f);
     process (fc.destBuffer->getWritePointer (0, fc.bufferStartSample), fc.destBuffer->getWritePointer (1, fc.bufferStartSample), fc.bufferNumSamples);
+    levelOut.write (fc.destBuffer->getReadPointer (0, fc.bufferStartSample), fc.destBuffer->getReadPointer (1, fc.bufferStartSample), fc.bufferNumSamples);
 }
 
 //==============================================================================
@@ -137,7 +138,7 @@ DelayPlugin::DelayPlugin (te::PluginCreationInfo info) : EffectPlugin (info)
 
 double DelayPlugin::delaySeconds() const
 {
-    return on (sync) ? std::min (8.0, rhythm::at (note->getCurrentValue()).beats * 60.0 / bpm) : time->getCurrentValue() / 1000.0;
+    return on (sync) ? noteSeconds (note->getCurrentValue()) : time->getCurrentValue() / 1000.0;
 }
 
 double DelayPlugin::getTailLength() const
@@ -835,10 +836,10 @@ void FilterPlugin::reset()
     envelope = 0.0f;
 }
 
-float FilterPlugin::responseDb (float frequency) const
+float FilterPlugin::responseDb (float frequency, float cutoffHz) const
 {
     // The state variable filter's transfer function, s = j·frequency / cutoff.
-    const auto x = frequency / cutoff->getCurrentValue(), k = 2.0f - 1.96f * resonance->getCurrentValue() / 100.0f;
+    const auto x = frequency / cutoffHz, k = 2.0f - 1.96f * resonance->getCurrentValue() / 100.0f;
     const auto below = std::sqrt (juce::square (1.0f - x * x) + juce::square (k * x));
     const float above[] { 1.0f, k * x, x * x, std::abs (1.0f - x * x) };
     return dsp::gainToDb (above[juce::jlimit (0, 3, juce::roundToInt (mode->getCurrentValue()))] / std::max (1.0e-6f, below));
@@ -851,7 +852,7 @@ void FilterPlugin::process (float* left, float* right, int samples)
     const auto which = juce::roundToInt (mode->getCurrentValue());
     const auto rise = 1.0f - dsp::coefficient (rate, 5.0), fall = 1.0f - dsp::coefficient (rate, 120.0);
     const auto byLevel = follow->getCurrentValue() / 100.0f * 6.0f, byLfo = amount->getCurrentValue() / 100.0f * 4.0f;   // octaves
-    float k = 2.0f;
+    float k = 2.0f, cutoffNow = moved.load (std::memory_order_relaxed);
     dsp::Push push (0.0f);
     float* channels[] { left, right };
 
@@ -864,7 +865,8 @@ void FilterPlugin::process (float* left, float* right, int samples)
         {
             const auto octave = logCutoff.getNextValue() + byLevel * std::min (1.0f, envelope * 1.5f) + byLfo * std::sin (twoPi * phase);
             k = 2.0f - 1.96f * peak.getNextValue();
-            filter.set (std::tan (pi * juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octave)) / (float) rate), k);
+            cutoffNow = juce::jlimit (20.0f, (float) rate * 0.45f, std::exp2 (octave));
+            filter.set (std::tan (pi * cutoffNow / (float) rate), k);
             push = dsp::Push (driveDb.getNextValue());
         }
         const auto wetNow = wet.getNextValue();
@@ -876,6 +878,7 @@ void FilterPlugin::process (float* left, float* right, int samples)
             x = blend (x, y, wetNow);
         }
     }
+    moved.store (cutoffNow, std::memory_order_relaxed);
 }
 
 //==============================================================================

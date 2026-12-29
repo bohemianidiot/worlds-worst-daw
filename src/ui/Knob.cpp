@@ -285,7 +285,23 @@ void Knob::setMeter (std::unique_ptr<LevelMeter> m)
     resized();
 }
 
-bool Knob::isLow() const { return getHeight() < 2 * ThemeLookAndFeel::theme (*this).size.row; }
+/** Less than a name over a field. */
+bool Knob::isLow() const
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    return getHeight() < 2 * t.size.row - t.space.s;
+}
+
+int Knob::widthNeeded() const
+{
+    if (form != ControlForm::twoWay && form != ControlForm::list)
+        return 0;
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    auto widest = 0.0f;
+    for (const auto& word : form == ControlForm::list ? choices : twoWayWords (*param))
+        widest = std::max (widest, ThemeText::width (t, form == ControlForm::list ? TextStyle::body : TextStyle::small, word));
+    return juce::roundToInt (std::ceil (form == ControlForm::list ? widest + (float) (2 * t.space.s) : 2.0f * (widest + (float) t.space.xxs))) + 2 * t.space.xxs;
+}
 
 juce::String Knob::shownText() const
 {
@@ -610,9 +626,13 @@ void Knob::resized()
         toggle.setBounds (area);
         return;
     }
-    const auto textHeight = (area.getHeight() - t.size.knob) / 2;
+    // Its name above and its value below; with no height for both, only its name. The dial has what's left, so a large
+    // cell has a large dial.
+    const auto line = t.size.row - t.space.s;
+    const auto roomy = area.getHeight() >= t.size.knob + 2 * line, dialled = ! isField() && ! usesButton();
+    const auto textHeight = roomy || ! dialled ? line : (area.getHeight() - t.size.knob) / 2;
     name.setBounds (area.removeFromTop (textHeight));
-    value.setBounds (area.removeFromBottom (textHeight));
+    value.setBounds (area.removeFromBottom (roomy || dialled ? textHeight : 0));
     const auto field = area.withSizeKeepingCentre (area.getWidth() - 2 * t.space.xxs, t.size.row);
     dial.setBounds (isField() ? field : area);
     toggle.setBounds (field);

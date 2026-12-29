@@ -82,6 +82,9 @@ public:
     int getNumOutputChannelsGivenInputs (int) override { return 2; }
     void deinitialise() override {}
 
+    /** How loud it comes out, for a meter: kept by the devices whose card has one. */
+    LevelTap levelOut;
+
     /** It begins again from silence at its next block. */
     void startOver() { fresh = true; }
 
@@ -230,6 +233,7 @@ public:
     float outputDb (float inputDb) const;
 
     te::AutomatableParameter::Ptr threshold, ratio, attack, release, knee, makeup, mix;
+    LevelTap detected;   // what it listens to: its input, or the sidechain
 
 private:
     double rate = 48000.0;

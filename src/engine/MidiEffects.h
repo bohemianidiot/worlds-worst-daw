@@ -99,6 +99,10 @@ public:
     te::AutomatableParameter::Ptr chord, inversion, strum, softer;
     std::array<te::AutomatableParameter::Ptr, 4> added;
 
+    /** What a key plays, as steps from it, low to high, Inversion included. */
+    struct Notes { std::array<int, 5> steps {}; size_t count = 0; };
+    Notes notes() const;
+
 private:
     void keyDown (int, int, int, float) override;
     void keyUp (int sample, int channel, int note) override { stop (sample, channel, note); }

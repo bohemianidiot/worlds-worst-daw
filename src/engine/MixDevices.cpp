@@ -296,6 +296,7 @@ void EqPlugin::applyToBuffer (const te::PluginRenderContext& fc)
             for (int ch = 0; ch < 2; ++ch)
                 *fc.destBuffer->getWritePointer (ch, fc.bufferStartSample + j) *= gain;
         }
+    levelOut.write (fc.destBuffer->getReadPointer (0, fc.bufferStartSample), fc.destBuffer->getReadPointer (1, fc.bufferStartSample), fc.bufferNumSamples);
     heard.write (fc.destBuffer->getReadPointer (0, fc.bufferStartSample), fc.destBuffer->getReadPointer (1, fc.bufferStartSample), fc.bufferNumSamples);
 }
 
@@ -375,6 +376,7 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     const bool keyed = isKeyed.load() && fc.destBuffer->getNumChannels() >= 4;
     const auto* keyLeft = keyed ? fc.destBuffer->getReadPointer (2, fc.bufferStartSample) : left;
     const auto* keyRight = keyed ? fc.destBuffer->getReadPointer (3, fc.bufferStartSample) : right;
+    detected.write (keyLeft, keyRight, fc.bufferNumSamples);
     const auto thresholdDb = threshold->getCurrentValue(), slope = 1.0f - 1.0f / ratio->getCurrentValue();
     const auto kneeDb = knee->getCurrentValue();
     const auto attackCoef = dsp::coefficient (rate, attack->getCurrentValue());
@@ -402,6 +404,7 @@ void CompressorPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     }
 
     gainReduction = largest;
+    levelOut.write (left, right, fc.bufferNumSamples);
 }
 
 //==============================================================================

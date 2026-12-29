@@ -475,7 +475,7 @@ public:
                     auto sound = tone (hz, 0.25f, 0.5);
                     const auto before = rms (sound, 0.2, 0.5);
                     run (*plugin, sound);
-                    expectWithinAbsoluteError (juce::Decibels::gainToDecibels (rms (sound, 0.2, 0.5) / before), f.responseDb ((float) hz), 0.6f, juce::String (mode) + " at " + juce::String (hz));
+                    expectWithinAbsoluteError (juce::Decibels::gainToDecibels (rms (sound, 0.2, 0.5) / before), f.responseDb ((float) hz, f.cutoff->getCurrentValue()), 0.6f, juce::String (mode) + " at " + juce::String (hz));
                 }
             }
         }

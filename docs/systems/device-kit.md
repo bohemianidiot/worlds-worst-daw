@@ -55,6 +55,8 @@ A picture (`DeviceFace`) is either dragged anywhere (devices.md "A picture is a 
 One card, laid out for its height (DRAFT sizes, all in theme sizes):
 - **Low** (as the panel opens): the picture beside the controls.
 - **Tall** (the body taller than the picture is wide): the picture on top, at most three fifths as high as it's wide and never more than half the body, the controls under it. A rule for every device with a picture (Stephen, 2026-12-23).
+- **Blocks** (`BlockLayout`): controls that belong together, laid in rows; a block with a name folds to it. A field takes less height than a dial, so three fit where two dials do. Beside the picture the blocks stand side by side; under it they also stack while there's room. A main dial is two cells across and down, first; a level stands at the right end with its meter. A two-way or a list whose words don't fit one cell takes two.
+- **A device's own table** (`arrange` in DeviceLayout.cpp) says its main dial, its blocks and forms, its level and how wide its picture is. Whatever it leaves out follows in the device's own groups, and a device without a table is all such groups. To give one a look, add its table; only the EQ needed code.
 - **A device can have a layout of its own** (`DeviceLayout`): it names forms, places the controls and may show fewer at once, but every control must be reachable on the card in one click. What belongs together sits together, the main control is largest, and the order follows the sound.
 
 ### Smaller cards (specified, not built)
@@ -66,26 +68,26 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 | Device | Kind | Planned look | Essentials |
 |---|---|---|---|
 | **EQ** | picture | *Built with the kit.* **Curve with six handles**, analyser behind; band buttons drawn as their shapes; numbers for Freq, Gain, Q; Output as a fader with a meter | picture, picked band |
-| Filter | picture | **Response, one handle**; type as pictures; Drive dial; Follow and LFO together | picture, type, Mix |
-| Compressor | picture | **Level over time with what's taken away**, Threshold a line across it; Ratio, Attack, Release numbers; Makeup fader with meter | picture, Ratio, Makeup |
+| Filter | picture | *Built.* **Response, one handle** that rides the curve of a low or high pass (a band pass and a notch stay as high however sharp, so there it only shows how much Resonance); fainter, the curve where the LFO and Follow have it; type as pictures; Drive dial; Follow and LFO together | picture, type, Mix |
+| Compressor | picture | *Built.* **Level over time with what's taken away** (four seconds; the sidechain's when it listens to one), Threshold a line across it, the wheel its Ratio; the curve of in against out faintly over it, for when nothing plays; the rest as numbers; Makeup fader with meter | picture, Ratio, Makeup |
 | Limiter | picture | **Reduction over time**, Ceiling a line; Gain fader | picture, Gain |
 | Gate | picture | **Level over time**, Threshold and Range as two lines; times as numbers | picture |
-| Delay | picture | **Repeats in time**, dragged for time and feedback; Timing two-way; note list; ping-pong switch | picture, Mix |
+| Delay | picture | *Built.* **Repeats in time**: the first is dragged for time and Mix, the second for Feedback; Timing two-way; note list; ping-pong switch | picture, Mix |
 | Reverb | picture | **The tail**, dragged for size and decay; Space as a list; Hold switch | picture, Mix |
 | Chorus | dial | **Depth**; type list; sweep beside it; Voices stepper | Depth, Mix |
 | Phaser | dial | **Depth**; the sweep beside it; Stages stepper | Depth, Mix |
-| Tremolo | picture | **The wave**, dragged for shape and depth; Timing two-way; Pan switch | picture |
-| Saturator | dial | **Drive**; its curve beside it; type list; Output fader | Drive, Mix |
+| Tremolo | picture | *Built.* **The wave**, a handle for shape and depth; Timing two-way; Stereo and Mix dials | picture |
+| Saturator | dial | *Built.* **Drive**; its curve beside it; type list; Output fader | Drive, Mix |
 | Crusher | picture | **The wave in its steps**, dragged for rate and bits | picture, Mix |
 | Pitch | dial | **Semitones** as a large stepper; Fine from the middle; Window number | Semitones, Mix |
 | Vocoder | picture | **The voice's bands**; Bands stepper; Formant from the middle | picture, Formant |
 | Utility | dial | **Gain** as a fader with a meter; Pan and Width from the middle; Mono and flips as switches | Gain |
 | Sampler | picture | **The sound**, with start, end, loop and fades as handles; Tune stepper | picture, Level |
-| Synth | picture | **Envelope**, the two oscillators as blocks (wave pictures, octave stepper) before it, filter after; its own window with every control | picture, Cutoff |
+| Synth | picture | *Built, but for the window.* **Envelope** with three handles, the oscillators as blocks (wave pictures, octave stepper) before it, filter after, Volume a fader with a meter; its own window with every control | picture, Cutoff |
 | Wavetable | picture | **The two tables**; a block each (table list, position on the picture, copies stepper); its own window | picture, Cutoff |
 | Keys | dial | **Tone**; Type as a row of pictures of the instruments; Pedal and Tremolo behind it | Type, Tone |
 | Arpeggiator | picture | **The pattern as steps**, as it will play; Mode list; Octaves stepper; Step list | picture |
-| Chord | picture | **A small keyboard** with the notes added lit; Shape list; Inversion stepper | picture |
+| Chord | picture | *Built.* **A small keyboard** with the notes it plays lit and a ring on the key you play; a click adds a note or takes it out, which makes what is lit a chord of your own, with Inversion back at 0; Shape list; Inversion stepper | picture |
 | Scale | picture | **A small keyboard** with the scale's notes lit; Root and Scale lists | picture |
 | Randomiser | dial | **Chance**; the rest as amounts | Chance |
 | Note echo | picture | **The repeats**, rising or falling with their pitch and loudness | picture |
@@ -100,7 +102,7 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 
 ## Connections
 - **Parameters, automation, modulation, *Map to…*, MIDI:** every form is a `Knob`, so all as before.
-- **Undo:** one step a drag, click, wheel turn or typed value. **Saving:** nothing new but the EQ's Output, a parameter like the rest; which band is picked isn't saved.
+- **Undo:** one step a drag, click, wheel turn or typed value. **Saving:** nothing new but the EQ's Output, a parameter like the rest, and which of a device's new blocks are folded, kept as its groups' are; which band is picked isn't saved.
 - **Styles:** switches are the zone's switch, fields its field, lit halves and buttons *Buttons that are on*, pictures and icons follow *Icons* (weight), faders *Fader grooves*; new: *Device meters* (`devices/meter`). Screens as before.
 - **Held keys:** Ctrl finely, Alt-drag for how far a source moves it (`DragFeel.h`), as on a dial.
 - **Named actions:** none new: *Work its knobs* reaches every form, and on the EQ's low card Left and Right past the band's ends go on to the band beside. **Guide:** Devices. **Mac:** no OS code.
@@ -110,5 +112,5 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 Plugins' own faces. Dragging a source onto a handle. The smaller cards and A/B (above). Your own choice of essentials.
 
 ## Tests
-`tests/DeviceKitTest.cpp`: which form each kind of parameter gets, and for every stock device that switches and wave and filter lists get theirs; clicks, drags, steps and Enter, and one undo step (typing a value: `SelectedPartsTest`); the tall and low layouts keep inside the card, never overlap and reach every control; a handle picks, drags, wheels and switches. `MixDevicesTest`: the EQ's Output, and an EQ saved before it sounds as it did.
+`tests/DeviceKitTest.cpp`: which form each kind of parameter gets, and for every stock device that switches and wave and filter lists get theirs; clicks, drags, steps and Enter, and one undo step (typing a value: `SelectedPartsTest`); the tall and low layouts keep inside the card, never overlap and reach every control; a handle picks, drags, wheels and switches; every stock device's card, low and tall, with everything unfolded; each built picture's handles stay under the mouse; keys clicked on the Chord. `MixDevicesTest`: the EQ's Output, and an EQ saved before it sounds as it did.
 **Playtest:** set up an EQ on a vocal from the picture alone, then from the numbers. Is anything harder to find than before? Pull the Devices panel tall.

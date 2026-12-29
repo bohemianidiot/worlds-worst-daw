@@ -24,7 +24,7 @@ private:
 };
 
 /** A device card's face (devices.md "Faces"): a screen beside the knobs showing what the device does. The EQ's response
-    curve with a handle per band you can drag, the compressor's transfer curve and gain reduction, the limiter's gain
+    curve with a handle per band you can drag, the compressor's level over time and what it takes away, the limiter's gain
     reduction over the last few seconds. Drawn in the theme's `screen` material and through the effects aimed at
     screens; it repaints only when what it shows changes. Message thread only. */
 class DeviceFace : public juce::Component,
@@ -65,6 +65,8 @@ public:
     void pickHandle (int);
     std::function<void()> onPick;   // another one was picked
 
+    /** From `low` at one end to `high` at the other, evenly. */
+    static Axis scale (const te::AutomatableParameter::Ptr&, float low, float high);
     /** 20 Hz to 20 kHz. */
     static Axis hertz (const te::AutomatableParameter::Ptr&);
 
@@ -79,7 +81,7 @@ protected:
     juce::Rectangle<float> screenArea() const;
     /** The part of it that values are placed on: clear of the edges where there are handles, so they stay whole. */
     juce::Rectangle<float> plotArea() const;
-    std::vector<Handle> handles;   // set once, by the picture that has them
+    std::vector<Handle> handles;   // set by the picture that has them; the same ones for as long as it's there
     void paintHandles (juce::Graphics&, juce::Colour ink) const;
 
     /** `at`: 0..1 across and up, off any handle. */

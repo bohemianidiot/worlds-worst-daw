@@ -133,6 +133,9 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - A device's picture can be dragged: hold the mouse over it to see what it turns.
 - The EQ is worked on its picture: drag a dot across to choose which sounds and up or down for how much, turn the wheel over it to make it narrower or wider, double-click to switch it on or off. The buttons under it, drawn as what each band does, pick one, and its exact numbers are beside them. Make the panel taller and every band's numbers show at once. Behind the curve is the sound going through; Output, at the end, evens out how loud it is.
 - Controls look like what they do: a dial for an amount, a switch for on or off, small pictures for waves and filter types, - and + for whole steps (or drag the number up and down), and a fader beside a meter for a level.
+- The Compressor's picture is the sound over the last few seconds: the bright part is what it takes away. Drag the line across it for Threshold.
+- On the Delay's picture, drag the first repeat sideways for the time and up for how loud, and the second repeat for how long they go on. The Filter, Tremolo and Synth have dots to drag too.
+- Chord shows a small keyboard with the notes it plays; the key you press has a ring. Click other keys to build a chord of your own.
 - Pull the Devices panel tall and the pictures move above the knobs.
 - Click a group's name on a device, like More, to fold or unfold its knobs. More holds the deeper controls, and each does nothing until you turn it.
 - Presets, beside a device's name, sets all its knobs at once to a ready-made sound. "Save as preset..." there keeps your own. To save a whole track's devices, right-click the track and choose "Save devices as preset...".
