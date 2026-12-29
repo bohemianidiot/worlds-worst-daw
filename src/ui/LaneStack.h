@@ -69,7 +69,7 @@ public:
 
     /** How tall the stack is in a panel this tall: every lane, up to half the panel (at least one lane), scrolling beyond
         that, and its bottom row. */
-    int heightFor (int panelHeight) const;
+    int heightFor (int panelHeight, bool allFolded) const;
     /** The headers' width at which every lane's whole title shows. */
     int fittingHeaderWidth() const;
 

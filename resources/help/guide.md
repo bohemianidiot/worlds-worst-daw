@@ -54,6 +54,8 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - After recording several takes, use the take lanes to pick the best parts. To keep different versions of a pattern in one clip, use its variations. To try parts against each other live, put them in the Session grid.
 - {track.freeze} turns a track into plain audio to save the computer work; choose it again to get everything back. A frozen track also plays on a computer that doesn't have its plugins. {track.bounce} makes an audio copy on a new track. Nothing new goes on a frozen track until you bring it back.
 - Drag a clip to move it, or drag its edges to trim it. {alt}-drag ignores the grid.
+- Sections, markers and tempo changes each get a row over the bar numbers once there is one. Right-click the bar numbers to add the first.
+- In a small panel, Properties, lanes and tools fold so the clips or notes keep most of it. Open one and it stays open.
 - Properties, folded down the side at first ({view.properties} opens it), has the exact numbers for what's selected: a clip's start, length, repeat, level, pitch and fades, or a track's name, colour, input and output. With several selected, a typed value goes to all of them and a drag moves each by the same amount. Its Settings tab has the grid, the tempo at the playhead, what shows over the bar numbers, how tall the tracks are and whether the view follows the playhead.
 - {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. Copies and moves take the track's automation along; Settings, *Automation follows clips*, turns that off for clips. A selected stretch of time always takes it.
 - With a stretch of time selected, {time.insert} puts that much empty time in and {time.delete} takes it out of the whole song: everything after moves, on every track.
@@ -221,7 +223,7 @@ One strip per track, and Main (everything together) on the right.
 ## 5. Arrange it
 1. In the Arrangement, drag the right edge of the beat clip to repeat it for more bars.
 2. Select your other clips and use {edit.duplicate} to copy them along the song. Leave some parts out at the start so the song builds.
-3. Right-click the ruler's Sections row to mark Intro, Verse and Chorus. Drag a section to reorder the song, or hold Alt to copy it. Ctrl- or Shift-click selects several, to move, copy or delete together; Shift+, and Shift+. step between sections. "Moving a section moves its music" (right-click a section) switches that off, to move only the label. Click a tempo or metre tag to select it: Delete removes it, F2 edits it. Settings sets a new section's length, and can number new sections and ask their names. A selected section or marker shows its name, colour and place in Properties (P).
+3. Right-click the bar numbers and choose Add section here to mark Intro, Verse and Chorus. Drag a section to reorder the song, or hold Alt to copy it. Ctrl- or Shift-click selects several, to move, copy or delete together; Shift+, and Shift+. step between sections. "Moving a section moves its music" (right-click a section) switches that off, to move only the label. Click a tempo or metre tag to select it: Delete removes it, F2 edits it. Settings sets a new section's length, and can number new sections and ask their names. A selected section or marker shows its name, colour and place in Properties (P).
 
 ## 6. Add effects
 1. Click a track, then the Devices tab at the bottom.

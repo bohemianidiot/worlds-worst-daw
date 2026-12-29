@@ -34,6 +34,8 @@ public:
 
     /** The rows shown, each size.rulerRow tall. */
     int preferredHeight() const;
+    /** Adding the first of each to its row at a time, and which rows show: the bar numbers' menu, where an empty row is folded. */
+    void addRowItems (juce::PopupMenu&, te::TimePosition);
 
     /** Add tempo change / Add time-signature change at `time`: the change, then its field or list. The change and the
         value picked are one undo step; Esc, clicking away or closing the list takes the change away again. */
@@ -71,6 +73,10 @@ private:
     View view;
 
     std::optional<RulerRow> rowAt (juce::Point<int>) const;   // none in the corner
+    void reveal (RulerRow);   // it has something new: shown, if it was hidden
+    void addSectionItem (juce::PopupMenu&, te::TimePosition);
+    void addMarkerItem (juce::PopupMenu&, te::TimePosition);
+    void addTempoItems (juce::PopupMenu&, te::TimePosition);
     juce::Rectangle<int> rowArea (RulerRow) const;   // the row right of the corner; empty if hidden
     int left() const;                                 // where time starts: the track headers' width
     /** While recording, nothing that moves time under the clips (tempo, signatures, section moves); names, colours,

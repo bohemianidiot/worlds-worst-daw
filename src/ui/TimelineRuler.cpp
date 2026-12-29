@@ -609,15 +609,22 @@ bool TimelineRuler::addSectionAt (std::optional<te::TimePosition> time, std::opt
     selection.selectTimelineItem (section);
     if (numbered)
     {
-        showRow (edit, RulerRow::sections, true);
+        reveal (RulerRow::sections);
         rename (*section);
     }
     return true;
 }
 
+void TimelineRuler::reveal (RulerRow row)
+{
+    showRow (edit, row, true);
+    if (auto* parent = getParentComponent())   // its row now, not at the next look at the song: a field opens in it
+        parent->resized();
+}
+
 void TimelineRuler::setRowShown (RulerRow row, bool shown)
 {
-    showRow (edit, row, shown);
+    showRow (edit, row, shown, true);
     if (! shown && (rowOf (selection.getTimelineItem()) == row || (row == RulerRow::tempo && selection.getTempoMark())))
         selection.selectTimelineItem (nullptr);   // nothing selected that can't be seen
 }
@@ -655,6 +662,36 @@ void TimelineRuler::showRowsMenu (juce::PopupMenu& menu)
         actions.addTo (menu, namesOf (row).toggle, &arrangement);
 }
 
+void TimelineRuler::addMarkerItem (juce::PopupMenu& menu, te::TimePosition time)
+{
+    addHere (menu, "Add marker here", "marker.add", [this, at = view.snapped (time)]
+    {
+        edit.getUndoManager().beginNewTransaction();
+        selection.selectTimelineItem (addMarker (edit, at));
+        reveal (RulerRow::markers);
+    });
+}
+
+void TimelineRuler::addTempoItems (juce::PopupMenu& menu, te::TimePosition time)
+{
+    addHere (menu, "Add tempo change here", "tempo.addChange", [this, time] { addTempo (time); });
+    addHere (menu, "Add time-signature change here", "tempo.addSignatureChange", [this, time] { addSignature (time); });
+}
+
+void TimelineRuler::addSectionItem (juce::PopupMenu& menu, te::TimePosition time)
+{
+    addHere (menu, "Add section here", "section.add", [this, time] { addSectionAt (time); });
+}
+
+void TimelineRuler::addRowItems (juce::PopupMenu& menu, te::TimePosition time)
+{
+    addSectionItem (menu, time);
+    addMarkerItem (menu, time);
+    if (! recording())
+        addTempoItems (menu, time);
+    showRowsMenu (menu);
+}
+
 void TimelineRuler::showTempoMenu (const juce::MouseEvent& e)
 {
     juce::PopupMenu menu;
@@ -684,10 +721,7 @@ void TimelineRuler::showTempoMenu (const juce::MouseEvent& e)
         });
     }
     else
-    {
-        addHere (menu, "Add tempo change here", "tempo.addChange", [this, time] { addTempo (time); });
-        addHere (menu, "Add time-signature change here", "tempo.addSignatureChange", [this, time] { addSignature (time); });
-    }
+        addTempoItems (menu, time);
     showRowsMenu (menu);
     styleMenu::show (menu);
 }
@@ -703,14 +737,7 @@ void TimelineRuler::showMarkerMenu (const juce::MouseEvent& e)
         actions.addTo (menu, "edit.delete", &arrangement, "Delete marker");
     }
     else
-    {
-        const auto time = view.snapped (te::TimePosition::fromSeconds (std::max (0.0, view.xToTime ((float) e.x))));
-        addHere (menu, "Add marker here", "marker.add", [this, time]
-        {
-            edit.getUndoManager().beginNewTransaction();
-            selection.selectTimelineItem (addMarker (edit, time));
-        });
-    }
+        addMarkerItem (menu, timeAt (e.x));
     showRowsMenu (menu);
     styleMenu::show (menu);
 }
@@ -753,10 +780,7 @@ void TimelineRuler::showSectionMenu (const juce::MouseEvent& e)
         actions.addTo (menu, "section.movesMusic", &arrangement);
     }
     else
-    {
-        const auto time = timeAt (e.x);
-        addHere (menu, "Add section here", "section.add", [this, time] { addSectionAt (time); });
-    }
+        addSectionItem (menu, timeAt (e.x));
     showRowsMenu (menu);
     styleMenu::show (menu);
 }
@@ -834,6 +858,7 @@ void TimelineRuler::addTempo (te::TimePosition time)
     edit.getUndoManager().beginNewTransaction();
     const auto before = edit.tempoSequence.getNumTempos();
     const auto start = addTempoChange (edit, time).getStartTime();
+    reveal (RulerRow::tempo);
     editTempo (start, edit.tempoSequence.getNumTempos() > before);   // one already there is edited, never removed
 }
 
@@ -844,6 +869,7 @@ void TimelineRuler::addSignature (te::TimePosition time)
     edit.getUndoManager().beginNewTransaction();
     const auto before = edit.tempoSequence.getNumTimeSigs();
     const auto start = addSignatureChange (edit, time).getPosition().getStart();
+    reveal (RulerRow::tempo);
     editSignature (start, edit.tempoSequence.getNumTimeSigs() > before);
 }
 

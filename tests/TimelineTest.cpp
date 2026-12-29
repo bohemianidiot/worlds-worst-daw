@@ -375,6 +375,32 @@ public:
             expectWithinAbsoluteError (b->getPosition().getStart().inSeconds(), 4.0, 1e-6);
         }
 
+        beginTest ("The ruler's rows: an empty one is folded until it has something, or is opened by hand; a hidden one stays hidden");
+        {
+            auto edit = newSong (t.engine);
+            const auto shown = [&edit]
+            {
+                juce::String text;
+                for (auto row : wwd::rulerRows)
+                    text += wwd::showsRow (*edit, row) ? "1" : "0";
+                return text;
+            };
+            expectEquals (shown(), juce::String ("000"), "a new song");
+            wwd::addMarker (*edit, at (1.0));
+            wwd::addTempoChange (*edit, at (4.0)).setBpm (90.0);
+            expectEquals (shown(), juce::String ("011"));
+            wwd::showRow (*edit, wwd::RulerRow::sections, true);
+            expectEquals (shown(), juce::String ("011"), "not hidden, but empty");
+            wwd::showRow (*edit, wwd::RulerRow::sections, true, true);
+            expectEquals (shown(), juce::String ("111"), "opened by hand");
+            wwd::showRow (*edit, wwd::RulerRow::sections, false);
+            wwd::addSection (*edit, at (0.0), 2);
+            expectEquals (shown(), juce::String ("011"), "hidden");
+            wwd::showRow (*edit, wwd::RulerRow::sections, true);
+            wwd::removeTempoChange (wwd::tempoChangeAt (*edit, at (4.0)));
+            expectEquals (shown(), juce::String ("110"));
+        }
+
         beginTest ("Takes and a frozen track's clips follow the tempo, and move, split and copy with sections");
         {
             // At 120 BPM: a 2-bar section at 0 s and one at 4 s. A MIDI clip across the edge, kept as a take; the same under a freeze.

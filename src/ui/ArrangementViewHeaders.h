@@ -462,9 +462,15 @@ public:
     te::Track& getTrack() { return *track; }
     te::AutomatableParameter& getParameter() { return *param; }
 
+    /** The control's name, and whose it is while Main's lanes scroll under the last track. */
+    void showName()
+    {
+        name.setButtonText ((track->isMasterTrack() && view.pinnedTop > view.tracksBottom && view.isMainPinned() ? "Main " : "") + laneName (*param));
+    }
+
     void refresh()
     {
-        name.setButtonText (laneName (*param));
+        showName();
         on.setToggleState (isLaneOn (*param), juce::dontSendNotification);
         on.setEnabled (param->hasAutomationPoints());   // On/off belongs to the points; an empty lane has none
         add.setEnabled (shownLanes (*track).size() < automatableParameters (*track).size());

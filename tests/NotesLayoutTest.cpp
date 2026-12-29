@@ -47,7 +47,7 @@ struct StackPanel final : juce::Component, wwd::ActionScope
     void layOut()
     {
         auto area = getLocalBounds();
-        stack->setBounds (area.removeFromBottom (stack->heightFor (getHeight())), 100, false);
+        stack->setBounds (area.removeFromBottom (stack->heightFor (getHeight(), folded)), 100, false);
     }
 
     /** A drag from one place to another as the mouse does it: the component there, or the panel (its edges). */
@@ -103,6 +103,31 @@ public:
             l.dock (Part::properties, DockSide::left);
             l.dock (Part::tools, DockSide::right);
             expect (l.lanes == DockSide::top && l.properties == DockSide::left && l.tools == DockSide::right);
+        }
+
+        beginTest ("The room rule: Properties fold, then the lanes, then the tools, until the notes have 60%; what's opened by hand stays, and it all comes back");
+        {
+            const auto shown = [] (const NotesLayout& l, juce::Rectangle<int> panel)
+            {
+                const auto now = l.withRoom (panel, [panel] (const NotesLayout& n)
+                {
+                    const auto a = n.areas (panel, n.toolsFolded ? 8 : 36, n.propertiesFolded ? 30 : 260);
+                    return n.body (a.edit, n.lanesFolded ? 30 : 120).notes;
+                });
+                return juce::String (now.propertiesFolded ? "P" : "") + (now.lanesFolded ? "L" : "") + (now.toolsFolded ? "T" : "");
+            };
+            NotesLayout l;
+            expectEquals (shown (l, { 1600, 1000 }), juce::String());
+            expectEquals (shown (l, { 1000, 500 }), juce::String ("P"));
+            expectEquals (shown (l, { 1000, 300 }), juce::String ("PL"));
+            expectEquals (shown (l, { 1000, 120 }), juce::String ("PLT"));
+            l.fold (Part::properties, false);
+            expectEquals (shown (l, { 1000, 300 }), juce::String ("LT"), "kept, so the rest makes the room");
+            expect (NotesLayout::fromString (l.toString()) == l, "kept with the workspace");
+            l.fold (Part::properties, true);
+            expectEquals (shown (l, { 1600, 1000 }), juce::String ("P"), "folded by hand stays folded");
+            l.propertiesShown = false;
+            expect (! l.withRoom ({ 1000, 300 }, [] (const NotesLayout&) { return juce::Rectangle<int>(); }).propertiesShown);
         }
 
         beginTest ("The parts fill the panel without overlapping, on every side");
@@ -199,7 +224,7 @@ public:
             p.stack->selectLane (velocity);
             p.stack->deleteSelected();
             expect (p.stack->kinds().isEmpty(), "Velocity hides like the others");
-            expect (p.stack->heightFor (600) > 0, "the row that adds lanes stays");
+            expect (p.stack->heightFor (600, p.folded) > 0, "the row that adds lanes stays");
             p.stack->setShown ({ mod, velocity, bend });
             StackPanel again (*clip);
             expect (again.stack->kinds() == juce::Array<int> { mod, velocity, bend });
@@ -263,10 +288,10 @@ public:
                 expectEquals (p.stack->heightOfKind (kind), usual + 20);
             p.stack->setAllHeights (0);
             expectEquals (p.stack->heightOfKind (mod), usual);
-            const auto open = p.stack->heightFor (2000);
+            const auto open = p.stack->heightFor (2000, p.folded);
             p.setSize (800, 2000);
             p.stack->setFolded (p.folded = true);
-            expect (p.stack->heightFor (2000) < open);
+            expect (p.stack->heightFor (2000, p.folded) < open);
             p.stack->setHeightOfKind (mod, usual + 10);
             expect (! p.folded, "sizing a lane opens the stack");
             expectEquals (p.stack->heightOfKind (mod), usual + 10);

@@ -126,13 +126,14 @@ void loopSections (const std::vector<te::ArrangerClip*>&);
 std::optional<int> paletteColour (const te::Clip&);
 void setPaletteColour (te::Clip&, std::optional<int>);
 
-/** The ruler's rows over the bar numbers (timeline.md "The ruler's rows"), top to bottom, and which show. Saved with the
-    song as our property `rulerRows` on the Edit (not undoable, like the grid); a song without it shows them all. */
+/** The ruler's rows over the bar numbers (timeline.md "The ruler's rows"), top to bottom, and which show: those
+    with something in them, unless hidden, and an empty one that was opened by hand. Saved with the song as our property
+    `rulerRows` on the Edit (not undoable, like the grid). */
 enum class RulerRow { sections, markers, tempo };
 constexpr RulerRow rulerRows[] { RulerRow::sections, RulerRow::markers, RulerRow::tempo };
-bool showsRow (const te::Edit&, RulerRow);
+bool showsRow (te::Edit&, RulerRow);
 std::optional<RulerRow> rowOf (const te::Clip*);   // a marker's or a section's row; none for anything else
-void showRow (te::Edit&, RulerRow, bool shown);
+void showRow (te::Edit&, RulerRow, bool shown, bool evenEmpty = false);   // evenEmpty: opened by hand
 
 /** Whether Main's row stays at the bottom of the arrangement while the tracks scroll (automation.md); saved with the song
     as our property `mainScrolls` (not undoable, like the ruler's rows). It does unless turned off. */

@@ -192,7 +192,8 @@ public:
     std::function<void (const juce::MouseEvent&)> onGripDrag;
     std::function<void()> onGripDrop;
     /** The width it takes in a window `available` wide: folded, the strip; else its width, from the theme's least to half. */
-    int widthIn (int available) const;
+    int widthIn (int available) const { return widthIn (available, place.folded); }
+    int widthIn (int available, bool folded) const;
     /** Gives the keys to its first row (unfolding it). Tab, Up and Down go from row to row, Left and Right change a value,
         Enter types, opens or presses it, Esc gives the keys back to the window. A click never takes them. */
     void takeKeys();

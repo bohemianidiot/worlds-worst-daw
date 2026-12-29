@@ -1588,10 +1588,10 @@ Portal::Areas Portal::areas() const
     return a;
 }
 
-int Portal::widthIn (int available) const
+int Portal::widthIn (int available, bool folded) const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    if (place.folded)
+    if (folded)
         return t.size.portalHeader;
     const auto most = std::max (minWidth(), available / 2);
     return juce::jlimit (minWidth(), most, place.width > 0 ? place.width : t.size.portal);

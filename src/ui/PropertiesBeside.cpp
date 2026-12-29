@@ -38,7 +38,8 @@ void PropertiesBeside::makeProperties (juce::Component& content, PortalDescripti
     {
         const auto place = portal->getPlace();
         layout.properties = place.left ? DockSide::left : DockSide::right;
-        layout.propertiesFolded = place.folded;
+        if (place.folded != now.propertiesFolded || place.width != layout.propertiesWidth)
+            layout.fold (NotesLayout::Part::properties, place.folded);
         layout.propertiesWidth = place.width;
         placed (true);
     };
@@ -64,7 +65,8 @@ void PropertiesBeside::makeProperties (juce::Component& content, PortalDescripti
         }
     };
     dock.setVisible (false);
-    portal->setPlace ({ false, folded, 0 });
+    now = layout;
+    place();
     shown = std::make_unique<Shown> (*this);
     scope->handle ("view.properties", [this] { showProperties (! propertiesShown()); }, [this] { return hasSubject(); }, [this] { return propertiesShown(); });
     scope->handle ("notes.focusProperties", [this] { showProperties (true); portal->takeKeys(); }, [this] { return hasSubject(); });
@@ -74,8 +76,13 @@ void PropertiesBeside::showProperties (bool show)
 {
     layout.propertiesShown = show;
     if (show)
-        layout.propertiesFolded = false;
+        layout.fold (NotesLayout::Part::properties, false);
     placed (true);
+}
+
+void PropertiesBeside::place()
+{
+    portal->setPlace ({ now.properties == DockSide::left, now.propertiesFolded, now.propertiesWidth });
 }
 
 void PropertiesBeside::setInnerLayout (const juce::String& text)
@@ -87,7 +94,8 @@ void PropertiesBeside::setInnerLayout (const juce::String& text)
 
 void PropertiesBeside::placed (bool byUser)
 {
-    portal->setPlace ({ layout.properties == DockSide::left, layout.propertiesFolded, layout.propertiesWidth });
+    now = layout;
+    place();
     if (auto* panel = self->findParentComponentOfClass<Panel>())
     {
         panel->resized();
@@ -126,6 +134,11 @@ juce::Rectangle<int> PropertiesBeside::layOutProperties (juce::Component& panel,
     }
     dock.setBounds (area);
     const auto show = layout.propertiesShown && hasSubject() && ! collapsed;
+    if (! area.isEmpty())   // the room rule: they fold in a narrow panel
+    {
+        now = layout.withRoom (area, [&] (const NotesLayout& l) { return show ? area.withTrimmedRight (portal->widthIn (area.getWidth(), l.propertiesFolded)) : area; });
+        place();
+    }
     if (show)
     {
         const auto width = portal->widthIn (area.getWidth());

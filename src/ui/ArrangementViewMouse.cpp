@@ -37,9 +37,17 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     auto& transport = edit.getTransport();
 
     // Right-click on the ruler or empty lane space: the grid menu, where the grid is (editing.md, 9.0).
-    const auto showGridHere = [this]
+    const auto showGridHere = [this, &e]
     {
-        auto menu = gridMenu (edit);
+        juce::PopupMenu menu;
+        if (rulerArea().contains (e.getPosition()))   // an empty row is folded into the bar numbers: this adds its first
+        {
+            timeline.addRowItems (menu, te::TimePosition::fromSeconds (std::max (0.0, xToTime ((float) e.x))));
+            menu.addSeparator();
+            menu.addSubMenu ("Grid", gridMenu (edit));
+        }
+        else
+            menu = gridMenu (edit);
         menu.addSeparator();
         for (const auto* id : { "time.insert", "time.delete" })
             actions.addTo (menu, id, this);

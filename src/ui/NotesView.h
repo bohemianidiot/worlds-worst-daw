@@ -94,7 +94,7 @@ public:
     /** The Properties panel down its side (properties-portal.md): shown or hidden (P, the header's button, which shows
         while a clip is open). */
     bool hasProperties() const override { return source != nullptr; }
-    bool propertiesShown() const override { return layout.propertiesShown; }
+    bool propertiesShown() const override { return now.propertiesShown && ! now.propertiesFolded; }
     void showProperties (bool) override;
     /** Where the tool row, the lanes and Properties sit inside the panel, kept with the workspace. */
     juce::String innerLayout() const override { return layout.toString(); }
@@ -285,6 +285,9 @@ private:
     /** Everything that shares the ruler's time: the ruler, the notes and the lanes. */
     juce::Rectangle<int> timeArea() const    { return areas.edit.withLeft (areas.ruler.getX()); }
     NotesLayout layout;
+    NotesLayout now;   // `layout` in the room there is (NotesLayout::withRoom)
+    void showNow();    // folds the parts as `now` has them
+    bool shownToolsFolded = false;
     InnerDock dock;
     /** The user moved, sized or folded a part: laid out again and kept with the workspace. */
     void changeLayout (const std::function<void (NotesLayout&)>&);

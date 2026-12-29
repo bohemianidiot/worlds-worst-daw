@@ -295,9 +295,27 @@ void removeSignatureChange (te::TimeSigSetting& change)
 }
 
 //==============================================================================
-bool showsRow (const te::Edit& edit, RulerRow row)
+namespace
 {
-    return ! juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false).contains (nameOf (row));
+/** In the song's list: a row that's hidden, by its name, or one kept open though it's empty. */
+juce::String keptName (RulerRow row) { return "+" + juce::String (nameOf (row)); }
+
+bool isEmptyRow (te::Edit& edit, RulerRow row)
+{
+    switch (row)
+    {
+        case RulerRow::sections: return sections (edit).empty();
+        case RulerRow::markers:  return markers (edit).empty();
+        case RulerRow::tempo:    return edit.tempoSequence.getNumTempos() < 2 && edit.tempoSequence.getNumTimeSigs() < 2;   // the transport has the first
+    }
+    return false;
+}
+} // namespace
+
+bool showsRow (te::Edit& edit, RulerRow row)
+{
+    const auto list = juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false);
+    return ! list.contains (nameOf (row)) && (list.contains (keptName (row)) || ! isEmptyRow (edit, row));
 }
 
 std::optional<RulerRow> rowOf (const te::Clip* item)
@@ -309,13 +327,16 @@ std::optional<RulerRow> rowOf (const te::Clip* item)
     return std::nullopt;
 }
 
-void showRow (te::Edit& edit, RulerRow row, bool shown)
+void showRow (te::Edit& edit, RulerRow row, bool shown, bool evenEmpty)
 {
     const auto before = edit.state[rulerRowsID];
     auto hidden = juce::StringArray::fromTokens (edit.state[rulerRowsID].toString(), false);
     hidden.removeString (nameOf (row));
+    hidden.removeString (keptName (row));
     if (! shown)
         hidden.add (nameOf (row));
+    else if (evenEmpty && isEmptyRow (edit, row))
+        hidden.add (keptName (row));
     if (hidden.isEmpty())
         edit.state.removeProperty (rulerRowsID, nullptr);
     else

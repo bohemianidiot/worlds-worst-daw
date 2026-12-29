@@ -335,8 +335,7 @@ void LaneStack::setHeightOfKind (int kind, int height)
 {
     folded.erase (kind);   // sized by hand: open
     heights[kind] = juce::jlimit (minHeight(), maxHeight(), height);
-    if (allFolded)
-        host.setFolded (false);
+    host.setFolded (false);   // by hand: they stay open in a small panel
     clampScroll();
     headers->resized();
     host.relayout();
@@ -347,7 +346,7 @@ void LaneStack::setAllHeights (int h)
     heights.clear();
     folded.clear();
     allHeights = h > 0 ? juce::jlimit (minHeight(), maxHeight(), h) : 0;
-    if (allFolded)
+    if (h > 0 || allFolded)
         host.setFolded (false);
     clampScroll();
     headers->resized();
@@ -373,6 +372,8 @@ void LaneStack::toggleFold (int kind)
     }
     else if (folded.erase (kind) == 0)
         folded.insert (kind);
+    else
+        host.setFolded (false);
     clampScroll();
     headers->resized();
     host.relayout();
@@ -486,14 +487,16 @@ int LaneStack::laneTop (int index) const
     return top;
 }
 
-int LaneStack::heightFor (int panelHeight) const
+int LaneStack::heightFor (int panelHeight, bool foldedAll) const
 {
     if (clip == nullptr)
         return 0;
     const auto row = ThemeLookAndFeel::theme (panel).size.ruler;
     // Half the panel at most; a short panel still gets a quarter of itself for one lane.
-    const auto one = shown.isEmpty() ? 0 : std::min (laneHeight (0), panelHeight / 4);
-    return row + std::min (totalHeight(), std::max (panelHeight / 2 - row, one));
+    const auto heightOf = [&] (int kind) { return foldedAll || folded.count (kind) > 0 ? minHeight() : heightOfKind (kind); };
+    const auto one = shown.isEmpty() ? 0 : std::min (heightOf (shown[0]), panelHeight / 4);
+    const auto total = std::accumulate (shown.begin(), shown.end(), 0, [&] (int sum, int kind) { return sum + heightOf (kind); });
+    return row + std::min (total, std::max (panelHeight / 2 - row, one));
 }
 
 void LaneStack::setBounds (juce::Rectangle<int> stack, int headerWidth, bool over)

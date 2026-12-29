@@ -201,6 +201,25 @@ private:
             if (at.x > 100)   // in the lanes there's always a track there
                 expect (selection.getTrack() != nullptr, "the track under it instead");
         }
+
+        // Its lanes open: in a small panel they scroll with the tracks, and its own row stays; in a tall one they stay too.
+        wwd::setPinsMain (edit, true);
+        wwd::showLane (*wwd::te::getAudioTracks (edit)[0]->getVolumePlugin()->volParam);
+        wwd::showLane (*wwd::faderOf (main)->volParam);
+        for (const auto height : { 220, 1200 })
+        {
+            view.setSize (900, height);
+            watcher.flush();
+            view.resized();
+            const juce::MouseWheelDetails up { 0.0f, 100.0f, false, false, false };
+            view.mouseWheelMove (mouse (view, { 600.0f, 100.0f }, { 600.0f, 100.0f }, false), up);
+            click ({ 600, height - 15 });
+            expect (selection.isSelected (main), juce::String (height));
+            click ({ 600, height - 75 });
+            expect (selection.isSelected (main) == (height == 1200), "over it: a track in a small panel, " + juce::String (height));
+            const auto shot = view.createComponentSnapshot (view.getLocalBounds());
+            expect (shot.isValid());
+        }
     }
 
     void clipClicks (wwd::test::TestEngine& t)
@@ -477,12 +496,12 @@ private:
 
         // Where the clip is: Range's double-clicks and drags say.
         view.getTools().set (wwd::Tool::range);
-        press ({ 400.0f, 200.0f }, { 500.0f, 200.0f });
+        press ({ 400.0f, 80.0f }, { 500.0f, 80.0f });
         const auto range = selection.getRange();
         const auto pixels = range.has_value() ? 100.0 / range->time.getLength().inSeconds() : 1.0;
         const auto xOf = [&] (double time) { return (float) (400.0 + (time - range->time.getStart().inSeconds()) * pixels); };
         float top = 0.0f, bottom = 0.0f;
-        for (float y = 40.0f; y < 600.0f; y += 2.0f)
+        for (float y = 26.0f; y < 600.0f; y += 2.0f)
         {
             selection.selectClips ({});
             view.getTools().set (wwd::Tool::pointer);

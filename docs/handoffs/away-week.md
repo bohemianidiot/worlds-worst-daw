@@ -33,7 +33,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
-| 10 | One piece of song, and the major windows revisited | Opus | item 1 built 2026-12-29 **except copying devices**; next: that, then item 2 (section 10, "How it went") |
+| 10 | One piece of song, and the major windows revisited | Opus | items 1 and 2 done 2026-12-29; next: item 3, Mixer inserts (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
@@ -265,7 +265,9 @@ Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch
 - **Item 1, all but devices** (29 December): `src/engine/SongPiece.h` is what the clipboard, Duplicate, copied sections and moved clips go through; tracks, from this song or another, go through `addTracks` there. New: automation goes along, *Duplicate track* (with and without clips), *Insert time*, *Delete time*. The rules are in editing.md, "One piece of song". Places are kept in beats now, so a paste at another tempo keeps its bars.
 - **Devices** (29 December): copy, cut, paste and duplicate in the Devices panel, to another track or song too: `SongPiece::copy (track, devices, rack)` and `pasteDevices`. For item 3's drag between strips: `devicesFit` says whether a track takes them.
 - **Not looked at on screen:** the new commands were built and tested in code only; nothing new is drawn, but nobody has pressed them in the running app.
-- **Item 2, the room rule, isn't started.** The chat was full.
+- **Item 2, the room rule** (29 December): `NotesLayout::withRoom` is the rule, with `PropertiesBeside` and the Notes panel on it (properties-portal.md, "Room"); empty ruler rows fold (timeline.md); Main's lanes scroll in a small arrangement (automation.md).
+  - **Measured** at 1,280 by 720 points (150%) in today's *Arrange*, against workspaces.md "Tests". Whole tracks with the editor open, empty rows folded and Main's lanes closed, worked out from the pictures: Graphite 3, Porcelain and Lava 2 (their rounded panels take the rest). Notes: 11 pitches in all three, one row short of an octave. **Still short:** mixer faders about 50 points of 120 (item 3's foldable parts), and *Beatmaking* has room for about 3 rows of 8, by its panel's height (its layout, session 11). The tests that hold these numbers come with session 11's layouts.
+  - **Next: item 3,** Mixer inserts.
 
 ## 11. Workspaces
 Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
@@ -378,3 +380,5 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   4. **A copied track** is called *Vox copy*. Or *Vox 2*?
   5. **To try:** click a device, Ctrl/Cmd+C, select another track, Ctrl/Cmd+V.
   6. **A copy on the same track shares its LFO or macro** with the first. Or should it get one of its own?
+  7. **In a small panel** Properties, lanes and the tool row fold so the notes keep 60% of it, and in the smallest the tools are only a grip. Tools before lanes, or never?
+  8. **Main's lanes** scroll with the tracks when the arrangement is small, just over Main, named *Main Volume*. Or hidden till there's room?

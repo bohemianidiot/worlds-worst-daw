@@ -43,6 +43,7 @@ Research 2026-12-15 (searches listed under Sources; behaviour only, CLAUDE.md "L
 ### The ruler's rows
 - The ruler over the arrangement grows from one row to four (DRAFT order, top to bottom): **Sections**, **Markers**, **Tempo**, then the bar numbers (where the loop band and the playhead clicks already live). Each new row is `size.rulerRow` tall (DRAFT 18 px). The corner above the track headers names each row in faint text, beside the grid button.
 - **Which rows show** is yours: right-click the corner or any of the three rows ▸ *Show sections*, *Show markers*, *Show tempo* (actions, below). Hidden rows take no space. Saved with the song, like the grid (not undo steps).
+- **An empty row is folded into the bar numbers** (22.4, DRAFT): a row shows once it has something, and folds again when the last goes; Tempo's has something from the first change after bar 1, whose own values are in the transport. **Right-click the bar numbers** to add the first: *Add section here*, *Add marker here*, *Add tempo change here*, *Add time-signature change here*, the three *Show …* toggles, and *Grid ▸*. Turning a toggle on keeps that row open though it's empty; off hides it whatever it has.
 - **Pointers and "here":** flags and tags show the pointing hand. The rows' *Add … here* items name the key of the action that does the same at the playhead (M for a marker).
 - The bar numbers follow time-signature changes (bar 10 starts where the bars before it say), and so do the grid lines and snapping (below).
 

@@ -999,8 +999,6 @@ private:
             a.handle (id, [this, edit, playhead, add = add]
             {
                 dockHost.showPanel ("arrangement");
-                wwd::showRow (edit(), wwd::RulerRow::tempo, true);
-                session->arrangement.resized();
                 (session->arrangement.getTimeline().*add) (playhead());
             }, [this, edit] { return session != nullptr && ! wwd::isAnythingRecording (edit()); });
         // Markers (timeline.md "Markers"): added at the playhead, on the grid unless playing; jumps go through the transport, so
@@ -1019,8 +1017,6 @@ private:
         });
         a.handle ("section.add", [this, edit, playhead]
         {
-            wwd::showRow (edit(), wwd::RulerRow::sections, true);
-            session->arrangement.resized();
             if (! session->arrangement.getTimeline().addSectionAt (playhead()))
                 statusBar.showNotice ("There's a section at the playhead already.");
         });

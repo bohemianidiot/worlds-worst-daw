@@ -65,7 +65,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, Too
              { "velocity", "notes.adjustVelocity" }, { "length", "notes.adjustLength" }, { "transpose", "notes.adjustTranspose" },
              { "reverse", "notes.adjustReverse" }, { "mirror", "notes.adjustMirror" } })
         handle (id, [this, tab = juce::String (tab)] { openAdjustment (tab); }, hasSource);
-    handle ("view.properties", [this] { showProperties (! layout.propertiesShown); }, hasSource, [this] { return layout.propertiesShown; });
+    handle ("view.properties", [this] { showProperties (! propertiesShown()); }, hasSource, [this] { return propertiesShown(); });
     handle ("notes.resetInnerLayout", [this] { changeLayout ([] (NotesLayout& l) { l = {}; }); }, hasSource);
     handle ("notes.focusProperties", [this] { showProperties (true); portal->takeKeys(); }, hasSource);
     handle ("notes.settings", [this] { showProperties (true); portal->showSettings(); }, hasSource);
@@ -167,7 +167,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, Too
         portal->refresh();
     };
     host.relayout = [this] { resized(); repaint(); };
-    host.setFolded = [this] (bool folded) { changeLayout ([folded] (NotesLayout& l) { l.lanesFolded = folded; }); };
+    host.setFolded = [this] (bool folded) { changeLayout ([folded] (NotesLayout& l) { l.fold (NotesLayout::Part::lanes, folded); }); };
     host.setHeaderWidth = [this] (int width)
     {
         // Kept as it shows, so a drag back from past the limit moves it at once.
@@ -237,10 +237,11 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, Too
     }
     portal->onPlaceChanged = [this]
     {
-        changeLayout ([place = portal->getPlace()] (NotesLayout& l)
+        changeLayout ([place = portal->getPlace(), wasFolded = now.propertiesFolded] (NotesLayout& l)
         {
             l.properties = place.left ? DockSide::left : DockSide::right;
-            l.propertiesFolded = place.folded;
+            if (place.folded != wasFolded || place.width != l.propertiesWidth)
+                l.fold (NotesLayout::Part::properties, place.folded);
             l.propertiesWidth = place.width;
         });
     };
@@ -421,7 +422,7 @@ NotesView::Areas NotesView::areasFor (const NotesLayout& l) const
     Areas a;
     if (source == nullptr)
         return a;
-    const auto outer = l.areas (getLocalBounds(), l.toolsFolded ? t.space.m : t.size.notesToolbar, portal->widthIn (getWidth()));
+    const auto outer = l.areas (getLocalBounds(), l.toolsFolded ? t.space.m : t.size.notesToolbar, portal->widthIn (getWidth(), l.propertiesFolded));
     a.tools = outer.tools;
     a.properties = outer.properties;
     a.edit = outer.edit;
@@ -432,7 +433,7 @@ NotesView::Areas NotesView::areasFor (const NotesLayout& l) const
     auto under = a.edit;
     a.ruler = under.removeFromTop (t.size.ruler);
     a.corner = a.ruler.removeFromLeft (column);
-    const auto body = l.body (under, laneStack->heightFor (getHeight()));
+    const auto body = l.body (under, laneStack->heightFor (getHeight(), l.lanesFolded));
     a.lanes = body.lanes;
     a.grid = body.notes;
     a.keys = a.grid.removeFromLeft (column);
@@ -460,10 +461,20 @@ void NotesView::changeLayout (const std::function<void (NotesLayout&)>& change)
         onInnerLayoutChanged();
 }
 
+void NotesView::showNow()
+{
+    const auto foldedTools = std::exchange (shownToolsFolded, now.toolsFolded) != now.toolsFolded;
+    portal->setPlace ({ now.properties == DockSide::left, now.propertiesFolded, now.propertiesWidth });
+    laneStack->setFolded (now.lanesFolded);
+    if (foldedTools)
+    {
+        toolStrip->resized();
+        toolStrip->repaint();
+    }
+}
+
 void NotesView::applyLayout()
 {
-    portal->setPlace ({ layout.properties == DockSide::left, layout.propertiesFolded, layout.propertiesWidth });
-    laneStack->setFolded (layout.lanesFolded);
     portal->setVisible (source != nullptr && layout.propertiesShown);
     resized();
     toolStrip->resized();   // its side or fold may change without its size
@@ -483,7 +494,7 @@ void NotesView::dragPart (NotesLayout::Part part, const juce::MouseEvent& e)
         {
             if (! NotesLayout::canTake (part, side))
                 continue;
-            auto there = layout;
+            auto there = now;
             there.dock (part, side);
             const auto a = areasFor (there);
             if (part == NotesLayout::Part::lanes)
@@ -505,7 +516,12 @@ void NotesView::dropPart (NotesLayout::Part part)
 
 void NotesView::showProperties (bool show)
 {
-    changeLayout ([show] (NotesLayout& l) { l.propertiesShown = show; });
+    changeLayout ([show] (NotesLayout& l)
+    {
+        l.propertiesShown = show;
+        if (show)   // a folded strip too
+            l.fold (NotesLayout::Part::properties, false);
+    });
     actions.onRun();   // menus' ticks
     refresh();
     if (auto* panel = findParentComponentOfClass<Panel>())
@@ -514,7 +530,7 @@ void NotesView::showProperties (bool show)
 
 void NotesView::openAdjustment (const juce::String& tab)
 {
-    if (! layout.propertiesShown)
+    if (! propertiesShown())
         showProperties (true);
     portal->openTab (tab);
 }
@@ -798,7 +814,9 @@ void NotesView::hearKey (int pitch)
 void NotesView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    areas = areasFor (layout);
+    now = layout.withRoom (getLocalBounds(), [this] (const NotesLayout& l) { const auto a = areasFor (l); return a.keys.getUnion (a.grid); });
+    showNow();
+    areas = areasFor (now);
     gridButton.setBounds (areas.corner.reduced (t.space.xxs));
     toolStrip->setBounds (areas.tools);
     portal->setBounds (areas.properties);

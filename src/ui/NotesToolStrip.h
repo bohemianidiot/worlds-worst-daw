@@ -24,7 +24,7 @@ public:
     void resized() override
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto folded = view.layout.toolsFolded, column = isColumn();
+        const auto folded = view.now.toolsFolded, column = isColumn();
         setTooltip (folded ? "The tools, folded: click to open them, or drag them to another side."
                            : "Drag to put the tools along the top or down a side; double-click folds them to this grip.");
         auto area = getLocalBounds().reduced (column ? t.space.xxs : t.space.xs, column ? t.space.xs : t.space.xxs);
@@ -41,7 +41,7 @@ public:
         paintHeader (g, *this, t, getLocalBounds().toFloat(), "arrangement/notes/tools",
                      side == DockSide::left ? Side::right : side == DockSide::right ? Side::left : Side::bottom);
         paintGrip (g, t, grip.toFloat(), t.roles.textFaint);
-        if (view.source != nullptr && ! isColumn() && ! view.layout.toolsFolded)   // what's open, named at the right
+        if (view.source != nullptr && ! isColumn() && ! view.now.toolsFolded)   // what's open, named at the right
         {
             const auto free = getLocalBounds().withLeft (row.getX() + row.end()).reduced (t.space.s, 0);
             g.setColour (t.roles.textMuted);
@@ -58,16 +58,16 @@ public:
     void mouseUp (const juce::MouseEvent& e) override
     {
         view.dropPart (NotesLayout::Part::tools);
-        if (e.mouseWasClicked() && view.layout.toolsFolded)
+        if (e.mouseWasClicked() && view.now.toolsFolded)
         {
             justOpened = true;   // a double-click's second half doesn't fold it again
-            view.changeLayout ([] (NotesLayout& l) { l.toolsFolded = false; });
+            view.changeLayout ([] (NotesLayout& l) { l.fold (NotesLayout::Part::tools, false); });
         }
     }
     void mouseDoubleClick (const juce::MouseEvent&) override
     {
         if (! justOpened)
-            view.changeLayout ([] (NotesLayout& l) { l.toolsFolded = true; });
+            view.changeLayout ([] (NotesLayout& l) { l.fold (NotesLayout::Part::tools, true); });
     }
 
 private:

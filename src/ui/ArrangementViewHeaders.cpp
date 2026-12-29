@@ -56,7 +56,7 @@ void ArrangementView::headerDown (te::Track& track, te::AutomatableParameter* la
     headerDrag = {};
     headerDrag.kind = onRowEdge (track, lane, e.getPosition()) ? HeaderDrag::Kind::height : HeaderDrag::Kind::pressed;
     headerDrag.track = &track;
-    headerDrag.upward = track.isMasterTrack() && isMainPinned();
+    headerDrag.upward = track.isMasterTrack() && pinnedTop == tracksBottom && isMainPinned();
     headerDrag.lane = lane;
     headerDrag.fromY = e.y;
     headerDrag.heightFrom = lane != nullptr ? laneHeightOf (track) : heightOf (track);
@@ -71,7 +71,7 @@ void ArrangementView::headerDragged (const juce::MouseEvent& e)
         if (d.upward)   // Main's, held at the bottom: only as far as keeps it there
         {
             const auto lanes = (int) std::count_if (rows.begin(), rows.end(), [&] (const Row& r) { return r.track == d.track && r.lane != nullptr; });
-            const auto room = lanesArea().getHeight() / 2 - (rowsBottom - tracksBottom);
+            const auto room = (int) ((1.0 - NotesLayout::mainShare) * lanesArea().getHeight()) - (rowsBottom - tracksBottom);
             return setLaneHeight (*d.track, std::min (height, laneHeightOf (*d.track) + room / std::max (1, lanes)));
         }
         if (d.lane != nullptr)

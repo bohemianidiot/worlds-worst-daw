@@ -50,6 +50,31 @@ void NotesLayout::dock (Part part, DockSide side)
         (part == Part::tools ? tools : part == Part::lanes ? lanes : properties) = side;
 }
 
+bool NotesLayout::isFolded (Part part) const
+{
+    return part == Part::tools ? toolsFolded : part == Part::lanes ? lanesFolded : propertiesFolded;
+}
+
+void NotesLayout::fold (Part part, bool folded)
+{
+    (part == Part::tools ? toolsFolded : part == Part::lanes ? lanesFolded : propertiesFolded) = folded;
+    (part == Part::tools ? toolsKept : part == Part::lanes ? lanesKept : propertiesKept) = ! folded;
+}
+
+NotesLayout NotesLayout::withRoom (juce::Rectangle<int> panel, const std::function<juce::Rectangle<int> (const NotesLayout&)>& mainOf) const
+{
+    auto l = *this;
+    const auto areaOf = [] (juce::Rectangle<int> r) { return (double) r.getWidth() * r.getHeight(); };
+    for (const auto& [folded, kept] : { std::pair { &NotesLayout::propertiesFolded, propertiesKept || ! propertiesShown },
+                                        { &NotesLayout::lanesFolded, lanesKept }, { &NotesLayout::toolsFolded, toolsKept } })
+    {
+        if (panel.isEmpty() || areaOf (mainOf (l)) >= mainShare * areaOf (panel))
+            break;
+        l.*folded = l.*folded || ! kept;
+    }
+    return l;
+}
+
 juce::String NotesLayout::toString (const NotesLayout& usual) const
 {
     if (*this == usual)
@@ -60,7 +85,8 @@ juce::String NotesLayout::toString (const NotesLayout& usual) const
         if (sideOf (part) != usual.sideOf (part))
             o->setProperty (key, nameOf (sideOf (part)));
     for (const auto& [key, value] : { std::pair { "toolsFolded", &NotesLayout::toolsFolded }, { "lanesFolded", &NotesLayout::lanesFolded },
-                                      { "propertiesFolded", &NotesLayout::propertiesFolded }, { "propertiesShown", &NotesLayout::propertiesShown } })
+                                      { "propertiesFolded", &NotesLayout::propertiesFolded }, { "propertiesShown", &NotesLayout::propertiesShown },
+                                      { "toolsKept", &NotesLayout::toolsKept }, { "lanesKept", &NotesLayout::lanesKept }, { "propertiesKept", &NotesLayout::propertiesKept } })
         if (this->*value != usual.*value)
             o->setProperty (key, this->*value);
     if (laneHeader > 0)
@@ -80,7 +106,8 @@ NotesLayout NotesLayout::fromString (const juce::String& text, NotesLayout l)
             if (v[key].toString() == name)
                 l.dock (part, side);
     for (const auto& [key, value] : { std::pair { "toolsFolded", &NotesLayout::toolsFolded }, { "lanesFolded", &NotesLayout::lanesFolded },
-                                      { "propertiesFolded", &NotesLayout::propertiesFolded }, { "propertiesShown", &NotesLayout::propertiesShown } })
+                                      { "propertiesFolded", &NotesLayout::propertiesFolded }, { "propertiesShown", &NotesLayout::propertiesShown },
+                                      { "toolsKept", &NotesLayout::toolsKept }, { "lanesKept", &NotesLayout::lanesKept }, { "propertiesKept", &NotesLayout::propertiesKept } })
         l.*value = v.getProperty (key, l.*value);
     l.laneHeader = std::max (0, (int) v["laneHeader"]);
     l.propertiesWidth = std::max (0, (int) v["propertiesWidth"]);

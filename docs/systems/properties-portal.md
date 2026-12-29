@@ -75,6 +75,13 @@ Sources: [Illustrator: Properties panel](https://helpx.adobe.com/illustrator/usi
 - **Right-click** on the grid keeps the actions for the selection (Cut, Copy, Paste, Duplicate, Delete, Quantize, Mute, Glue, the adjustments as *Adjust ▸ Humanize…*, which adds that one if it isn't there and opens it, *Align selection to*) and the one Style item; the settings (grid, scale, quantize amount, input quantize, other clips) leave it for the portal; *Select ▸* holds *Select all*, *Same pitch* and *Invert*; a last item *Notes settings…* opens the Settings tab.
 - **Settings stay put, Tool only adds** (DRAFT rule): nothing moves between tabs as you work. A setting that sometimes matters (Align selection to) lives in Tool, appearing when it applies; it is never *also* in Settings. Two exceptions, on purpose: *Quantize while recording* shows in Tool while recording, and the song's **Grid** is also the button in the corner over the keys and the ruler's right-click, where the hand is while drawing; all three set the one value.
 
+### Room (22.4, DRAFT)
+A panel's main thing gets at least **60%** of its area. While it has less, the panel's extras fold one after another until it does: **Properties** (to their strip), then the **lanes** (to their headers), then the **tool row** (to its grip). With room again they come back by themselves.
+- **What you open by hand stays open,** however small the panel, and so does what you size by dragging; that's kept with the workspace. What you fold by hand stays folded.
+- P, or the header's Properties button, opens folded Properties as it opens hidden ones.
+- One rule for every panel: `NotesLayout::withRoom`, used by the Notes panel and by `PropertiesBeside` (whose panels fold only Properties; a view's own rulers count as its main thing).
+- The arrangement's part of it: its empty rows (timeline.md) and Main's lanes (automation.md).
+
 ### The Notes panel's inner layout
 Four parts of the Notes panel become real, resizable containers inside it (Stephen: "every subdivision of a panel should be a real, resizable container, not a drawn trick"):
 - **The tool row** (the tools only: Pointer, Draw, Split, Erase; the options bar, its divider, Groove and Other clips go into the portal). A grip at its start; no title (it's obvious). Docks **along the top** (default, a row), **down the left of the keys** or **along the right beside the portal** (a column; buttons stack, icons only, names in tooltips).

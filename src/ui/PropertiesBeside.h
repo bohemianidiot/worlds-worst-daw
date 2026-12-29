@@ -25,7 +25,7 @@ public:
 
     bool hasProperties() const override { return true; }
     /** Open: a folded strip isn't, so P and the button open that too. */
-    bool propertiesShown() const override { return layout.propertiesShown && ! layout.propertiesFolded; }
+    bool propertiesShown() const override { return now.propertiesShown && ! now.propertiesFolded; }
     void showProperties (bool) override;
     juce::String innerLayout() const override { return layout.toString (usual); }
     void setInnerLayout (const juce::String&) override;
@@ -63,6 +63,8 @@ private:
     bool stale = false;
     InnerDock dock;
     NotesLayout usual, layout;   // only their Properties part
+    NotesLayout now;             // `layout` in the room there is (NotesLayout::withRoom)
+    void place();                // the portal, as `now` has it
     void placed (bool byUser);
 };
 } // namespace wwd

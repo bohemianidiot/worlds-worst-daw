@@ -19,12 +19,23 @@ struct NotesLayout
     DockSide properties = DockSide::right;       // or left
     bool propertiesShown = true, propertiesFolded = false;
     int propertiesWidth = 0;                     // 0: the theme's
+    bool toolsKept = false, lanesKept = false, propertiesKept = false;   // opened by hand: a small panel leaves it open
 
     bool operator== (const NotesLayout&) const = default;
 
     static bool canTake (Part, DockSide);
     DockSide sideOf (Part) const;
     void dock (Part, DockSide);                  // a side it can't take changes nothing
+
+    bool isFolded (Part) const;
+    /** Folded or opened by hand. What's opened by hand stays open however small the panel. */
+    void fold (Part, bool);
+
+    /** The room rule (properties-portal.md "Room"), for every panel: its main thing gets at least this much of it. */
+    static constexpr double mainShare = 0.6;
+    /** This layout as a panel of this size shows it: while `mainOf` it is too small, Properties fold, then the lanes, then the
+        tool row, but not what's kept open by hand. Nothing here changes: with room again, they're back. */
+    NotesLayout withRoom (juce::Rectangle<int> panel, const std::function<juce::Rectangle<int> (const NotesLayout&)>& mainOf) const;
 
     /** What differs from `usual` (how a panel starts out: Properties folded, in most); empty when nothing does. */
     juce::String toString (const NotesLayout& usual) const;

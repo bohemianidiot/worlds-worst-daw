@@ -149,6 +149,18 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([shoot, this] { shoot ("timeline-shading", *getTopLevelComponent()); });
     add ([this] { audioEngine.getStorage().set (wwd::settings::sectionShading, wwd::SectionShading::bands); });
     add ([shoot, this] { shoot ("timeline-bands", *getTopLevelComponent()); });
+    add ([this]   // the ruler with none of them: their rows are folded
+    {
+        auto& edit = session->song.getEdit();
+        edit.getUndoManager().beginNewTransaction();
+        for (auto* section : wwd::sections (edit))
+            section->removeFromParent();
+        for (auto* marker : wwd::markers (edit))
+            marker->removeFromParent();
+        while (edit.tempoSequence.getNumTempos() > 1)
+            wwd::removeTempoChange (*edit.tempoSequence.getTempo (1));
+    });
+    add ([shoot, this] { shoot ("timeline-empty", *getTopLevelComponent()); wwd::undo (session->song.getEdit()); });
 
     group = "devices";   // a chain of ours: MIDI effect, instrument, effect
     add ([this, editFirst] { editFirst (false); dockHost.showPanel ("devices"); });

@@ -183,11 +183,6 @@ juce::Rectangle<int> ArrangementView::lanesArea() const
     return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withTrimmedTop (timeline.getHeight() + t.size.ruler);
 }
 
-bool ArrangementView::isMainPinned() const
-{
-    return pinsMain (edit) && 2 * (rowsBottom - tracksBottom) <= lanesArea().getHeight();
-}
-
 float ArrangementView::timeToX (double seconds) const
 {
     return (float) lanesArea().getX() + (float) ((seconds - viewStart) * pixelsPerSecond);
@@ -243,9 +238,23 @@ void ArrangementView::layoutRows()
         if (trackHeights.back() > 0)
             addRows (*track, trackHeights.back());
     }
-    tracksBottom = y;
+    tracksBottom = pinnedTop = y;
     if (auto* main = edit.getMasterTrack())
-        addRows (*main, t.size.row + 2 * t.space.s);
+    {
+        const auto first = rows.size();
+        const auto own = t.size.row + 2 * t.space.s, room = lanesArea().getHeight();
+        addRows (*main, own);
+        const auto lanes = y - tracksBottom - own;
+        if (! pinsMain (edit) || 2 * own > room)
+            pinnedTop = y;
+        else if (own + lanes > (1.0 - NotesLayout::mainShare) * room)   // the room rule: its row stays, its lanes scroll just over it
+        {
+            std::rotate (rows.begin() + (std::ptrdiff_t) first, rows.begin() + (std::ptrdiff_t) first + 1, rows.end());
+            for (auto i = first; i + 1 < rows.size(); ++i)
+                rows[i].y -= own;
+            pinnedTop = rows.back().y = tracksBottom + lanes;
+        }
+    }
     rowsBottom = y;
 }
 
@@ -402,9 +411,9 @@ void ArrangementView::resized()
     if (pixelsPerSecond <= 0.0)
         pixelsPerSecond = t.size.pixelsPerSecond;
 
+    timeline.setBounds (0, 0, getWidth(), timeline.preferredHeight());
     layoutRows();
     clampScroll();
-    timeline.setBounds (0, 0, getWidth(), timeline.preferredHeight());
     const auto top = timeline.getHeight() + t.size.ruler;   // the rows, then the bar numbers
     // The corner: the tools, then the grid, as wide as its name needs.
     auto corner = juce::Rectangle<int> (0, timeline.getHeight(), t.size.trackHeader, t.size.ruler).reduced (t.space.xs, t.space.xxs);
@@ -422,6 +431,7 @@ void ArrangementView::resized()
         if (r.lane != nullptr && lane < laneHeaders.size())
         {
             column.addAndMakeVisible (*laneHeaders[lane]);
+            laneHeaders[lane]->showName();
             laneHeaders[lane++]->setBounds (bounds);
         }
         else if (r.take.isValid() && take < takeHeaders.size())
@@ -488,8 +498,10 @@ void ArrangementView::scrollToShow (te::Track& track)
             top = top < 0 ? r.y : top;
             bottom = r.y + r.height;
         }
-    if (top < 0 || (track.isMasterTrack() && isMainPinned()))   // Main's in sight already
+    if (top < 0 || (track.isMasterTrack() && pinnedTop == tracksBottom && isMainPinned()))   // Main's in sight already
         return;
+    if (track.isMasterTrack() && isMainPinned())   // its lanes, over it
+        bottom = pinnedTop;
     const auto height = tracksArea().getHeight();
     if (bottom - scrollY > height)
         scrollY = bottom - height;   // its last row at the bottom...
