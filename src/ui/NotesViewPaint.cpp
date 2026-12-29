@@ -350,14 +350,18 @@ void NotesView::paint (juce::Graphics& g)
     for (const auto& line : splitHover.lines)
         g.fillRect (beatToX (line.beat), line.top, lw, line.bottom - line.top);
 
-    // The selection box.
-    if (const auto points = lines.boxBeingDrawn(); ! points.isEmpty() || (drag == Drag::box && ! box.isEmpty()))
+    // The selection boxes: a pitch line's points', and the notes'.
     {
-        const auto shownBox = points.isEmpty() ? box : points.getIntersection (grid);
+        const juce::Graphics::ScopedSaveState saved (g);
+        g.reduceClipRegion (grid);
+        lines.paintOver (g);
+    }
+    if (drag == Drag::box && ! box.isEmpty())
+    {
         g.setColour (t.roles.selectionBox);
-        g.fillRect (shownBox);
+        g.fillRect (box);
         g.setColour (t.roles.accent);
-        g.drawRect (shownBox.toFloat(), lw);
+        g.drawRect (box.toFloat(), lw);
     }
 
     // The keyboard strip: white and black keys, each C named; or, for a beat clip, its rows' names.
@@ -434,7 +438,7 @@ void NotesView::paint (juce::Graphics& g)
     {
         const auto at = getMouseXYRelative();
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::readout, laneStack->penName (zoomStep()),
+        ThemeText::draw (g, t, TextStyle::readout, tools.penName (zoomStep()),
                          juce::Rectangle<float> ((float) at.x + (float) t.space.m, (float) at.y - (float) t.size.row, (float) t.size.rulerStep * 3, (float) t.size.row),
                          juce::Justification::centredLeft);
     }

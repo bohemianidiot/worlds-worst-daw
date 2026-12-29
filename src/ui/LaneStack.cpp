@@ -12,28 +12,6 @@ namespace wwd
 namespace
 {
 const juce::String chooserArrow = juce::CharPointer_UTF8 ("\xe2\x96\xbe");
-
-/** A lane as a Draw or Erase drag will leave it: its points replaced by `shown`, everything else the lane's. */
-class PreviewLane final : public CurveLane
-{
-public:
-    PreviewLane (const CurveLane& l, CurvePoints p) : lane (l), shown (std::move (p)) {}
-    CurvePoints points() const override                         { return shown; }
-    int add (CurvePoint) const override                         { return -1; }
-    void remove (juce::Array<int>) const override               {}
-    void set (int, CurvePoint) const override                   {}
-    juce::String text (float v) const override                  { return lane.text (v); }
-    std::optional<float> defaultValue() const override          { return lane.defaultValue(); }
-    bool holdsSteps() const override                            { return lane.holdsSteps(); }
-    float segmentAt (const CurvePoint& a, const CurvePoint& b, double t) const override { return lane.segmentAt (a, b, t); }
-    bool isOn() const override                                  { return lane.isOn(); }
-    juce::UndoManager& undo() const override                    { return lane.undo(); }
-    juce::String id() const override                            { return lane.id(); }
-
-private:
-    const CurveLane& lane;
-    CurvePoints shown;
-};
 } // namespace
 
 FoldButton::FoldButton()
@@ -232,21 +210,7 @@ private:
     juce::Rectangle<int> grip;
 };
 
-const char* penActionOf (PenShape shape)
-{
-    switch (shape)
-    {
-        case PenShape::free:     return "notes.penFree";
-        case PenShape::line:     return "notes.penLine";
-        case PenShape::sine:     return "notes.penSine";
-        case PenShape::triangle: return "notes.penTriangle";
-        case PenShape::square:   return "notes.penSquare";
-        case PenShape::random:   return "notes.penRandom";
-    }
-    return "notes.penFree";
-}
-
-LaneStack::LaneStack (juce::Component& p, Actions& a, ActionScope& s, Host h)
+LaneStack::LaneStack (juce::Component& p, Actions& a, ActionScope& s, ToolOptions& options, Host h)
     : panel (p), actions (a), scope (s), host (std::move (h)), curves (p, a, s), headers (std::make_unique<Headers> (*this)), bottomRow (std::make_unique<BottomRow> (*this))
 {
     panel.addChildComponent (*headers);
@@ -266,6 +230,8 @@ LaneStack::LaneStack (juce::Component& p, Actions& a, ActionScope& s, Host h)
         panel.repaint();
     };
     curves.snap = host.snap;
+    curves.gridStep = host.step;
+    curves.toolOptions = &options;
     curves.snapValue = [this, kindOf] (const CurveLane& l, float value, const juce::ModifierKeys& mods)
     {
         return mods.isAltDown() ? value : snapToCentre (kindOf (l), value, centreReach());
@@ -461,14 +427,14 @@ bool LaneStack::pressEdge (const juce::MouseEvent& e)
     edge = edgeAt (e.getPosition());
     if (edge.kind == Edge::Kind::none)
         return false;
-    drag = Drag::edge;
+    dragsEdge = true;
     startSizes.clear();
     if (edge.kind == Edge::Kind::headers)
     {
         startSizes = { headersArea.getWidth() };
         if (e.getNumberOfClicks() == 2)
         {
-            drag = Drag::none;
+            dragsEdge = false;
             host.setHeaderWidth (0);
         }
         return true;
@@ -651,165 +617,34 @@ void LaneStack::paintCurves (juce::Graphics& g) const
         }
         juce::Graphics::ScopedSaveState inLane (g);
         g.reduceClipRegion (r);
-        if (drawing != nullptr && drawing->id() == l->id())   // a drag's preview
-        {
-            auto points = l->points();
-            if (drag == Drag::draw)
-                points = replacedPoints (points, placed);
-            else if (erasing.has_value())
-                points.erase (std::remove_if (points.begin(), points.end(), [this] (auto& p) { return erases (p.time); }),
-                              points.end());
-            curves.paint (g, PreviewLane (*l, std::move (points)), geo);
-        }
-        else
-        {
-            curves.paint (g, *l, geo);
-        }
+        curves.paint (g, *l, geo);
     }
-    if (drag == Drag::draw && penUsesStep (host.tools().pen))   // the step being drawn, by the mouse
-    {
-        g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::readout, penName (host.step()),
-                         juce::Rectangle<float> ((float) drawnAt.x + (float) t.space.m, (float) drawnAt.y - (float) t.size.row,
-                                                 (float) t.size.rulerStep * 3, (float) t.size.row), juce::Justification::centredLeft);
-    }
-    if (const auto box = curves.boxBeingDrawn(); ! box.isEmpty())
-    {
-        g.setColour (t.roles.selectionBox);
-        g.fillRect (box);
-        g.setColour (t.roles.accent);
-        g.drawRect (box.toFloat(), (float) t.line);
-    }
+    curves.paintOver (g);
 }
 
 //==============================================================================
 // Mouse
 
-float LaneStack::drawnValue (int kind, float value, const juce::ModifierKeys& mods) const
+void LaneStack::mouseDown (const juce::MouseEvent& e, Tool tool)
 {
-    value = juce::jlimit (0.0f, 1.0f, value);
-    return mods.isAltDown() ? value : snapToCentre (kind, value, centreReach());
-}
-
-void LaneStack::mouseDown (const juce::MouseEvent& e, Press press)
-{
-    const auto index = laneAt (e.getPosition());
-    if (lane (index) == nullptr)
-        return;
-    const auto geo = geometry (index);
-    if (press == Press::edit || e.mods.isPopupMenu())
-    {
-        curves.mouseDown (e, lane (index), geo);
-        return;
-    }
-    drawing = lane (index);
-    const auto beat = std::max (0.0, host.toBeat ((float) e.x));
-    if (press == Press::erase)
-    {
-        drag = Drag::erase;
-        eraseFrom = beat;
-    }
-    else
-    {
-        drag = Drag::draw;
-        seed = juce::Time::currentTimeMillis();
-        path = { { std::max (0.0, host.snap (beat, e.mods)), drawnValue (drawing->kind(), geo.value ((float) e.y), e.mods), 0.0f, false } };
-    }
-    mouseDrag (e);
+    if (const auto index = laneAt (e.getPosition()); lane (index) != nullptr)
+        curves.mouseDown (e, lane (index), geometry (index), tool);
 }
 
 bool LaneStack::mouseDrag (const juce::MouseEvent& e)
 {
-    if (drag == Drag::edge)
-    {
-        dragEdge (e);
-        return true;
-    }
-    if (drag == Drag::none || drawing == nullptr)
+    if (! dragsEdge)
         return curves.mouseDrag (e);
-    if (indexOf (*drawing) < 0)   // its lane was hidden mid-drag: nothing is written
-    {
-        drag = Drag::none;
-        drawing = nullptr;
-        return true;
-    }
-    drawnAt = e.getPosition();
-    drawMods = e.mods;
-    const auto beat = std::max (0.0, host.toBeat ((float) e.x));
-    if (drag == Drag::erase)
-    {
-        erasing = juce::Range<double>::between (eraseFrom, beat);
-    }
-    else
-    {
-        if (e.mouseWasDraggedSinceMouseDown())
-            path.push_back ({ beat, drawnValue (drawing->kind(), geometry (indexOf (*drawing)).value ((float) e.y), e.mods), 0.0f, false });
-        updateDrawing();
-    }
-    clearSelection();
-    panel.repaint();
+    dragEdge (e);
     return true;
-}
-
-void LaneStack::updateDrawing()
-{
-    auto drawn = path;
-    if (host.tools().pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
-        drawn.back().time = std::max (0.0, host.snap (drawn.back().time, drawMods));
-    placed = penPoints (host.tools().pen, drawn, host.tools().penStepBeats (host.step()), seed);
-    if (clip != nullptr && ! penUsesStep (host.tools().pen) && laneOptions (*clip, drawing->kind()).newLinesStep)   // the lane's own way
-        for (auto& p : placed)
-            p.step = true;
-}
-
-void LaneStack::wheelPen (float delta, bool free)
-{
-    if (delta == 0.0f)
-        return;
-    const auto sign = delta > 0.0f ? 1.0 : -1.0;
-    host.tools().wheelPenStep (sign, free);
-    if (drag == Drag::draw && drawing != nullptr)
-        updateDrawing();
-    panel.repaint();
 }
 
 bool LaneStack::mouseUp (const juce::MouseEvent& e)
 {
-    if (drag == Drag::none)
-        return curves.mouseUp (e);
-    // Written once, as one undo step.
-    if (drawing != nullptr && indexOf (*drawing) >= 0)
-    {
-        if (drag == Drag::draw && ! placed.empty())
-        {
-            drawing->undo().beginNewTransaction();
-            replacePoints (*drawing, placed);
-        }
-        else if (drag == Drag::erase && erasing.has_value())
-        {
-            // The points in the span as the lane is now (it may have changed since the drag began).
-            const auto points = drawing->points();
-            juce::Array<int> erased;
-            for (int i = 0; i < (int) points.size(); ++i)
-                if (erases (points[(size_t) i].time))
-                    erased.add (i);
-            if (! erased.isEmpty())
-            {
-                drawing->undo().beginNewTransaction();
-                drawing->remove (erased);
-            }
-        }
-    }
-    drag = Drag::none;
-    drawing = nullptr;
-    path.clear();
-    placed.clear();
-    erasing.reset();
-    panel.repaint();
-    return true;
+    return std::exchange (dragsEdge, false) || curves.mouseUp (e);
 }
 
-juce::String LaneStack::mouseMove (const juce::MouseEvent& e, Press press)
+juce::String LaneStack::mouseMove (const juce::MouseEvent& e, Tool tool)
 {
     const auto index = laneAt (e.getPosition());
     if (lane (index) == nullptr)
@@ -817,23 +652,10 @@ juce::String LaneStack::mouseMove (const juce::MouseEvent& e, Press press)
         curves.mouseExit();
         return {};
     }
-    if (press == Press::draw)
-    {
-        panel.setMouseCursor (host.toolPointer (true));
-        for (const auto& [shape, name] : penShapes())
-            if (shape == host.tools().pen)
-                return juce::String ("Draw (") + name + "): drag to draw " + laneKindName (shown[index])
-                     + " values; the wheel while drawing makes each step wider or narrower (Alt and the wheel: freely). The shapes are in Properties; Shift+P cycles them.";
-    }
-    if (press == Press::erase)
-    {
-        panel.setMouseCursor (host.toolPointer (false));
-        return "Erase: drag across points to delete them.";
-    }
     const auto l = lane (index);
     const auto geo = geometry (index);
-    panel.setMouseCursor (curves.cursorAt (*l, geo, e.getPosition()));
-    return laneKindName (shown[index]) + ": " + curves.mouseMove (e, *l, geo);
+    panel.setMouseCursor (tool == Tool::draw || tool == Tool::erase ? host.toolPointer (tool) : curves.cursorAt (*l, geo, e.getPosition()));
+    return laneKindName (shown[index]) + ": " + curves.mouseMove (e, *l, geo, tool);
 }
 
 void LaneStack::mouseExit()   { curves.mouseExit(); }
@@ -879,17 +701,6 @@ const char* LaneStack::elementAt (juce::Point<int> p) const
 
 //==============================================================================
 // Menus
-
-juce::String LaneStack::penName (double grid) const
-{
-    juce::String name;
-    for (const auto& [shape, n] : penShapes())
-        if (shape == host.tools().pen)
-            name = n;
-    if (! penUsesStep (host.tools().pen))
-        return name;
-    return name + ", " + noteValueText (host.tools().penStepBeats (grid)) + " steps";
-}
 
 void LaneStack::addKinds (juce::PopupMenu& menu, const std::function<void (juce::PopupMenu&, int)>& item) const
 {

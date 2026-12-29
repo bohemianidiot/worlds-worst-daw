@@ -7,8 +7,8 @@ namespace wwd
 {
 class AppPropertyStorage;
 
-/** The Notes panel's tools' options (properties-portal.md "Now": the tool's block): what a click does with each tool.
-    Saved for you, the same in every song (app settings). */
+/** The tools' options (properties-portal.md "Now": the tool's block): what a click does with each tool. The pen is every
+    window's Draw tool's; the rest is the Notes panel's. Saved for you, the same in every song (app settings). */
 struct NoteToolOptions
 {
     // Pointer
@@ -44,6 +44,8 @@ struct NoteToolOptions
     static constexpr double shortest = 1.0 / 32.0;   // beats, a 1/128: no typed length makes notes or steps finer than this
     /** The pen's step in beats where the grid's is `grid` (0: the grid is off, a 1/16). */
     double penStepBeats (double grid) const;
+    /** "Square, 1/8 steps": the shape, and the step for shapes that have one. */
+    juce::String penName (double grid) const;
     /** The wheel while drawing: the pen's step half or twice as wide (`free`: a quarter of that). */
     void wheelPenStep (double direction, bool free);
 
@@ -53,5 +55,19 @@ struct NoteToolOptions
     void save (AppPropertyStorage*) const;
 
     bool operator== (const NoteToolOptions&) const = default;
+};
+
+/** The one set of them the open song's windows share: a pen chosen in one is the pen in the others. */
+class ToolOptions final : public juce::ChangeBroadcaster
+{
+public:
+    explicit ToolOptions (AppPropertyStorage* s) : options (NoteToolOptions::load (s)), storage (s) {}
+
+    NoteToolOptions options;
+    /** After changing one: saves them, and tells each window. */
+    void changed() { options.save (storage); sendSynchronousChangeMessage(); }
+
+private:
+    AppPropertyStorage* storage;   // null: they last as long as this does
 };
 } // namespace wwd

@@ -60,10 +60,10 @@ struct Session
 {
     Session (wwd::te::Engine& engine, wwd::AppPropertyStorage& storage, const juce::File& file, wwd::Actions& actions,
              wwd::ClipClipboard& clipboard)
-        : song (engine, file), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
-          arrangement (song.getEdit(), storage, selection, watcher, actions, clipboard),
+        : song (engine, file), toolOptions (&storage), transport (song.getEdit(), storage, song.getRecorder()), transportBar (song.getEdit(), transport, watcher, actions),
+          arrangement (song.getEdit(), storage, selection, watcher, actions, clipboard, toolOptions),
           grid (song.getEdit(), storage, selection, watcher, actions, clipboard), mixer (song.getEdit(), storage, selection, watcher, actions),
-          beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions), audio (song.getEdit(), storage, selection, watcher, actions),
+          beat (song, storage, selection, watcher, actions), notes (song.getEdit(), selection, watcher, actions, toolOptions), audio (song.getEdit(), storage, selection, watcher, actions),
           devicePanel (selection, watcher, song.getControlLearn(), actions)
     {
         selection.selectTrack (wwd::te::getAudioTracks (song.getEdit()).getFirst());
@@ -74,6 +74,7 @@ struct Session
     wwd::Song song;
     wwd::SongWatcher watcher { song.getEdit() };   // how every view hears about the song
     wwd::MidiLearn midiLearn { song.getEdit() };
+    wwd::ToolOptions toolOptions;   // one set for every window with tools
     wwd::Transport transport;
     wwd::TransportBar transportBar;
     wwd::Selection selection { song.getEdit(), watcher };   // one for every view, owned by none of them

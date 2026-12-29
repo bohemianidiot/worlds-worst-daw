@@ -62,6 +62,7 @@ public:
         pinnedMain (t);
         clipClicks (t);
         arrangementTools (t);
+        drawTool (t);
         laneColours (t, lookAndFeel);
         tempoTags (t);
         pickedLast (t);
@@ -161,7 +162,8 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);   // else nothing is under the mouse
         view.setSize (900, 420);
         watcher.flush();
@@ -211,7 +213,8 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);
         view.setSize (900, 420);
         watcher.flush();
@@ -262,7 +265,8 @@ private:
         wwd::Actions actions (scope);
         actions.onRun = [] {};
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setVisible (true);
         view.setSize (900, 600);
         watcher.flush();
@@ -341,7 +345,7 @@ private:
 
         beginTest ("A tool two windows have is one action, so one key");
         std::map<wwd::Tool, juce::String> actionOf;
-        wwd::NotesView notes (edit, selection, watcher, actions);
+        wwd::NotesView notes (edit, selection, watcher, actions, toolOptions);
         for (const wwd::ToolSet* window : { &std::as_const (view.getTools()), &notes.getTools() })
             for (const auto& item : window->items)
             {
@@ -351,6 +355,116 @@ private:
         std::set<juce::String> actionsUsed;
         for (const auto& [tool, action] : actionOf)
             expect (actionsUsed.insert (action).second, action + " is two tools");
+    }
+
+    void drawTool (wwd::test::TestEngine& t)
+    {
+        beginTest ("Draw in the arrangement: empty clips on MIDI tracks, the pens and Erase on automation lanes, in beats across a tempo change");
+        wwd::Song song (t.engine, t.folder.getChildFile ("Draw").getChildFile ("Draw.wwdsong"));
+        auto& edit = song.getEdit();
+        wwd::setGrid (edit, { .snap = false });
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        auto& audio = *te::getAudioTracks (edit)[0];
+        auto* midi = wwd::addMidiTrack (edit, nullptr);
+        auto& level = *wwd::faderOf (audio)->volParam;
+        auto& curve = level.getCurve();
+        wwd::showLane (level);
+        wwd::addTempoChange (edit, edit.tempoSequence.toTime (te::BeatPosition::fromBeats (4.0)));
+        wwd::setTempoAt (edit, seconds (2.0), 60.0);   // beats of half a second, then of one
+        wwd::SongWatcher watcher (edit);
+        wwd::Selection selection (edit, watcher);
+        NoScope scope;
+        wwd::Actions actions (scope);
+        actions.onRun = [] {};
+        wwd::ClipClipboard clipboard;
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
+        view.setVisible (true);
+        view.setSize (1300, 600);
+        watcher.flush();
+        const auto press = [&] (juce::Point<float> from, juce::Point<float> to)
+        {
+            view.mouseDown (mouse (view, from, from, false));
+            if (from != to)
+                view.mouseDrag (mouse (view, to, from, true));
+            view.createComponentSnapshot (view.getLocalBounds());   // each paints what it will do
+            view.mouseUp (mouse (view, to, from, from != to));
+            watcher.flush();
+        };
+
+        view.getTools().set (wwd::Tool::draw);
+        toolOptions.options.pen = wwd::PenShape::line;
+        float laneY = 0.0f, midiY = 0.0f;
+        for (float y = 60.0f; y < 560.0f; y += 4.0f)
+        {
+            const auto clips = midi->getClips().size();
+            press ({ 500.0f, y }, { 600.0f, y });
+            if (curve.getNumPoints() > 0 && laneY == 0.0f)
+                laneY = y + 12.0f;
+            if (midi->getClips().size() > clips && midiY == 0.0f)
+                midiY = y + 24.0f;
+        }
+        expect (laneY > 0.0f && midiY > 0.0f && audio.getClips().isEmpty(), "an audio track takes no empty clip");
+        while (curve.getNumPoints() > 0)
+            curve.removePoint (0);
+        for (auto* clip : juce::Array<te::Clip*> (midi->getClips()))
+            clip->removeFromParent();
+
+        press ({ 500.0f, midiY }, { 700.0f, midiY });
+        expectEquals (midi->getClips().size(), 1);
+        const auto drawn = midi->getClips()[0]->getEditTimeRange();
+        press ({ 600.0f, midiY }, { 640.0f, midiY });
+        expectEquals (midi->getClips().size(), 1, "a press on a clip draws nothing over it");
+        const auto pixels = 200.0 / drawn.getLength().inSeconds();
+        const auto xOf = [&] (double time) { return (float) (500.0 + (time - drawn.getStart().inSeconds()) * pixels); };
+        wwd::undo (edit);
+        expect (midi->getClips().isEmpty(), "one step");
+        press ({ xOf (1.0), midiY }, { xOf (1.0), midiY });
+        expect (midi->getClips().size() == 1 && std::abs (midi->getClips()[0]->getEditTimeRange().getEnd().inSeconds() - 2.0) < 0.001, "a click makes the bar");
+
+        // A square, a step a beat, from beat 2 to beat 6: steps of half a second, then of one.
+        // Near a clip that ends off the grid: the new one starts where that ends, though the grid line is inside it.
+        wwd::undo (edit);
+        press ({ xOf (1.0), midiY }, { xOf (2.6), midiY });
+        const auto before = midi->getClips()[0]->getEditTimeRange().getEnd().inSeconds();
+        wwd::setGrid (edit, { .value = wwd::Grid::Value::bar, .snap = true });
+        press ({ xOf (2.65), midiY }, { xOf (4.0), midiY });
+        expectEquals (midi->getClips().size(), 2);
+        expectWithinAbsoluteError (midi->getClips()[0]->getEditTimeRange().getEnd().inSeconds(), before, 0.0001, "the clip before keeps its end");
+        expect (midi->getClips().getLast()->getEditTimeRange().getStart().inSeconds() >= before - 0.0001);
+        wwd::undo (edit);
+        wwd::undo (edit);
+        wwd::setGrid (edit, { .snap = false });
+
+        toolOptions.options.pen = wwd::PenShape::square;
+        toolOptions.options.penStep = { 1.0, wwd::TimeUnit::noteValue };
+        press ({ xOf (1.0), laneY }, { xOf (4.02), laneY + 10.0f });
+        const wwd::ParameterLane lane (level);
+        const auto points = lane.points();
+        std::vector<double> jumps;
+        for (size_t i = 1; i < points.size(); ++i)
+            if (points[i].time - points[i - 1].time < 0.01)
+                jumps.push_back (points[i].time);
+        expectEquals ((int) jumps.size(), 4);
+        if (jumps.size() == 4)
+            for (const auto [found, wanted] : { std::pair { jumps[0], 1.5 }, { jumps[1], 2.0 }, { jumps[2], 3.0 }, { jumps[3], 4.0 } })
+                expectWithinAbsoluteError (found, wanted, 0.03);
+        expect (points.size() >= 2 && std::abs (points[0].value - points[1].value) < 1.0e-4f, "each step holds");
+
+        const auto count = curve.getNumPoints();
+        view.getTools().set (wwd::Tool::erase);
+        press ({ xOf (2.5), laneY }, { xOf (3.5), laneY });
+        expect (curve.getNumPoints() < count && curve.getNumPoints() > 0, "Erase takes the points it crosses");
+        press ({ xOf (points[0].time), laneY }, { xOf (points[0].time), laneY });
+        expect (lane.points().front().time > points[0].time + 0.1, "and a click the one under it");
+        wwd::undo (edit);
+        press ({ xOf (points[0].time) + 2.0f, laneY }, { xOf (points[0].time) + 60.0f, laneY });
+        expect (lane.points().front().time > points[0].time + 0.1, "a drag from beside it too");
+        wwd::undo (edit);
+        wwd::undo (edit);
+        expectEquals (curve.getNumPoints(), count, "each one step");
+        wwd::undo (edit);
+        expectEquals (curve.getNumPoints(), 0, "the drawing too");
     }
 
     void laneColours (wwd::test::TestEngine& t, wwd::ThemeLookAndFeel& lookAndFeel)
@@ -369,7 +483,8 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         wwd::Panel panel (wwd::Zone::arrangement, "Arrangement", view);
         const auto pixels = [&] (const char* lines)
         {
@@ -408,7 +523,8 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         view.setSize (900, 420);
         watcher.flush();
         auto& ruler = view.getTimeline();
@@ -450,7 +566,8 @@ private:
         app.handle ("track.delete", [&] { ++tracksDeleted; });
         wwd::Actions actions (app);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         wwd::SessionView session (edit, *t.storage, selection, watcher, actions, clipboard);
         wwd::MixerView mixer (edit, *t.storage, selection, watcher, actions);
         arrangement.setVisible (true);

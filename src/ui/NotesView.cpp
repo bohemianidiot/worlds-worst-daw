@@ -1,4 +1,5 @@
 #include "NotesView.h"
+#include "PenRows.h"
 #include "NotesToolStrip.h"
 #include "DragFeel.h"
 #include "GrooveShape.h"
@@ -18,7 +19,7 @@
 
 namespace wwd
 {
-NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : edit (e), selection (s), watcher (w), actions (a), lines (*this, a, *this)
+NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a, ToolOptions& o) : edit (e), selection (s), watcher (w), actions (a), toolOptions (o), lines (*this, a, *this)
 {
     lines.element = "arrangement/notes/pitchLine";
     lines.laneWord = "line";
@@ -99,21 +100,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         toolStrip->refresh();
         portal->refresh();   // Now shows this tool's options
     };
-    // The pen's shape for lanes (the Draw button's menu, the palette, a key).
-    const auto choosePen = [this] (PenShape shape)
-    {
-        tools.pen = shape;
-        toolsChanged();
-    };
-    for (const auto& [shape, name] : penShapes())
-        handle (penActionOf (shape), [choosePen, shape = shape] { choosePen (shape); }, hasSource, [this, shape = shape] { return tools.pen == shape; });
-    handle ("notes.nextPen", [this, choosePen]
-    {
-        const auto& all = penShapes();
-        for (size_t i = 0; i < all.size(); ++i)
-            if (all[i].first == tools.pen)
-                return choosePen (all[(i + 1) % all.size()].first);
-    }, hasSource);
+    handlePens (*this, toolOptions, hasSource);
     handle ("notes.alignToNotes", [this] { if (auto* s = appStorage()) s->set (settings::notesBoxToNotes, ! alignToNotes()); }, hasSource, [this] { return alignToNotes(); });
     handle ("notes.cropToClip", [this] { cropToClip(); }, hasAnyNotes);
     handle ("notes.earlyNotes", [this, editedClip]
@@ -200,9 +187,8 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         const auto bb = tempo.toBarsAndBeats (tempo.toTime (te::BeatPosition::fromBeats (beat + (source != nullptr ? source->songOffset() : 0.0))));
         return juce::String (bb.bars + 1) + "." + juce::String (bb.getWholeBeats() + 1);
     };
-    host.toolPointer = [this] (bool draw) { return toolSet.pointerOf (draw ? Tool::draw : Tool::erase); };
-    host.tools = [this]() -> NoteToolOptions& { return tools; };
-    laneStack = std::make_unique<LaneStack> (*this, actions, *this, std::move (host));
+    host.toolPointer = [this] (Tool t) { return toolSet.pointerOf (t); };
+    laneStack = std::make_unique<LaneStack> (*this, actions, *this, toolOptions, std::move (host));
     NoteAdjustments::Host panelHost;
     panelHost.targets = [this] { return targets(); };
     panelHost.selection = [this] { return selected; };
@@ -235,7 +221,6 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
         return n == 0 ? juce::String ("whole clip") : n == 1 ? juce::String ("1 note") : juce::String ((int) n) + " notes";
     };
     adjustments = std::make_unique<NoteAdjustments> (edit, actions, *this, std::move (panelHost), appStorage());
-    tools = NoteToolOptions::load (appStorage());
     portal = std::make_unique<Portal> (describePortal(), appStorage());
     if (auto* storage = appStorage())
     {
@@ -270,6 +255,7 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
 
     watcher.add (*this);
     selection.addChangeListener (this);
+    toolOptions.addChangeListener (this);
     showSource();
     refresh();
 }
@@ -277,7 +263,17 @@ NotesView::NotesView (te::Edit& e, Selection& s, SongWatcher& w, Actions& a) : e
 NotesView::~NotesView()
 {
     selection.removeChangeListener (this);
+    toolOptions.removeChangeListener (this);
     watcher.remove (*this);
+}
+
+void NotesView::changeListenerCallback (juce::ChangeBroadcaster* changed)
+{
+    if (changed != &toolOptions)
+        return showSource();
+    portal->refresh();
+    actions.onRun();   // menus' ticks
+    repaint();
 }
 
 //==============================================================================

@@ -19,6 +19,27 @@ juce::Path diamond (juce::Point<float> c, float size)
     p.addQuadrilateral (c.x, c.y - r, c.x + r, c.y, c.x, c.y + r, c.x - r, c.y);
     return p;
 }
+
+/** A lane as a Draw or Erase drag will leave it: its points replaced by `shown`, everything else the lane's. Only for the
+    curve's own maths: the host is asked about the lane itself, whose type it knows. */
+class PreviewLane final : public CurveLane
+{
+public:
+    PreviewLane (const CurveLane& l, CurvePoints p) : lane (l), shown (std::move (p)) {}
+    CurvePoints points() const override                         { return shown; }
+    int add (CurvePoint) const override                         { return -1; }
+    void remove (juce::Array<int>) const override               {}
+    void set (int, CurvePoint) const override                   {}
+    juce::String text (float v) const override                  { return lane.text (v); }
+    std::optional<float> defaultValue() const override          { return lane.defaultValue(); }
+    bool isOn() const override                                  { return lane.isOn(); }
+    juce::UndoManager& undo() const override                    { return lane.undo(); }
+    juce::String id() const override                            { return lane.id(); }
+
+private:
+    const CurveLane& lane;
+    CurvePoints shown;
+};
 } // namespace
 
 CurveLaneEditor::CurveLaneEditor (juce::Component& o, Actions& a, ActionScope& s) : owner (o), actions (a), scope (s) {}
@@ -37,8 +58,20 @@ bool CurveLaneEditor::hasHandle (const CurvePoints& points, int segment) const
            && points[(size_t) segment].time < points[(size_t) segment + 1].time;
 }
 
-void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const LaneGeometry& geo) const
+void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& given, const LaneGeometry& geo) const
 {
+    std::optional<PreviewLane> preview;
+    if ((drag == Drag::draw || drag == Drag::erase) && active->id() == given.id())
+    {
+        auto left = given.points();
+        if (drag == Drag::draw)
+            left = replacedPoints (left, placed);
+        else
+            left.erase (std::remove_if (left.begin(), left.end(), [this] (const auto& p) { return erases (p); }), left.end());
+        preview.emplace (given, std::move (left));
+    }
+    const auto& lane = preview.has_value() ? *preview : given;
+
     // The curve from the first point to the last, flat before and after; with no points a faint line at the value the
     // lane has. Points are squares in the line's colour, the selected ones `automation.point` (automation.md).
     const auto& t = ThemeLookAndFeel::theme (owner);
@@ -48,7 +81,7 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     const auto on = lane.isOn();
     const auto count = (int) points.size();
     const auto usual = element != nullptr ? t.partsOf (element).selection.colour.value_or (t.roles.automationLine) : t.roles.automationLine;
-    const auto lineColour = colourOf != nullptr ? colourOf (lane).value_or (usual) : usual;
+    const auto lineColour = colourOf != nullptr ? colourOf (given).value_or (usual) : usual;
     juce::Path line;
     if (count == 0)
     {
@@ -105,7 +138,7 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     }
 
     const auto size = look.point > 0.0f ? look.point : (float) t.size.fadeHandle;
-    const auto selected = selectedIn != nullptr ? selectedIn (lane) : juce::Array<int>();
+    const auto selected = selectedIn != nullptr ? selectedIn (given) : juce::Array<int>();
     for (int i = 0; i < count; ++i)
     {
         const auto x = geo.toX (points[(size_t) i].time);
@@ -154,6 +187,25 @@ void CurveLaneEditor::paint (juce::Graphics& g, const CurveLane& lane, const Lan
     {
         const auto h = handleOf (lane, points, under);
         readout (bendText (points[(size_t) under].curve), { geo.toX (h.time), geo.y (h.value) });
+    }
+}
+
+void CurveLaneEditor::paintOver (juce::Graphics& g) const
+{
+    const auto& t = ThemeLookAndFeel::theme (owner);
+    if (drag == Drag::draw && penUsesStep (toolOptions->options.pen))
+    {
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::readout, toolOptions->options.penName (gridStep()),
+                         juce::Rectangle<float> ((float) drawnAt.x + (float) t.space.m, (float) drawnAt.y - (float) t.size.row,
+                                                 (float) t.size.rulerStep * 3, (float) t.size.row), juce::Justification::centredLeft);
+    }
+    if (drag == Drag::box && ! box.isEmpty())
+    {
+        g.setColour (t.roles.selectionBox);
+        g.fillRect (box);
+        g.setColour (t.roles.accent);
+        g.drawRect (box.toFloat(), (float) t.line);
     }
 }
 
@@ -220,8 +272,14 @@ juce::MouseCursor CurveLaneEditor::cursorAt (const CurveLane& lane, const LaneGe
                                                                                        : juce::MouseCursor::NormalCursor;
 }
 
-juce::String CurveLaneEditor::mouseMove (const juce::MouseEvent& e, const CurveLane& lane, const LaneGeometry& geo)
+juce::String CurveLaneEditor::mouseMove (const juce::MouseEvent& e, const CurveLane& lane, const LaneGeometry& geo, Tool tool)
 {
+    if (tool == Tool::draw || tool == Tool::erase)
+    {
+        mouseExit();   // no bend handle: these tools don't take it
+        return tool == Tool::erase ? juce::String ("Drag across points to delete them.")
+                                   : "Drag to draw values (" + toolOptions->options.penName (gridStep()) + "). The wheel while drawing makes each step wider or narrower (Alt and the wheel: freely). The shapes are in Properties; Shift+P cycles them.";
+    }
     const auto points = lane.points();
     const auto point = pointAt (points, geo, e.getPosition());
     const auto handle = point < 0 ? handleAt (lane, points, geo, e.getPosition()) : -1;
@@ -270,10 +328,12 @@ void CurveLaneEditor::startDrag (Drag mode, const juce::MouseEvent& e, const juc
     timeFrom = geometryOf (*active).toTime ((float) e.x);
 }
 
-void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<const CurveLane> pressed, const LaneGeometry& geo)
+void CurveLaneEditor::mouseDown (const juce::MouseEvent& e, std::shared_ptr<const CurveLane> pressed, const LaneGeometry& geo, Tool tool)
 {
-    // Click selects, double-click draws (automation.md "Drawing and editing points").
     active = std::move (pressed);
+    if ((tool == Tool::draw || tool == Tool::erase) && ! e.mods.isPopupMenu())
+        return startTool (e, geo, tool);
+    // Click selects, double-click draws (automation.md "Drawing and editing points").
     const auto points = active->points();
     const auto point = pointAt (points, geo, e.getPosition());
     const auto handle = point < 0 ? handleAt (*active, points, geo, e.getPosition()) : -1;
@@ -369,6 +429,11 @@ bool CurveLaneEditor::mouseDrag (const juce::MouseEvent& e)
         endDrag();
         return true;
     }
+    if (drag == Drag::draw || drag == Drag::erase)
+    {
+        dragTool (e, geo);
+        return true;
+    }
     // Each move adds its own step, a tenth of it while Ctrl is held (fine), so pressing Ctrl mid-drag doesn't jump.
     valueDragged += (float) (lastY - e.y) / std::max (1.0f, geo.area.getHeight()) * (e.mods.isCommandDown() ? fineDrag : 1.0f);
     lastY = e.y;
@@ -410,6 +475,8 @@ bool CurveLaneEditor::mouseUp (const juce::MouseEvent& e)
 {
     if (drag == Drag::none || active == nullptr)
         return false;
+    if ((drag == Drag::draw || drag == Drag::erase) && ! geometryOf (*active).area.isEmpty())
+        finishTool();
     if (drag == Drag::box && ! e.mouseWasDraggedSinceMouseDown() && movePlayhead != nullptr)   // a click: the playhead goes there
         movePlayhead (std::max (0.0, geometryOf (*active).toTime ((float) e.x)), e.mods.isAltDown());
     if (drag == Drag::points && ! e.mouseWasDraggedSinceMouseDown())   // a plain click on one of several: just it
@@ -425,8 +492,114 @@ void CurveLaneEditor::endDrag()
     pointsFrom.clear();
     moving.clear();
     boxKeeps.clear();
+    path.clear();
+    placed.clear();
+    erasing.reset();
     under = -1;
     changed();
+}
+
+//==============================================================================
+// Draw and Erase
+
+float CurveLaneEditor::valueAt (const LaneGeometry& geo, const juce::MouseEvent& e) const
+{
+    const auto value = geo.value ((float) e.y);
+    return snapValue != nullptr ? snapValue (*active, value, e.mods) : value;
+}
+
+void CurveLaneEditor::startTool (const juce::MouseEvent& e, const LaneGeometry& geo, Tool tool)
+{
+    select (*active, {});
+    if (tool == Tool::erase)
+    {
+        drag = Drag::erase;
+        erasedFrom = wiped (e, geo);   // so a click on a point deletes it, and a drag from it too
+    }
+    else
+    {
+        drag = Drag::draw;
+        seed = juce::Time::currentTimeMillis();
+        const auto time = std::max (0.0, snap (std::max (0.0, geo.toTime ((float) e.x)), e.mods));
+        path = { { toBeats != nullptr ? toBeats (time) : time, valueAt (geo, e), 0.0f, false } };
+    }
+    dragTool (e, geo);
+}
+
+juce::Range<double> CurveLaneEditor::wiped (const juce::MouseEvent& e, const LaneGeometry& geo) const
+{
+    const auto half = reach() / 2.0f;
+    return { geo.toTime ((float) e.x - half), geo.toTime ((float) e.x + half) };
+}
+
+void CurveLaneEditor::dragTool (const juce::MouseEvent& e, const LaneGeometry& geo)
+{
+    if (drag == Drag::erase)
+    {
+        erasing = wiped (e, geo).getUnionWith (erasedFrom);
+    }
+    else
+    {
+        const auto time = std::max (0.0, geo.toTime ((float) e.x));
+        drawnAt = e.getPosition();
+        drawMods = e.mods;
+        if (e.mouseWasDraggedSinceMouseDown())
+            path.push_back ({ toBeats != nullptr ? toBeats (time) : time, valueAt (geo, e), 0.0f, false });
+        updateDrawing();
+    }
+    changed();
+}
+
+void CurveLaneEditor::updateDrawing()
+{
+    const auto& tools = toolOptions->options;
+    auto drawn = path;
+    if (tools.pen != PenShape::free && drawn.size() > 1)   // the shapes run between grid lines (Alt: free)
+    {
+        auto& last = drawn.back().time;
+        const auto time = std::max (0.0, snap (fromBeats != nullptr ? fromBeats (last) : last, drawMods));
+        last = toBeats != nullptr ? toBeats (time) : time;
+    }
+    placed = penPoints (tools.pen, drawn, tools.penStepBeats (gridStep()), seed);
+    const auto steps = ! penUsesStep (tools.pen) && newPointsStep != nullptr && newPointsStep (*active);   // the lane's own way
+    for (auto& p : placed)
+    {
+        p.step |= steps;
+        if (fromBeats != nullptr)
+            p.time = fromBeats (p.time);
+    }
+}
+
+void CurveLaneEditor::wheelPen (float delta, bool free)
+{
+    if (delta == 0.0f)
+        return;
+    toolOptions->options.wheelPenStep (delta > 0.0f ? 1.0 : -1.0, free);
+    if (drag == Drag::draw)
+        updateDrawing();
+    toolOptions->changed();
+    changed();
+}
+
+void CurveLaneEditor::finishTool()
+{
+    if (drag == Drag::draw)
+    {
+        active->undo().beginNewTransaction();
+        replacePoints (*active, placed);
+        return;
+    }
+    // The points in the stretch as the lane is now: it may have changed since the drag began.
+    const auto points = active->points();
+    juce::Array<int> erased;
+    for (int i = 0; i < (int) points.size(); ++i)
+        if (erases (points[(size_t) i]))
+            erased.add (i);
+    if (! erased.isEmpty())
+    {
+        active->undo().beginNewTransaction();
+        active->remove (erased);
+    }
 }
 
 void CurveLaneEditor::showMenu (std::shared_ptr<const CurveLane> on, int point, int segment)

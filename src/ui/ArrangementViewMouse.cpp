@@ -59,7 +59,7 @@ void ArrangementView::mouseDown (const juce::MouseEvent& e)
     if (const auto* lane = laneAt (e.y))
     {
         selection.selectTrack (lane->track.get());
-        curves.mouseDown (e, std::make_shared<ParameterLane> (*lane->lane), geometryOf (*lane));
+        curves.mouseDown (e, std::make_shared<ParameterLane> (*lane->lane), geometryOf (*lane), tools.get());
         return;
     }
     if (const auto* row = takeAt (e.y))
@@ -184,7 +184,21 @@ void ArrangementView::pressTool (const juce::MouseEvent& e)
         return selectRangeTo (e.getPosition());
     }
     edit.getUndoManager().beginNewTransaction();
-    if (tools.get() == Tool::mute)
+    if (tools.get() == Tool::draw)
+    {
+        if (track == nullptr || onClip (e.getPosition()))
+            return;
+        if (isFrozen (*track))
+            return sayFrozen();
+        if (! takesNewClips (*track))
+            return say ("Draw makes empty clips on MIDI and beat tracks. Sounds come from recording, or drag them in.");
+        drawnOn = track->itemID;
+        drawnIn = spaceAt (*track, te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom)));
+        drag = Drag::draw;   // the clip comes with the drag, or on release
+        selection.selectClips ({});
+        selection.selectTrack (track);
+    }
+    else if (tools.get() == Tool::mute)
     {
         drag = Drag::mute;
         muting.reset();
@@ -272,6 +286,49 @@ void ArrangementView::muteAlong (juce::Point<int> from, juce::Point<int> to)
         if (! muting.has_value())
             muting = ! clip->isMuted();
         clip->setMuted (*muting);
+    }
+    repaint();
+}
+
+bool ArrangementView::onClip (juce::Point<int> p) const
+{
+    Drag mode = Drag::none;
+    return clipAt (p, mode) != nullptr;
+}
+
+te::TimeRange ArrangementView::spaceAt (te::AudioTrack& track, te::TimePosition time) const
+{
+    te::TimeRange space (te::TimePosition(), te::Edit::getMaximumEditEnd());
+    for (auto* clip : track.getClips())
+    {
+        const auto taken = clip->getEditTimeRange();
+        if (taken.getEnd() <= time)
+            space = { std::max (space.getStart(), taken.getEnd()), space.getEnd() };
+        else if (taken.getStart() > time)
+            space = { space.getStart(), std::min (space.getEnd(), taken.getStart()) };
+    }
+    return space;
+}
+
+void ArrangementView::drawClipTo (const juce::MouseEvent& e)
+{
+    const auto at = [this] (double seconds) { return snapped (te::TimePosition::fromSeconds (std::max (0.0, seconds))); };
+    const auto from = at (dragMouseFrom), here = at (xToTime ((float) e.x));
+    // Over what comes after, as any clip; never into the clip before, however the grid rounds.
+    const te::TimeRange range (std::max (drawnIn.getStart(), std::min (from, here)), std::max (drawnIn.getStart(), std::max (from, here)));
+    if (range.isEmpty() || ! e.mouseWasDraggedSinceMouseDown())
+        return;
+    if (auto* clip = te::findClipForID (edit, dragClip))
+    {
+        clip->setPosition ({ range, {} });
+    }
+    else if (auto* track = te::findAudioTrackForID (edit, drawnOn))
+    {
+        if (auto* made = addClip (*track, range))
+        {
+            dragClip = made->itemID;
+            selection.selectClips ({ made });
+        }
     }
     repaint();
 }
@@ -445,6 +502,8 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
 
     if (drag == Drag::erase)
         return eraseAlong (std::exchange (strokeTo, e.getPosition()), e.getPosition());
+    if (drag == Drag::draw)
+        return drawClipTo (e);
     if (drag == Drag::mute)
         return muteAlong (std::exchange (strokeTo, e.getPosition()), e.getPosition());
 
@@ -530,6 +589,7 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             break;
         case Drag::take:
         case Drag::erase:
+        case Drag::draw:
         case Drag::mute:
         case Drag::box:
         case Drag::range:
@@ -567,9 +627,13 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
             if (isBeatTrack (*moved.clip->getTrack()))
                 addRowsForNotes (*moved.clip->getTrack());   // as a paste does (Editing.cpp)
         }
-    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip))
+    if (e.mouseWasDraggedSinceMouseDown() && (drag == Drag::trimStart || drag == Drag::trimEnd || drag == Drag::newClip || drag == Drag::draw))
         if (auto* clip = te::findClipForID (edit, dragClip))
             overwriteUnder (*clip);
+
+    if (auto* track = drag == Drag::draw && ! dragClip.isValid() ? te::findAudioTrackForID (edit, drawnOn) : nullptr)   // a click: a bar, or the space there
+        if (auto* clip = addClip (*track, newClipRange (edit, te::TimePosition::fromSeconds (std::max (0.0, dragMouseFrom))).getIntersectionWith (drawnIn)))
+            selection.selectClips ({ clip });
 
     if (drag == Drag::take)
     {
@@ -601,8 +665,9 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
     {
         const ParameterLane curve (*lane->lane);
         const auto geo = geometryOf (*lane);
-        setTooltip (curves.mouseMove (e, curve, geo));
-        setMouseCursor (curves.cursorAt (curve, geo, e.getPosition()));
+        const auto draws = tools.get() == Tool::draw || tools.get() == Tool::erase;   // the others are the Pointer here
+        setTooltip (curves.mouseMove (e, curve, geo, tools.get()));
+        setMouseCursor (draws ? tools.pointer() : curves.cursorAt (curve, geo, e.getPosition()));
         return;
     }
     curves.mouseExit();
@@ -617,7 +682,9 @@ void ArrangementView::mouseMove (const juce::MouseEvent& e)
     {
         if (std::exchange (hovered, te::EditItemID()).isValid())   // no fade handles: this tool doesn't take them
             repaint();
-        setMouseCursor (tools.pointer());
+        auto* track = tools.get() == Tool::draw ? trackAt (e.y) : nullptr;
+        const auto refuses = tools.get() == Tool::draw && (track == nullptr || ! takesNewClips (*track) || onClip (e.getPosition()));
+        setMouseCursor (refuses ? tools.refusal() : tools.pointer());
         setTooltip (tools.item().does + ". Esc goes back to the Pointer.");
         return;
     }
@@ -658,6 +725,8 @@ void ArrangementView::mouseWheelMove (const juce::MouseEvent& e, const juce::Mou
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto delta = wheel.deltaY != 0.0f ? wheel.deltaY : wheel.deltaX;
+    if (curves.isDrawing())
+        return curves.wheelPen (delta, e.mods.isAltDown());
 
     const auto sideways = scrollDirection.isSideways (e.eventTime.toMilliseconds(), wheel.deltaX, wheel.deltaY) || e.mods.isShiftDown();
 

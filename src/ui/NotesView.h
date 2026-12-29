@@ -36,7 +36,7 @@ class NotesView final : public juce::Component,
                         private juce::ChangeListener
 {
 public:
-    NotesView (te::Edit&, Selection&, SongWatcher&, Actions&);
+    NotesView (te::Edit&, Selection&, SongWatcher&, Actions&, ToolOptions&);
     ~NotesView() override;
 
     /** What the Edit actions do here while this panel has focus. */
@@ -173,9 +173,9 @@ private:
 
     static constexpr int clickSlop = 3;           // pixels a press may move and still be a click
     static constexpr int defaultVelocity = 100;   // DRAFT: what Reset and Erase put a velocity back to
-    /** The tools' options (Properties' Now), and what to do after one changed: saved, and everything showing it again. */
-    NoteToolOptions tools;
-    void toolsChanged();
+    /** The tools' options (Properties' Now), shared with the other windows. */
+    ToolOptions& toolOptions;
+    NoteToolOptions& tools { toolOptions.options };
     /** An app setting, read and changed (settings.md). */
     template <typename T> T setting (const AppSetting<T>& s) const { return settingOf (edit.engine, s); }
     std::unique_ptr<SettingsWatcher> followWatcher;     // choosing how it follows starts it again after a scroll by hand
@@ -250,8 +250,6 @@ private:
     /** What the Erase tool takes. */
     bool erasesNotes() const { return tools.erases != NoteToolOptions::Erases::points; }
     bool erasesLanes() const { return tools.erases != NoteToolOptions::Erases::notes; }
-    /** What a press in a controller lane does with this tool. */
-    LaneStack::Press lanePress() const;
     // Pitch lines (note-lines.md): drawn on every note that has one, edited with the Pitch line tool as any curve lane is.
     CurveLaneEditor lines;
     NoteId lineNote = 0;                // the note whose line was last pressed (0: none), and its selected points
@@ -410,7 +408,7 @@ private:
     }
     void focusLost (FocusChangeType) override { toolSet.stopBorrowing(); }
     void frame() override { if (isShowing()) { updatePlayhead(); followPass(); updateSplitHover(); portal->poll(); } }
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { showSource(); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NotesView)
 };

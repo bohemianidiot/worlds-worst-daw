@@ -1,4 +1,5 @@
 #include "ArrangementView.h"
+#include "PenRows.h"
 #include "ArrangementViewHeaders.h"
 #include "DragFeel.h"
 #include "TrackMenus.h"
@@ -229,6 +230,7 @@ void ArrangementView::addActions()
     });
 
     const auto anyClips = [this, hasPoints, stretch] { return stretch().has_value() || (! hasPoints() && ! timelineClips().isEmpty()); };
+    handlePens (*this, toolOptions, [] { return true; });
     handle ("notes.mute", [this] { muteSelection(); }, anyClips).name = [this] { const auto clips = timelineClips(); return clipMuteName (clips); };
     const auto joinable = [this, stretch]
     {

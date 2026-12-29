@@ -223,7 +223,8 @@ private:
         NoScope scope;
         wwd::Actions actions (scope);
         wwd::ClipClipboard clipboard;
-        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard);
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView view (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
         wwd::Panel panel (wwd::Zone::arrangement, "Arrangement", view);
         panel.setSize (1000, 500);
         auto& portal = view.propertiesPanel();

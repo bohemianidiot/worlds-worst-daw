@@ -697,6 +697,21 @@ juce::Array<int> replacePoints (const CurveLane& lane, const CurvePoints& wanted
         if (points[(size_t) i].time >= start - 1.0e-9 && points[(size_t) i].time <= end + 1.0e-9)
             covered.add (i);
     lane.remove (covered);
+    if (! lane.holdsSteps())
+    {
+        const auto after = std::find_if (points.begin(), points.end(), [end] (const auto& p) { return p.time > end + 1.0e-9; });
+        CurvePoints held;
+        for (size_t i = 0; i < placed.size(); ++i)
+        {
+            held.push_back (placed[i]);
+            held.back().step = false;
+            if (! placed[i].step || (i + 1 == placed.size() && after == points.end()))   // the last holds by itself, with nothing after it
+                continue;
+            if (const auto at = (i + 1 < placed.size() ? placed[i + 1].time : after->time) - laneHair; at > placed[i].time)
+                held.push_back ({ at, placed[i].value, 0.0f, false });
+        }
+        placed = std::move (held);
+    }
     for (const auto& p : placed)
     {
         const auto index = lane.add (p);

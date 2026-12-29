@@ -11,7 +11,7 @@
 #include "PortalIcons.h"
 #include "ClipRows.h"
 #include "GridMenu.h"
-#include "PortalRows.h"
+#include "PenRows.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
 
@@ -35,19 +35,6 @@ PortalRow velocityRow (const juce::String& id, const juce::String& label, const 
     return row;
 }
 
-/** One of the tools' lengths, in `units`; always longer than nothing. */
-PortalRow lengthRow (const juce::String& id, const juce::String& label, const juce::String& tip, TimeValue& value, const std::vector<TimeUnit>& units,
-                     std::function<TimeScale()> scale, std::function<void()> changed)
-{
-    using Options = NoteToolOptions;
-    std::vector<TimeTravel> travels;
-    for (const auto u : units)
-        travels.push_back (u == TimeUnit::milliseconds ? TimeTravel { u, 5.0, 2000.0 }
-                         : u == TimeUnit::gridSteps    ? TimeTravel { u, Options::penStepsMin, Options::penStepsMax }
-                                                       : TimeTravel { u, Options::penNoteMin, Options::penNoteMax });
-    return asNumber (timeRow (id, label, tip, [&value] { return value; }, [&value, changed = std::move (changed)] (TimeValue v) { value = v; changed(); }, std::move (travels), std::move (scale)));
-}
-
 /** The grids Quantize while recording offers besides the song's. */
 constexpr const char* recordGrids[] { "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/16t", "1/32", "1/32t", "1/64" };
 
@@ -56,7 +43,7 @@ constexpr const char* recordGrids[] { "1/4", "1/4t", "1/8", "1/8t", "1/16", "1/1
 std::vector<PortalBlock> NotesView::describeNow()
 {
     using Options = NoteToolOptions;
-    const auto changed = [this] { toolsChanged(); };
+    const auto changed = [this] { toolOptions.changed(); };
     const auto scale = [this] { return timeScaleAt (viewStart); };
     const auto block = [this] (Tool t, const juce::String& id, const juce::String& name)
     {
@@ -77,23 +64,8 @@ std::vector<PortalBlock> NotesView::describeNow()
     };
 
     auto draw = block (Tool::draw, "draw", "Draw tool");
-    juce::StringArray penNames;
-    for (const auto& [shape, name] : penShapes())
-        penNames.add (name);
-    const auto penAt = [] (int i) { return penShapes()[(size_t) i].first; };
-    auto pens = iconRow ("notes.tool.pen", "Pen shape", "What the Draw tool paints in the velocity and controller lanes. Shift+P cycles the shapes", penNames,
-                         [penAt] (int i) { return portalIcons::pen (penAt (i)); },
-                         [this]
-                         {
-                             const auto& all = penShapes();
-                             return (int) (std::find_if (all.begin(), all.end(), [this] (const auto& p) { return p.first == tools.pen; }) - all.begin());
-                         },
-                         [this, penAt] (int i) { actions.run (penActionOf (penAt (i)), this); });
-    draw.rows = {
-        pens,
-        when (lengthRow ("notes.tool.step", "Step width", "How wide each step is, for the Sine, Triangle, Square and Random pens and for a " + commandKey() + "-drag's run of notes; the wheel while drawing in a lane changes it too",
-                         tools.penStep, { TimeUnit::gridSteps, TimeUnit::noteValue }, scale, changed),
-              [this] { return penUsesStep (tools.pen) || tools.paintRuns; }, 0),
+    draw.rows = penRows ("notes.tool", toolOptions, actions, *this, scale, "for a " + commandKey() + "-drag's run of notes", [this] { return tools.paintRuns; });
+    draw.rows.insert (draw.rows.end(), {
         toggleRow ("notes.tool.paintRuns", commandKey() + "-drag paints a run", "Holding " + commandKey() + " as you drag lays a run of notes, one every step width",
                    [this] { return tools.paintRuns; }, [this, changed] (bool on) { tools.paintRuns = on; changed(); }),
         choiceRow ("notes.tool.length", "New note length", "How long a new note is (keep dragging as you draw it to set its length by hand)",
@@ -108,7 +80,7 @@ std::vector<PortalBlock> NotesView::describeNow()
               [this] { return tools.newVelocity == Options::Velocity::random; }),
         when (beside (velocityRow ("notes.tool.velocityHigh", "And", "The loudest a new note can be", tools.velocityHigh, changed), "notes.tool.velocityLow"),
               [this] { return tools.newVelocity == Options::Velocity::random; }),
-    };
+    });
 
     auto cut = block (Tool::split, "split", "Split tool");
     cut.rows = {

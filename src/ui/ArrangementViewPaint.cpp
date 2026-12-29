@@ -311,12 +311,13 @@ void ArrangementView::paint (juce::Graphics& g)
     for (const auto& line : splitLines)
         g.fillRect (line);
 
-    if (const auto drawn = drag == Drag::box ? box : curves.boxBeingDrawn(); ! drawn.isEmpty())
+    curves.paintOver (g);
+    if (drag == Drag::box && ! box.isEmpty())
     {
         g.setColour (t.roles.selectionBox);
-        g.fillRect (drawn);
+        g.fillRect (box);
         g.setColour (t.roles.accent);
-        g.drawRect (drawn, t.line);
+        g.drawRect (box, t.line);
     }
     g.restoreState();
 

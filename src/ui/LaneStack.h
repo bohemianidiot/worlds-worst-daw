@@ -5,7 +5,6 @@
 #include <optional>
 #include <set>
 #include "CurveLaneEditor.h"
-#include "NoteToolOptions.h"
 
 namespace wwd
 {
@@ -17,9 +16,6 @@ public:
     bool folded = false;
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
 };
-
-/** The named action that picks a pen shape (`notes.penFree`, ...). */
-const char* penActionOf (PenShape);
 
 /** The lanes under the Notes panel's notes (midi-tools.md "Controller lanes", properties-portal.md "The lane stack"):
     Velocity and Release (each note's values, stalks the panel draws and edits) and the clip's controllers (pitch bend,
@@ -50,9 +46,7 @@ public:
         /** A bar.beat for a beat, for tooltips. */
         std::function<juce::String (double)> beatText;
         /** The tool's pointer for Draw or Erase in a lane. */
-        std::function<juce::MouseCursor (bool draw)> toolPointer;
-        /** The Draw tool's pen (its shape and step width: the tool's options, the panel's). */
-        std::function<NoteToolOptions&()> tools;
+        std::function<juce::MouseCursor (Tool)> toolPointer;
         /** Velocity's or Release's own items for its right-click (Reset). */
         std::function<void (juce::PopupMenu&, int kind)> stalkItems;
         /** A height, the lanes or the folding changed: the panel lays out again. */
@@ -65,7 +59,7 @@ public:
         std::function<void()> gripDrop;
     };
 
-    LaneStack (juce::Component& panel, Actions&, ActionScope&, Host);
+    LaneStack (juce::Component& panel, Actions&, ActionScope&, ToolOptions&, Host);
     ~LaneStack();
 
     /** The clip whose lanes show (null: none). A beat clip's are Velocity and Release only (`stalksOnly`). */
@@ -113,10 +107,8 @@ public:
     void paintWells (juce::Graphics&) const;
     void paintCurves (juce::Graphics&) const;
 
-    /** "Square, 1/8 steps": the shape, and the step for shapes that have one. */
-    juce::String penName (double grid) const;
     /** The wheel during a Draw drag (here or in the velocity lane): the step half or twice as wide. */
-    void wheelPen (float delta, bool free);
+    void wheelPen (float delta, bool free) { curves.wheelPen (delta, free); }
 
     /** A press on an edge: the stack's (every lane), one between two lanes (those two), or the headers' right. Takes the
         drag from there; false when `p` isn't on one. */
@@ -124,21 +116,20 @@ public:
     /** The pointer and tooltip over an edge; false when not on one. */
     bool hoverEdge (juce::Point<int>, juce::String& tip);
 
-    /** The panel's tool decides what a press in a curve lane does: Draw draws with the pen, Erase deletes points under its
-        drag, the others are the curve-lane gestures. */
-    enum class Press { edit, draw, erase };
-    void mouseDown (const juce::MouseEvent&, Press);
+    /** The tool in hand decides what a press in a curve lane does: Draw draws, Erase wipes, the others are the curve-lane
+        gestures (CurveLaneEditor). */
+    void mouseDown (const juce::MouseEvent&, Tool);
     bool mouseDrag (const juce::MouseEvent&);
     bool mouseUp (const juce::MouseEvent&);
     /** The tooltip for what's under the mouse; sets the cursor. */
-    juce::String mouseMove (const juce::MouseEvent&, Press);
+    juce::String mouseMove (const juce::MouseEvent&, Tool);
     void mouseExit();
     /** Over the headers with Alt, lane heights; a plain wheel over the stack scrolls it, when it's taller than shown. */
     bool mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&);
     /** Esc while a header is dragged: its lane stays where it was. False when none is. */
     bool cancelMove();
-    bool isDragging() const { return drag != Drag::none || curves.isDragging(); }
-    bool isDrawing() const { return drag == Drag::draw; }
+    bool isDragging() const { return dragsEdge || curves.isDragging(); }
+    bool isDrawing() const { return curves.isDrawing(); }
 
     /** The lane last clicked: in it (Select all and Paste act on it, as in the arrangement) or by its header (then Delete
         hides it). Its points selected: the Edit actions act on them (the notes otherwise). */
@@ -198,20 +189,7 @@ private:
     std::vector<int> startSizes;      // the lanes' heights (or the headers' width) as its drag began
     void dragEdge (const juce::MouseEvent&);
 
-    /** A Draw or Erase drag shows what it will do and writes it once, on release (one undo step, nothing written
-        meanwhile for a recording pass to join). */
-    enum class Drag { none, draw, erase, edge };
-    Drag drag = Drag::none;
-    std::shared_ptr<const ControllerLane> drawing;
-    CurvePoints path;                   // the Draw drag's (beat, value) samples
-    CurvePoints placed;                 // what the drag will write (Draw), or the points it will delete (Erase)
-    bool erases (double time) const { return erasing.has_value() && time >= erasing->getStart() && time <= erasing->getEnd(); }
-    std::optional<juce::Range<double>> erasing;   // an Erase drag's time span; its points are found on release
-    juce::Point<int> drawnAt;           // the mouse, for the pen's readout
-    juce::ModifierKeys drawMods;
-    juce::int64 seed = 0;
-    double eraseFrom = 0.0;
-    void updateDrawing();
+    bool dragsEdge = false;
 
     int laneHeight (int index) const;
     int heightStep (float wheelDelta) const;   // a lane's height change for a wheel move over its header
@@ -225,7 +203,6 @@ private:
     /** The curve at `index`; null for Velocity and Release. */
     std::shared_ptr<const ControllerLane> lane (int index) const;
     int indexOf (const CurveLane&) const;
-    float drawnValue (int kind, float value, const juce::ModifierKeys&) const;
     float centreReach() const;
     void clampScroll();
     void toggleFold (int kind);

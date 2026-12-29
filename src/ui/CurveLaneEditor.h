@@ -4,6 +4,8 @@
 #include "engine/Automation.h"
 #include "Actions.h"
 #include "DragFeel.h"
+#include "NoteToolOptions.h"
+#include "Tools.h"
 
 namespace wwd
 {
@@ -25,7 +27,10 @@ struct LaneGeometry
     point on the line (or deletes one, or straightens a bent segment), click selects, Ctrl/Shift-click adds, a drag on
     empty space boxes points, dragging moves them (Alt off the grid, Shift locks an axis, Ctrl fine), a segment drags
     up and down, Alt-drag or its bend handle bends it, right-click offers (in this order) Reset to default and the Edit
-    actions on a point or a segment's Shape, then Paste and Clear lane, then the host's own items. The host hands over each lane as it's pressed or painted. */
+    actions on a point or a segment's Shape, then Paste and Clear lane, then the host's own items. With the Draw tool a
+    drag draws with the pen, with Erase it wipes the points it crosses (tools.md); either shows what it will do and writes
+    it once, on release: one undo step, and nothing meanwhile for a recording pass to join. The host hands over each lane
+    as it's pressed or painted, and the tool in hand. */
 class CurveLaneEditor
 {
 public:
@@ -57,23 +62,32 @@ public:
     /** The lane's curve, points (the selected in `automation.point`), bend handles on the hovered segment and the
         segments touching a selected point, and while a point moves its value beside it. */
     void paint (juce::Graphics&, const CurveLane&, const LaneGeometry&) const;
+    /** Over every lane: the selection box, and the step being drawn, by the mouse. */
+    void paintOver (juce::Graphics&) const;
 
-    void mouseDown (const juce::MouseEvent&, std::shared_ptr<const CurveLane>, const LaneGeometry&);
+    /** For the Draw tool: the options, whose pen it draws with; the grid step in beats (0: none), which is what Triangle,
+        Square and Random change on; and the lane's time in beats and back (empty: it counts beats). */
+    ToolOptions* toolOptions = nullptr;
+    std::function<double()> gridStep;
+    std::function<double (double)> toBeats, fromBeats;
+    /** The wheel while drawing: the step half or twice as wide (`free`: a quarter of that). */
+    void wheelPen (float delta, bool free);
+    bool isDrawing() const { return drag == Drag::draw; }
+
+    void mouseDown (const juce::MouseEvent&, std::shared_ptr<const CurveLane>, const LaneGeometry&, Tool = Tool::pointer);
     /** Adds a point where the mouse is (on the line, or with no points at the mouse's value), dragged from there: a double-click's. */
     void drawPoint (const juce::MouseEvent&, std::shared_ptr<const CurveLane>, const LaneGeometry&);
     /** False when no lane drag is going on (the host handles the event). */
     bool mouseDrag (const juce::MouseEvent&);
     bool mouseUp (const juce::MouseEvent&);
     /** Hover: the segment under the mouse shows its handle. Returns the tooltip for what's under it. */
-    juce::String mouseMove (const juce::MouseEvent&, const CurveLane&, const LaneGeometry&);
+    juce::String mouseMove (const juce::MouseEvent&, const CurveLane&, const LaneGeometry&, Tool = Tool::pointer);
     void mouseExit();
     juce::MouseCursor cursorAt (const CurveLane&, const LaneGeometry&, juce::Point<int>) const;
     /** The style element under `p` (Settings' picker): the bend handle, the curve (a point or segment), or null. */
     const char* elementAt (const CurveLane&, const LaneGeometry&, juce::Point<int>) const;
 
     bool isDragging() const { return drag != Drag::none; }
-    /** The selection box being drawn over points, or empty. */
-    juce::Rectangle<int> boxBeingDrawn() const { return drag == Drag::box ? box : juce::Rectangle<int>(); }
     /** The lane a drag is in (to find its geometry again as the view scrolls), or null. `geometryOf` answers an
         empty area for a lane that's gone, which ends the drag. */
     const CurveLane* draggedLane() const { return active.get(); }
@@ -101,7 +115,7 @@ private:
     Actions& actions;
     ActionScope& scope;
 
-    enum class Drag { none, points, segment, bend, box };
+    enum class Drag { none, points, segment, bend, box, draw, erase };
     Drag drag = Drag::none;
     std::shared_ptr<const CurveLane> active;   // the lane a drag is in
     CurvePoints pointsFrom;            // the lane as the drag began
@@ -115,6 +129,21 @@ private:
     juce::String hoverLane;            // the lane and segment showing their handle under the mouse
     int hoverSegment = -1;
     CurveClipboard clipboard;   // unless shared
+
+    CurvePoints path;                  // the Draw drag's samples, their times in beats
+    CurvePoints placed;                // what it will write
+    juce::int64 seed = 0;
+    juce::ModifierKeys drawMods;
+    juce::Point<int> drawnAt;          // the mouse, for the step's readout
+    juce::Range<double> erasedFrom;    // where an Erase drag was pressed, a point's width of it
+    std::optional<juce::Range<double>> erasing;   // an Erase drag's stretch: the points in it are found on release
+    juce::Range<double> wiped (const juce::MouseEvent&, const LaneGeometry&) const;   // a point's width at the mouse
+    void startTool (const juce::MouseEvent&, const LaneGeometry&, Tool);
+    void dragTool (const juce::MouseEvent&, const LaneGeometry&);
+    void updateDrawing();
+    void finishTool();
+    float valueAt (const LaneGeometry&, const juce::MouseEvent&) const;   // the mouse's, as the lane snaps it
+    bool erases (const CurvePoint& p) const { return erasing.has_value() && p.time >= erasing->getStart() && p.time <= erasing->getEnd(); }
 
     float reach() const;
     int pointAt (const CurvePoints&, const LaneGeometry&, juce::Point<int>) const;

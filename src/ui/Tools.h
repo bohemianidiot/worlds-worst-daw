@@ -20,6 +20,8 @@ struct ToolPointer
     juce::Point<int> hotspot;
 };
 ToolPointer toolPointer (const Theme&, Tool, float scale);
+/** What shows where the tool in hand does nothing: a barred circle, drawn the same way. */
+ToolPointer refusingPointer (const Theme&, float scale);
 
 /** A window's tools and the one in hand, for the session (tools.md "One tool row for every window"). The window makes one
     from its list, gives each action to `choose`, and passes on its key changes, a lost focus and Esc. */
@@ -47,6 +49,8 @@ public:
     /** A tool's pointer over the window. */
     juce::MouseCursor pointerOf (Tool) const;
     juce::MouseCursor pointer() const { return pointerOf (tool); }
+    /** Where it does nothing. */
+    juce::MouseCursor refusal() const { return drawnPointer ({}); }
     /** The tool in hand, as this window has it. */
     const Item& item() const;
     /** What its button says: name, key, what it does. */
@@ -65,7 +69,8 @@ private:
     static constexpr juce::uint32 holdMs = 250;   // DRAFT
 
     /** The last pointer drawn: again only when the tool, its colours or the display's scale change. */
-    struct Drawn { Tool tool; juce::Colour ink, halo; float scale; juce::MouseCursor cursor; };
+    juce::MouseCursor drawnPointer (std::optional<Tool>) const;
+    struct Drawn { std::optional<Tool> tool; juce::Colour ink, halo; float scale; juce::MouseCursor cursor; };
     mutable std::optional<Drawn> drawn;
 };
 

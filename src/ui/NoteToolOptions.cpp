@@ -94,6 +94,13 @@ double NoteToolOptions::penStepBeats (double grid) const
     return std::max (shortest, penStep.toBeats ({ grid > 0.0 ? grid : 0.25, 2.0 }));   // a note value or grid steps: the tempo doesn't matter
 }
 
+juce::String NoteToolOptions::penName (double grid) const
+{
+    const auto& all = penShapes();
+    const juce::String name = std::find_if (all.begin(), all.end(), [this] (const auto& p) { return p.first == pen; })->second;
+    return penUsesStep (pen) ? name + ", " + noteValueText (penStepBeats (grid)) + " steps" : name;
+}
+
 void NoteToolOptions::wheelPenStep (double direction, bool free)
 {
     const auto steps = penStep.unit == TimeUnit::gridSteps;

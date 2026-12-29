@@ -30,8 +30,7 @@ struct StackPanel final : juce::Component, wwd::ActionScope
         host.selectionChanged = [] {};
         host.movePlayhead = [] (double, bool) {};
         host.beatText = [] (double) { return juce::String(); };
-        host.toolPointer = [] (bool) { return juce::MouseCursor(); };
-        host.tools = [this]() -> wwd::NoteToolOptions& { return tools; };
+        host.toolPointer = [] (wwd::Tool) { return juce::MouseCursor(); };
         host.stalkItems = [] (juce::PopupMenu&, int) {};
         host.relayout = [this] { layOut(); };
         host.setFolded = [this] (bool f) { folded = f; stack->setFolded (f); layOut(); };
@@ -40,7 +39,7 @@ struct StackPanel final : juce::Component, wwd::ActionScope
         host.gripDrop = [] {};
         setVisible (true);   // else nothing is under the mouse
         setSize (800, 600);
-        stack = std::make_unique<wwd::LaneStack> (*this, actions, *this, std::move (host));
+        stack = std::make_unique<wwd::LaneStack> (*this, actions, *this, tools, std::move (host));
         stack->show (&clip, beat);
         layOut();
     }
@@ -76,7 +75,7 @@ struct StackPanel final : juce::Component, wwd::ActionScope
     juce::Point<int> titleOf (int kind) const { return { 50, stack->areaOf (kind).getY() + 12 }; }
 
     wwd::Actions actions { *this };
-    wwd::NoteToolOptions tools;
+    wwd::ToolOptions tools { nullptr };
     std::unique_ptr<wwd::LaneStack> stack;
     int notesCleared = 0, header = 0;
     bool folded = false;

@@ -18,14 +18,6 @@
 
 namespace wwd
 {
-void NotesView::toolsChanged()
-{
-    tools.save (appStorage());
-    portal->refresh();
-    actions.onRun();   // menus' ticks
-    repaint();
-}
-
 TimeScale NotesView::timeScaleAt (double beat) const
 {
     auto& tempo = edit.tempoSequence;
@@ -66,10 +58,4 @@ int NotesView::newNoteVelocity (int index) const
     }
     return tools.velocity;
 }
-
-LaneStack::Press NotesView::lanePress() const
-{
-    return toolSet.get() == Tool::draw ? LaneStack::Press::draw : toolSet.get() == Tool::erase ? LaneStack::Press::erase : LaneStack::Press::edit;
-}
-
 } // namespace wwd

@@ -29,13 +29,14 @@
 
 namespace wwd
 {
-ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c)
+ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Selection& s, SongWatcher& w, Actions& a, ClipClipboard& c, ToolOptions& options)
     : curves (*this, a, *this), edit (e), storage (store), selection (s), watcher (w), actions (a), clipboard (c),
       timeline (e, s, w, a, *this, { [this] (double seconds) { return timeToX (seconds); },
                                      [this] (float x) { return xToTime (x); },
                                      [this] (te::TimePosition time) { return snapped (time); },
                                      [this] { return storage.get (settings::sectionsMoveMusic); },
-                                     [this] { return std::pair (storage.get (settings::newSectionBars), storage.get (settings::newSectionsNumbered)); } })
+                                     [this] { return std::pair (storage.get (settings::newSectionBars), storage.get (settings::newSectionsNumbered)); } }),
+      toolOptions (options)
 {
     // Automation lanes: the shared curve-lane gestures, on the selection's lane and points (automation.md).
     const auto parameterOf = [] (const CurveLane& lane) { return &dynamic_cast<const ParameterLane&> (lane).parameter(); };
@@ -62,6 +63,10 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
         if (! isAnythingRecording (edit))
             placePlayhead (seconds);
     };
+    curves.toolOptions = &toolOptions;
+    curves.gridStep = [this] { return gridStep(); };
+    curves.toBeats = [this] (double seconds) { return edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (seconds)).inBeats(); };
+    curves.fromBeats = [this] (double beats) { return edit.tempoSequence.toTime (te::BeatPosition::fromBeats (beats)).inSeconds(); };
     curves.shared = &clipboard;
     curves.geometryOf = [this] (const CurveLane& lane)
     {
@@ -127,6 +132,7 @@ ArrangementView::ArrangementView (te::Edit& e, AppPropertyStorage& store, Select
 
     watcher.add (*this);
     selection.addChangeListener (this);
+    toolOptions.addChangeListener (this);
     songChanged();
 }
 
@@ -151,6 +157,7 @@ void ArrangementView::placePlayhead (double seconds)
 ArrangementView::~ArrangementView()
 {
     selection.removeChangeListener (this);
+    toolOptions.removeChangeListener (this);
     watcher.remove (*this);
 }
 

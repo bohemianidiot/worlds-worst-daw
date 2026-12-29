@@ -132,7 +132,7 @@ void NotesView::mouseMove (const juce::MouseEvent& e)
     }
     if (source != nullptr && overLanes && ! stalks.has_value() && spanEdgeAt (e.getPosition()) == Drag::none)
     {
-        setTooltip (laneStack->mouseMove (e, lanePress()));
+        setTooltip (laneStack->mouseMove (e, toolSet.get()));
         return;
     }
     laneStack->mouseExit();
@@ -286,7 +286,7 @@ void NotesView::mouseDown (const juce::MouseEvent& e)
             return;
         selected.clear();   // points are one selection, notes another
         clearSpan();
-        laneStack->mouseDown (e, lanePress());
+        laneStack->mouseDown (e, toolSet.get());
         repaint();
         return;
     }
@@ -816,7 +816,6 @@ void NotesView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     if (drag == Drag::velocityDraw || laneStack->isDrawing())
     {
         laneStack->wheelPen (delta, e.mods.isAltDown());
-        toolsChanged();
         if (drag == Drag::velocityDraw)
             mouseDrag (e.withNewPosition (e.getPosition()));
         return;

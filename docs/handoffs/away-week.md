@@ -30,7 +30,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2, 6.3 and 6.5 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.4; section 6, "Start 6.4 here" |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
-| 7 | Tools for every window that needs them | Opus | **steps 1 to 3 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join). Next, in a fresh chat: step 4, Draw; section 7, "Start step 4 here" |
+| 7 | Tools for every window that needs them | Opus | **steps 1 to 4 of 6 done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes). Next, in a fresh chat: step 5, Slip and Stretch; section 7, "Start step 5 here" |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | not started |
@@ -239,11 +239,18 @@ Roadmap 22.2. Build [tools.md](../systems/tools.md), its six steps in order, a c
 - **Step 2:** the row is in the Arrangement's corner beside the grid button, with room for the two tools still to come. **One action a tool** for every window (`notes.splitTool` is Split everywhere), because a key runs one action only: two actions on C would have taken it from each other. What a tool does in a window is said in that window's list.
 - **Step 3:** a muted clip was already silent in playback, export and freeze, audio and MIDI, and in a launched cell: tests say so (`tests/JoinTest.cpp`, `CellLaunchTest.cpp`). Two gaps were ours: a take kept from a muted clip stayed silent when chosen, and overdubbing went into silence. Slicing's muted clip comes back with 0. Join's rules are in tools.md; its core is `src/engine/Join.h`. In a test, don't keep hold of a clip across a freeze: the engine hands the old object back, off its track.
 
-**Start step 4 here** (nothing of it is written yet)
-- **A new tool** needs: `Tool` and its icon (Tools), its action (Actions.cpp), a line in the window's list (ArrangementView.h), then `pressTool` and a `Drag`. Draw is `notes.drawTool`, D, already there.
-- **Lanes** still take only the Pointer: Erase on a lane comes with step 4. The drawing and wiping there are `LaneStack`'s, the Notes panel's own, and have to move to `CurveLaneEditor` to be shared.
-- **Variants** (step 5): `ToolRow`'s button opens them on a hold already (`onVariants`), but nothing sets it, and the button is private to Tools.cpp: give a tool in the list its variants and let `ToolRow` set it.
-- **Pictures:** `--screens=arrangement-tools` shows a tool in hand with its options.
+- **Step 3, tried in the running app** (Graphite): Join's progress window, audio and MIDI joined together, one undo for both, and muted Session cells all work. **Cancel froze the app for good,** in Export, Freeze and Bounce too: the window's thread waited for a render that was waiting for it. Fixed in a commit of its own (its message says pillar 4; it's 8), and `--check-themes` now presses Cancel.
+- **Step 4:** drawing and wiping in lanes is `CurveLaneEditor`'s, for Notes and the Arrangement; `LaneStack`'s own is gone. The pen is one choice for every window (`ToolOptions`, its rows in `PenRows`). Drawing in an automation lane crashed the app until a screenshot in mid-drag showed it: **a test of a drag should paint before it lets go** (`drawTool` in ViewsTest.cpp does).
+- **Seen once, not explained:** "a clicked clip's halves are both selected" (ViewsTest.cpp) failed in one full run and in none since. Split reads the real keyboard for Shift and Alt, so a key held during the run is possible.
+
+**Start step 5 here** (nothing of it is written yet)
+- **A new tool** needs: `Tool` and its icon (Tools), its action (Actions.cpp), a line in the window's list (ArrangementView.h), then `pressTool`, a `Drag`, and its pointer (`mouseMove`; `ToolSet::refusal()` where it does nothing).
+- **Variants:** Slip and Stretch are the Pointer's, on a hold. `ToolRow`'s button opens them already (`onVariants`), but nothing sets it, and the button is private to Tools.cpp: give a tool in the list its variants and let `ToolRow` set it.
+- **Ctrl+Alt-drag for Slip:** `DragFeel.h` first; Ctrl adds and copies there, Alt copies. If it isn't clean, leave Slip to its tool and say so.
+- **Not built, and in no step's list:** the setting *Pointer selects time in the upper half of a clip* (off). It's small; it fits step 5.
+- **Step 6:** Marker's B is already Notes' Pitch line, and one letter is one tool in every window. Pick another letter, or make them one tool.
+- **Pictures:** `--screens=arrangement-tools` shows Split, Draw and Mute in hand.
+- **At the end:** the reviewer's full pass on all the tools together. No step has been built or tested on a Mac since step 1: check CI.
 
 ## 8 and 9. Devices
 Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: decisions.md 2026-12-23 "How devices look", `prototypes/device-looks/`, and 14-look.md: "Each control's form fits its job", "Devices rearrange when their panel is tall", Porcelain's colours. Write the spec first (`stock-devices.md` or a page of its own), with what well-loved plugins do for each kind of device. Session 8 builds the kit (pictures you drag, switches, steppers, type pickers, faders with meters, dials) and one device of each kind; session 9 does every other one. All controls stay reachable, automatable, mappable and modulated; songs open unchanged; pictures cost nothing when nothing moves and never touch the audio thread.
@@ -293,6 +300,11 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   3. **Join takes what lies between** the clips you picked, and with a stretch of time selected makes a clip exactly that long, as Live does.
   4. **Joined audio stops following the song's tempo** until you give it one, as a bounce does. Should it follow by itself?
   5. **To try:** join a vocal's pieces across a fade and a gap, and listen at the seams.
+- **Draw (tools.md step 4, 29 December).** D, or the pencil over the track names.
+  1. **A click makes one bar** and leaves you in the Arrangement; a double-click with the Pointer opens the new clip. Should a click with Draw open it too?
+  2. **Dragging over a later clip replaces what it covers;** the clip before is never cut. Or stop at the later one too?
+  3. **One pen for every window:** Square chosen in Notes is Square in the Arrangement. Or each its own?
+  4. **To try:** Square on a volume lane, turning the wheel while you draw.
 - **The look (session 3).** Open `prototypes/graphics-page/index.html`. Everything on it is a draft; these are the calls worth your eye:
   1. **The ten controls on *Adjust*.** Is one missing that you'd reach for, or one you never would?
   2. **Rounder or squarer?** Panels are 16 px in Porcelain (20 today), 18 in Lava (22 today), square in Graphite. Everything inside follows from that one number.

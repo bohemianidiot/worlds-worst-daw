@@ -1076,6 +1076,13 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     add ([this, shoot]
     {
         shoot ("arrangement-tools", *getTopLevelComponent());
+        actions.run ("notes.drawTool", &session->arrangement);
+        actions.run ("notes.penSquare", &session->arrangement);
+    });
+    add ([this, shoot]
+    {
+        shoot ("arrangement-draw", *getTopLevelComponent());
+        actions.run ("notes.penFree", &session->arrangement);   // every window's pen
         actions.run ("tool.mute", &session->arrangement);
         juce::Array<wwd::te::Clip*> some;   // every other clip silent
         for (auto* track : wwd::te::getAudioTracks (session->song.getEdit()))

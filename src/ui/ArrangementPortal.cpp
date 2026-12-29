@@ -1,7 +1,7 @@
 #include "ArrangementView.h"
 #include "ClipRows.h"
 #include "PaletteField.h"
-#include "PortalRows.h"
+#include "PenRows.h"
 #include "SeveralRows.h"
 #include "TrackRows.h"
 #include "engine/CellRecorder.h"
@@ -56,7 +56,14 @@ PortalDescription ArrangementView::describe()
     const PortalBlock split { .id = "split", .heading = [] { return juce::String ("Split tool"); },
                               .rows = { settingRow (&storage, settings::splitEveryTrack, "arrangement.tool.splitEveryTrack") },
                               .shown = [this] { return tools.get() == Tool::split; } };
-    d.now = { split, clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
+    const auto scale = [this]
+    {
+        return TimeScale { gridStep(), edit.tempoSequence.getBeatsPerSecondAt (te::TimePosition::fromSeconds (viewStart)) };
+    };
+    const PortalBlock draw { .id = "draw", .heading = [] { return juce::String ("Draw tool"); },
+                             .rows = penRows ("arrangement.tool", toolOptions, actions, *this, scale),
+                             .shown = [this] { return tools.get() == Tool::draw; } };
+    d.now = { draw, split, clips, describeTime(), describeTimelineItem(), describeTempoMark(), tracks,
               quickBlock ("arrangement", { action ("clip.edit", hasClips, "Edit"), action ("edit.split", hasEither), action ("edit.duplicate", hasEither), action ("notes.mute", hasEither), action ("notes.glue", hasEither, "Join"),
                                            action ("edit.quantize", [this, hasClips]
                                            {

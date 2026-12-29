@@ -40,7 +40,7 @@ struct Panel
         actions = std::make_unique<wwd::Actions> (scope);
         actions->onRun = [] {};
         selection->editClip (clip.get());
-        view = std::make_unique<wwd::NotesView> (*edit, *selection, *watcher, *actions);
+        view = std::make_unique<wwd::NotesView> (*edit, *selection, *watcher, *actions, toolOptions);
         view->setVisible (true);
         view->setSize (1400, 700);
         shown();
@@ -90,6 +90,7 @@ struct Panel
     std::unique_ptr<wwd::SongWatcher> watcher;
     std::unique_ptr<wwd::Selection> selection;
     std::unique_ptr<wwd::Actions> actions;
+    wwd::ToolOptions toolOptions { nullptr };
     std::unique_ptr<wwd::NotesView> view;
 };
 

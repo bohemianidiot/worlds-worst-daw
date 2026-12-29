@@ -47,7 +47,10 @@ juce::Path toolIcon (Tool tool)
     return p;
 }
 
-ToolPointer toolPointer (const Theme& t, Tool tool, float scale)
+namespace
+{
+/** An icon as a pointer, its hotspot at `hot` in the unit square. */
+ToolPointer pointerFrom (const Theme& t, juce::Path icon, juce::Point<float> hot, float scale)
 {
     const auto logical = (float) (t.size.row + t.size.row / 4);
     const auto side = juce::roundToInt (logical * scale);
@@ -56,7 +59,6 @@ ToolPointer toolPointer (const Theme& t, Tool tool, float scale)
     juce::Image image (juce::Image::ARGB, side, side, true);
     {
         juce::Graphics g (image);
-        auto icon = toolIcon (tool);
         icon.applyTransform (juce::AffineTransform::scale (span).translated (pad, pad));
         g.setColour (t.roles.surface);
         g.strokePath (icon, juce::PathStrokeType ((float) t.line * 3.0f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -64,11 +66,24 @@ ToolPointer toolPointer (const Theme& t, Tool tool, float scale)
         g.strokePath (icon, juce::PathStrokeType ((float) t.line * 1.5f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     // In points, not the picture's pixels: a hotspot outside its size in points is one macOS can't use.
-    const auto at = [&] (float x, float y) { return (juce::Point<float> (pad + span * x, pad + span * y) / scale).roundToInt(); };
-    const auto hot = tool == Tool::draw ? at (0.15f, 0.85f)    // the pencil's point
-                   : tool == Tool::erase ? at (0.5f, 0.8f)     // the eraser's edge
-                   : at (0.5f, 0.5f);                                  // the blade's cut
-    return { juce::ScaledImage (image, scale), hot };
+    return { juce::ScaledImage (image, scale), ((juce::Point<float> (pad, pad) + hot * span) / scale).roundToInt() };
+}
+} // namespace
+
+ToolPointer toolPointer (const Theme& t, Tool tool, float scale)
+{
+    return pointerFrom (t, toolIcon (tool), tool == Tool::draw ? juce::Point (0.15f, 0.85f)    // the pencil's point
+                                          : tool == Tool::erase ? juce::Point (0.5f, 0.8f)     // the eraser's edge
+                                          : juce::Point (0.5f, 0.5f), scale);                  // the blade's cut
+}
+
+ToolPointer refusingPointer (const Theme& t, float scale)
+{
+    juce::Path p;
+    p.addEllipse (0.2f, 0.2f, 0.6f, 0.6f);
+    p.startNewSubPath (0.29f, 0.29f);
+    p.lineTo (0.71f, 0.71f);
+    return pointerFrom (t, p, { 0.5f, 0.5f }, scale);
 }
 
 //==============================================================================
@@ -121,14 +136,16 @@ bool ToolSet::putDown()
     return true;
 }
 
-juce::MouseCursor ToolSet::pointerOf (Tool t) const
+juce::MouseCursor ToolSet::pointerOf (Tool t) const { return drawnPointer (t); }
+
+juce::MouseCursor ToolSet::drawnPointer (std::optional<Tool> t) const
 {
     const auto& theme = ThemeLookAndFeel::theme (component);
     const auto scale = (float) juce::Desktop::getInstance().getDisplays().getDisplayForRect (component.getScreenBounds())->scale;
     const auto ink = theme.roles.textPrimary, halo = theme.roles.surface;
     if (! drawn.has_value() || drawn->tool != t || drawn->ink != ink || drawn->halo != halo || drawn->scale != scale)
     {
-        const auto picture = toolPointer (theme, t, scale);
+        const auto picture = t.has_value() ? toolPointer (theme, *t, scale) : refusingPointer (theme, scale);
         drawn = Drawn { t, ink, halo, scale, juce::MouseCursor (picture.image, picture.hotspot) };
     }
     return drawn->cursor;

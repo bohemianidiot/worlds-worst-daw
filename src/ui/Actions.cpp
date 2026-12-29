@@ -120,7 +120,7 @@ std::vector<ActionInfo> makeList()
         // switch, hold it to borrow the tool until you let go. The ids of those the Notes panel had first still say so.
         { "notes.pointerTool", "Pointer tool", "Tools", "Selects, moves and trims", { key ('v') } },
         { "tool.range", "Range tool", "Tools", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross", { key ('a') } },
-        { "notes.drawTool", "Draw tool", "Tools", "Draws notes, and values in the lanes", { key ('d') } },
+        { "notes.drawTool", "Draw tool", "Tools", "Draws notes, empty clips, and values in lanes", { key ('d') } },
         { "notes.splitTool", "Split tool", "Tools", "A line shows where a click cuts a clip or a note in two", { key ('c') } },
         { "tool.mute", "Mute tool", "Tools", "Click or drag across clips to silence them, or to bring them back", { key ('t') } },
         { "notes.eraseTool", "Erase tool", "Tools", "Click or drag across clips or notes to delete them", { key ('e') } },

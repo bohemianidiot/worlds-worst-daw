@@ -1,6 +1,6 @@
 # Tools in every window that needs them
 
-Status: **DRAFT, steps 1 to 3 of 6 built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
+Status: **DRAFT, steps 1 to 4 of 6 built** (2026-12-29; roadmap 22.2; spec from away week session 2). Buildable; keys, icons and which tools ship are taste.
 
 ## Purpose
 The Notes panel has a set of tools; no other window has any. In the Arrangement everything is a gesture of the pointer, a key or a right-click, and three common edits have no gesture at all: marking a stretch of time *inside* a clip, sliding what a clip plays without moving it, and stretching a clip by its edge. Stephen asked for tools wherever they're needed, the Arrangement first (2026-12-24).
@@ -33,16 +33,18 @@ The row sits in the corner above the track headers, on the bar-number line, with
 | · *Slip* | Y | Drag inside a clip: its content moves, its edges stay. Also Ctrl+Alt-drag with the Pointer. Stops where the sound ends unless the clip repeats |
 | · *Stretch* | S | Drag a clip's edge: the clip gets longer by playing slower, at the same pitch. Audio through `ClipTime` (its tempo; it then follows the song's); a MIDI clip's notes spread out. The readout shows the length and the tempo |
 | **Range** | A | *(built)* Drag anywhere, over clips too: a stretch of time on the tracks crossed (`Selection::getRange`, as from empty space today). Double-click a clip: exactly its length |
-| **Draw** | D | On a MIDI or beat track: drag out an empty clip. On an automation lane: the Notes panel's pen and its shapes (`CurveLane`). On an audio track: the pointer says no |
+| **Draw** | D | *(built)* On a MIDI or beat track: drag out an empty clip, over whatever comes after it as any clip does, never into the clip before; a click makes one a bar long, or as long as the space there (DRAFT). On an automation lane: the Notes panel's pen and its shapes. On an audio or frozen track, or a clip: the pointer is a barred circle, and a press on the track says why |
 | **Split** | C | *(built)* As in Notes: a line shows the cut, a click cuts, Alt off the grid, Shift every track. A selected clip's halves are both selected |
 | **Mute** | T | *(built)* Click or drag across clips: silent, still there, drawn faint. Again to bring back; one drag does one of the two, whichever its first clip needed. `notes.mute` (key 0, as in Notes) does it to the selected clips, or to a selected stretch of time, cutting clips at its ends |
-| **Erase** | E | *(clips built; lanes with step 4, which brings the lane's drawing here)* Click or drag across clips to delete them; on a lane, wipes points |
+| **Erase** | E | *(built)* Click or drag across clips to delete them; on a lane, wipes the points it crosses |
 
 - **Join** *(built)* (`notes.glue`, Ctrl+J, as Glue in Notes; the core is `src/engine/Join.h`): a track's selected clips, and whatever lies between them, become one clip. With a stretch of time selected: what's inside it, exactly that long, even part of one clip (Live's way). One undo step.
   - **MIDI** plays the same notes: repeats, the groove, adjustments and what sources move are written in; chance stays a chance; controller lanes keep their points. A muted clip's notes come along muted. A clip's other variations don't.
   - **Audio** becomes a new file in the song's assets, with gain, fades, warping and the gaps written in, before the track's devices, at the highest rate among the files. A muted clip among them is silence in it; a track whose clips are all muted isn't joined, and with a sound file missing nothing is. The new clip doesn't follow the song's tempo until you give it one. It plays 2 samples (0.04 ms) late, which the engine's reader adds every time a file is rendered, as in freeze and bounce.
 - **Time in a clip's upper half** (a setting, *Pointer selects time in the upper half of a clip*, **off**; DRAFT, Stephen's call): the Pro Tools and Studio One way, for clips tall enough. The name strip along the top still moves the clip.
 - **Tool options in Properties:** Split: *every track*. Draw on a lane: the pen shapes and step width. Stretch: *Melodic* or *Percussive*.
+
+**Drawing in lanes** *(built)* is one path, in `CurveLaneEditor`, for Notes' lanes and the Arrangement's. Pen steps are counted in beats, so a lane kept in seconds converts them and they follow a tempo change. An automation lane can't hold a value until the next point, so a step there is two points a hair apart. The pen and its step are one choice for every window (`ToolOptions`, DRAFT). While it draws, the lane shows a preview; the window is still asked about the real lane.
 
 ### Audio
 | Tool | Key | What it does |
@@ -77,12 +79,13 @@ Clip gain drawn as a line (22.8); a Bend tool for pitch in audio; number keys fo
 - A muted clip is silent in playback, export and freeze, and survives saving.
 - Joined audio renders the same as the clips did, within rounding; joined MIDI plays the same notes.
 - Each tool's key switches and, held, comes back; the same letter means the same tool in every window (walk the tool lists).
+- Draw makes empty clips on MIDI tracks only; its steps in an automation lane land on beats across a tempo change; Erase wipes them; each is one undo step, and the view paints during every drag.
 - *Playtest:* editing a real vocal with Range, Split and Slip; whether the upper-half setting should be on.
 
 ## Steps
 1. *(built 2026-12-29)* `ToolRow` shared; Notes on it, nothing changed on screen.
 2. *(built 2026-12-29)* Arrangement: Pointer, Range, Split, Erase.
 3. *(built 2026-12-29)* Clip mute and its tool; Join.
-4. Draw, with the pens on automation lanes.
+4. *(built 2026-12-29)* Draw, with the pens on automation lanes; Erase on lanes.
 5. Slip and Stretch.
 6. Audio.
