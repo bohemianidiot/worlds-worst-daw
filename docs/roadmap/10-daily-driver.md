@@ -142,7 +142,7 @@ Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, sessi
 
 New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly. Session E: whether clicking a knob gives it the keys. Session F: how loud a new chain in a rack starts; whether *+ Modulation* adds to the track or the whole song.
 
-New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor.
+New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor. The transport (29 December): the order in which controls go behind its » button.
 
 New (push 2, session J's reviews): whether the pass shown in the Notes panel follows the playhead or stays on the first; how many marks show at once before only the selected notes' do (300); how soon a turned source is heard (ten times a second); how far a new connection goes at first (+25%); whether a cell copied to the arrangement goes on in its own time, as a jam's does.
 

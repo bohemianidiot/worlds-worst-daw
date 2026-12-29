@@ -392,6 +392,28 @@ void Panel::mouseExit (const juce::MouseEvent&)
         repaint (headerArea());
 }
 
+std::vector<bool> whatFits (const std::vector<std::pair<int, int>>& items, int available, int gap, int more)
+{
+    std::vector<bool> stays (items.size(), true);
+    auto used = -gap;
+    for (const auto& [width, leaves] : items)
+        used += width + gap;
+    if (used <= available)
+        return stays;
+    for (used += gap + more; used > available;)
+    {
+        auto next = items.size();
+        for (size_t i = 0; i < items.size(); ++i)
+            if (stays[i] && items[i].second > 0 && (next == items.size() || items[i].second < items[next].second))
+                next = i;
+        if (next == items.size())
+            break;   // only those that never leave
+        stays[next] = false;
+        used -= items[next].first + gap;
+    }
+    return stays;
+}
+
 std::vector<int> balancedRows (const std::vector<int>& widths, int available, int gap)
 {
     const auto n = (int) widths.size();

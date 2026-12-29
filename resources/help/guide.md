@@ -16,6 +16,7 @@ No sound? Open {options.settings} and pick your speakers or interface under Audi
 ## The transport {transport}
 The strip across the top plays and records.
 - {transport.play} starts and stops.
+- In a narrow window, the controls that don't fit wait behind the » button at the end.
 - {transport.record} records onto armed tracks. With Loop on it goes round and keeps every pass as a take. Recording over a clip keeps the old one as a take too.
 - {transport.punch} records only inside the loop range: press Record a little before it and play along. What was there outside the part you recorded stays.
 - {transport.recordAdds} puts the notes you record into the clip that's there, and you hear them the next time round. Beat tracks always do this.

@@ -1,6 +1,7 @@
 #include "TransportBar.h"
 #include "engine/Session.h"
 #include "engine/Timeline.h"
+#include "Panel.h"
 #include "StyleMenu.h"
 #include "theme/ThemeText.h"
 #include "ui/theme/Elements.h"
@@ -58,6 +59,11 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     backButton.setTooltip ("Back to arrangement: every track stops playing its cells in the Session panel and plays its arrangement again.");
     backButton.onClick = [this] { actions.run ("session.backToArrangement"); };
     addChildComponent (backButton);
+    more.setTooltip ("The transport's other controls");
+    more.setTitle ("More of the transport");
+    more.setWantsKeyboardFocus (false);
+    more.onClick = [this] { showRest(); };
+    addChildComponent (more);
     ThemeLookAndFeel::setTextStyle (playButton, TextStyle::strong);
 
     tagElement (position, "transport/position");
@@ -113,6 +119,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
 TransportBar::~TransportBar()
 {
     watcher.remove (*this);
+    closeRest();
 }
 
 void TransportBar::paint (juce::Graphics& g)
@@ -127,44 +134,130 @@ void TransportBar::paint (juce::Graphics& g)
 
 void TransportBar::resized()
 {
-    // Each control as wide as its text needs (the token sizes are minimums), in one row centred on the strip.
+    // Each control as wide as its text needs (the token sizes are minimums), in one row. Without room for all, some wait in
+    // the popover behind the last button.
     const auto& t = ThemeLookAndFeel::theme (*this);
     const auto fit = [&] (TextStyle style, std::initializer_list<juce::String> texts, int minimum)
     {
         auto w = minimum;
         for (const auto& text : texts)
             w = std::max (w, ThemeText::fitWidth (t, style, text));
-        return (float) w;
+        return w;
     };
     const auto widestItem = [&] (juce::ComboBox& box)
     {
         auto w = t.size.button;
         for (int i = 0; i < box.getNumItems(); ++i)
             w = std::max (w, ThemeText::fitWidth (t, TextStyle::body, box.getItemText (i)) + 2 * t.space.m + t.space.xs);   // + the arrow
-        return (float) w;
+        return w;
     };
 
-    juce::FlexBox row;
-    row.alignItems = juce::FlexBox::AlignItems::center;
-    const auto add = [&] (juce::Component& c, float width, int gapBefore)
+    const auto button = [&] (const juce::Button& b, TextStyle style = TextStyle::body) { return fit (style, { b.getButtonText() }, t.size.button); };
+
+    // In the order they stand. `leaves`: which goes first when there isn't room for all (what
+    // stays keeps its whole width); Play, Rec and the clock never go.
+    struct Item { Parts parts; int leaves = 0; int width = 0; };
+    std::vector<Item> items {
+        { { { &playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button) } } },
+        { { { &recordButton, button (recordButton) } } },
+        { { { &loopButton, button (loopButton) + t.size.portalIcon + t.space.xs } }, 8 },
+        { { { &punchButton, button (punchButton) } }, 5 },
+        { { { &overdubButton, button (overdubButton) } }, 3 } };
+    if (anyPlaysCells (edit))
+        items.push_back ({ { { &backButton, button (backButton) } }, 9 });
+    for (auto& item : std::vector<Item> {
+             { { { &position, fit (TextStyle::readout, { "999.9.999   99:99.999" }, t.size.fieldWide) } } },
+             { { { &bpm, fit (TextStyle::readout, { "999.00 BPM" }, t.size.field) } }, 7 },
+             { { { &numerator, widestItem (numerator) }, { &denominator, widestItem (denominator) } }, 4 },
+             { { { &countIn, widestItem (countIn) } }, 2 },
+             { { { &metronome, t.size.switchWidth + t.space.s + fit (TextStyle::body, { metronome.getButtonText() }, 0) } }, 6 },
+             { { { &clickVolume, t.size.button + clickVolume.getTextBoxWidth() } }, 1 } })
+        items.push_back (std::move (item));
+
+    std::vector<std::pair<int, int>> asked;
+    for (auto& item : items)
     {
-        row.items.add (juce::FlexItem (c).withWidth (width).withHeight ((float) t.size.row).withMargin ({ 0, 0, 0, (float) gapBefore }));
+        for (const auto& [c, w] : item.parts)
+            item.width += w + (item.width > 0 ? t.space.m : 0);
+        asked.push_back ({ item.width, item.leaves });
+    }
+    const auto stays = whatFits (asked, getWidth(), t.space.m, t.size.row);
+
+    closeRest();   // it shows what didn't fit before
+    rest.clear();
+    auto area = getLocalBounds().withSizeKeepingCentre (getWidth(), t.size.row);
+    for (size_t i = 0; i < items.size(); ++i)
+    {
+        if (! stays[i])
+            rest.push_back (items[i].parts);
+        for (const auto& [c, w] : items[i].parts)
+        {
+            if (! stays[i])
+            {
+                if (c->getParentComponent() == this)
+                    c->setVisible (false);
+                continue;
+            }
+            if (c->getParentComponent() != this || ! c->isVisible())   // back from the popover, or from being left out
+                addAndMakeVisible (c);
+            c->setBounds (area.removeFromLeft (w));
+            area.removeFromLeft (t.space.m);
+        }
+    }
+    more.setVisible (! rest.empty());
+    more.setBounds (area.removeFromLeft (t.size.row));
+}
+
+/** What the bar has no room for, in a popover: the controls themselves, back in the bar when it closes. */
+void TransportBar::showRest()
+{
+    struct Rest final : juce::Component
+    {
+        Rest (TransportBar& b) : bar (&b)
+        {
+            const auto& t = ThemeLookAndFeel::theme (*this);
+            int width = 0, y = t.space.s;
+            for (const auto& parts : b.rest)
+            {
+                int x = t.space.s;
+                for (const auto& [c, w] : parts)
+                {
+                    addAndMakeVisible (c);
+                    c->setBounds (x, y, w, t.size.row);
+                    x += w + t.space.s;
+                }
+                y += t.size.row + t.space.s;
+                width = std::max (width, x);
+            }
+            setSize (width, y);
+        }
+        ~Rest() override
+        {
+            removeAllChildren();
+            if (bar != nullptr)
+            {
+                bar->popover = nullptr;
+                bar->addBack();
+                bar->resized();
+            }
+        }
+        juce::Component::SafePointer<TransportBar> bar;
     };
-    add (playButton, fit (TextStyle::strong, { "Play", "Stop" }, t.size.button), 0);
-    add (recordButton, fit (TextStyle::body, { recordButton.getButtonText() }, t.size.button), t.space.m);
-    add (loopButton, fit (TextStyle::body, { loopButton.getButtonText() }, t.size.button) + (float) (t.size.portalIcon + t.space.xs), t.space.m);
-    add (punchButton, fit (TextStyle::body, { punchButton.getButtonText() }, t.size.button), t.space.m);
-    add (overdubButton, fit (TextStyle::body, { overdubButton.getButtonText() }, t.size.button), t.space.m);
-    if (backButton.isVisible())
-        add (backButton, fit (TextStyle::body, { backButton.getButtonText() }, t.size.button), t.space.m);
-    add (position, fit (TextStyle::readout, { "999.9.999   99:99.999" }, t.size.fieldWide), t.space.m);
-    add (bpm, fit (TextStyle::readout, { "999.00 BPM" }, t.size.field), t.space.m);
-    add (numerator, widestItem (numerator), t.space.m);
-    add (denominator, widestItem (denominator), t.space.m);
-    add (countIn, widestItem (countIn), t.space.m);
-    add (metronome, (float) (t.size.switchWidth + t.space.s) + fit (TextStyle::body, { metronome.getButtonText() }, 0), t.space.m);
-    add (clickVolume, (float) (t.size.button + clickVolume.getTextBoxWidth()), t.space.m);
-    row.performLayout (getLocalBounds());
+    popover = &juce::CallOutBox::launchAsynchronously (std::make_unique<Rest> (*this), more.getScreenBounds(), nullptr);
+    ThemeLookAndFeel::setZone (*popover, Zone::transport);
+}
+
+void TransportBar::closeRest()
+{
+    if (popover != nullptr)
+        popover->exitModalState (0);
+}
+
+void TransportBar::addBack()
+{
+    for (const auto& parts : rest)
+        for (const auto& [c, w] : parts)
+            addChildComponent (c);
 }
 
 void TransportBar::lookAndFeelChanged()
@@ -193,9 +286,10 @@ void TransportBar::refresh()
     loopButton.setToggleState (edit.getTransport().looping.get(), juce::dontSendNotification);
     punchButton.setToggleState (edit.recordingPunchInOut.get(), juce::dontSendNotification);
     overdubButton.setToggleState (actions.isTicked ("transport.recordAdds"), juce::dontSendNotification);
-    if (const auto cells = anyPlaysCells (edit); cells != backButton.isVisible())
+    if (const auto cells = anyPlaysCells (edit); cells != playedCells)
     {
-        backButton.setVisible (cells);
+        playedCells = cells;
+        backButton.setVisible (false);
         resized();
     }
     metronome.setToggleState (edit.clickTrackEnabled.get(), juce::dontSendNotification);   // the palette may change it

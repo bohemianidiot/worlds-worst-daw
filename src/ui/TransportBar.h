@@ -45,6 +45,15 @@ private:
     juce::ComboBox numerator, denominator, countIn;
     juce::ToggleButton metronome { "Metronome" };
 
+    juce::TextButton more { juce::String (juce::CharPointer_UTF8 ("\xc2\xbb")) };
+    using Parts = std::vector<std::pair<juce::Component*, int>>;   // controls that stay together, and how wide each is
+    std::vector<Parts> rest;       // what the bar has no room for
+    juce::Component::SafePointer<juce::CallOutBox> popover;
+    bool playedCells = false;
+    void showRest();
+    void closeRest();
+    void addBack();
+
     void frame() override { if (isShowing()) refresh(); }
     void refresh();                 // position and play state, every frame
     void applyTimeSignature();

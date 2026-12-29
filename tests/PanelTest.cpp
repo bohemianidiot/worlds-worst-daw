@@ -33,6 +33,13 @@ public:
         expect (wwd::balancedRows ({ 300, 300 }, 100, 4) == std::vector<int> { 1, 1 });   // too wide alone still gets a row
         expect (wwd::balancedRows ({}, 100, 4).empty());
 
+        beginTest ("What doesn't fit in a row leaves, least needed first, and the rest keep their width");
+        const std::vector<std::pair<int, int>> bar { { 50, 0 }, { 60, 2 }, { 100, 0 }, { 40, 1 } };
+        expect (wwd::whatFits (bar, 280, 10, 20) == std::vector<bool> { true, true, true, true });    // 250 and three gaps
+        expect (wwd::whatFits (bar, 279, 10, 20) == std::vector<bool> { true, true, true, false });   // 210, 20 and three gaps
+        expect (wwd::whatFits (bar, 259, 10, 20) == std::vector<bool> { true, false, true, false });
+        expect (wwd::whatFits (bar, 10, 10, 20) == std::vector<bool> { true, false, true, false });   // some never leave
+
     }
 };
 

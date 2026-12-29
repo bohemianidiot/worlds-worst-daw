@@ -166,4 +166,8 @@ void paintTabStrip (juce::Graphics&, const Theme&, const Theme& fonts, const juc
 /** Rows of items `widths` wide (with `gap` between them) wrapped into `available`: as few rows as fit, balanced so no
     row is left with one orphan (7 that fit 6 a row make 4 + 3). Returns how many items each row takes. */
 std::vector<int> balancedRows (const std::vector<int>& widths, int available, int gap);
+
+/** One row of items that keep their whole width: which stay when they don't all fit. Each item is its width and when it
+    leaves (1 first; 0 never). Once one has left, a button `more` wide has room at the end for the rest. */
+std::vector<bool> whatFits (const std::vector<std::pair<int, int>>& items, int available, int gap, int more);
 } // namespace wwd
