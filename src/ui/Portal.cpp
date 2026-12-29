@@ -1622,7 +1622,7 @@ void Portal::layOut()
         return;
     if (! place.left)   // clear of the card's corner; on the left, headerArea ends short of it already
         header.removeFromRight (t.space.xs);
-    menuButton.setBounds (header.removeFromRight (header.getHeight() + t.space.s).reduced (t.space.xxs));
+    menuButton.setBounds (header.removeFromRight (header.getHeight()).withSizeKeepingCentre (t.size.row, t.size.row - t.space.xs));
     const auto w = std::max (0, bodyArea().getWidth() - viewport.getScrollBarThickness());
     adjContent = layOutAdjustments (w);   // once each: a shorter column on the way would scroll the view to the top
     const auto a = areas();
@@ -1660,7 +1660,7 @@ void Portal::paint (juce::Graphics& g)
         g.setColour (t.roles.textPrimary);
         juce::Graphics::ScopedSaveState state (g);
         g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, (float) getWidth() / 2.0f, (float) getWidth() / 2.0f));
-        ThemeText::draw (g, t, TextStyle::title, "Properties",
+        ThemeText::draw (g, t, TextStyle::strong, "Properties",
                          juce::Rectangle<float> ((float) -getHeight() + (float) getWidth(), 0.0f, (float) getHeight() - (float) t.space.m, (float) getWidth()),
                          juce::Justification::centredRight);
         return;
@@ -1669,7 +1669,7 @@ void Portal::paint (juce::Graphics& g)
     paintHeader (g, *this, t, header.toFloat(), element, Side::bottom);
     paintChevron (g, t, { (float) header.getX() + (float) t.space.m, (float) header.getCentreY() }, Chevron::down);
     g.setColour (t.roles.textPrimary);
-    ThemeText::draw (g, t, TextStyle::title, "Properties", header.withTrimmedLeft (2 * t.space.m).withTrimmedRight (header.getHeight()).toFloat(),
+    ThemeText::draw (g, t, TextStyle::strong, "Properties", header.withTrimmedLeft (2 * t.space.m).withTrimmedRight (header.getHeight()).toFloat(),
                      juce::Justification::centredLeft);
 
     // The adjustments' header: a fold mark and the name.
@@ -1678,7 +1678,7 @@ void Portal::paint (juce::Graphics& g)
         paintHeader (g, *this, t, area.toFloat(), element, Side::top);
         paintChevron (g, t, { (float) area.getX() + (float) t.space.m, (float) area.getCentreY() }, adjFolded ? Chevron::right : Chevron::down);
         g.setColour (t.roles.textPrimary);
-        ThemeText::draw (g, t, TextStyle::title, "Adjustments", area.withTrimmedLeft (2 * t.space.m).toFloat(), juce::Justification::centredLeft);
+        ThemeText::draw (g, t, TextStyle::strong, "Adjustments", area.withTrimmedLeft (2 * t.space.m).toFloat(), juce::Justification::centredLeft);
     }
 }
 

@@ -64,7 +64,7 @@
     "notes.laneHeaderMax": 200,
     "portal": 260,
     "portal.row": 24,
-    "portal.header": 24,
+    "portal.header": 32,
     "portal.min": 200,
     "portal.pad": 8,
     "portal.field": 48,
