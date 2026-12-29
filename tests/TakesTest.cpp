@@ -426,6 +426,29 @@ private:
         wwd::undo (edit);
         expectWithinAbsoluteError (levelAt (track, 50.5), -1.0f, 0.01f, "one undo step");
 
+        beginTest ("Rec round a loop always counts in, whenever the sound card asks for sound");
+        int skipped = 0;
+        for (int i = 0; i < 10; ++i)
+        {
+            transport.jumpTo (at (51.0));   // still on its way as Rec is pressed
+            std::atomic<bool> pressed { false };
+            std::thread device ([&]   // as often as it can, so a block falls between any two steps; but less than the count-in in all
+            {
+                for (int samples = 0; ! pressed; samples += 16)
+                    if (samples < 90000)
+                        player.process (16);
+                    else
+                        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+            });
+            transport.toggleRecord();
+            pressed = true;
+            device.join();
+            player.process (512);
+            skipped += edit.getTransport().getCurrentPlaybackContext()->getUnloopedPosition() >= at (50.0) ? 1 : 0;
+            transport.stop();
+        }
+        expectEquals (skipped, 0);
+
         beginTest ("Stopped by the engine, a loop with a count-in still has its passes in time");
         rec (50.0, { { 50.0, 0.0f }, { 53.0, 0.25f }, { 56.0, 0.5f } });
         edit.getTransport().stop (false, true);

@@ -74,6 +74,7 @@ private:
     void setHearClipsUnder (bool);
     void setSilencesUnder (bool);
     std::optional<te::TimePosition> countedInTo;   // where the take starts, if it's recorded from the count-in on
+    bool rollInToLoop();
     void recordCountIn();
     void timerCallback() override;
 

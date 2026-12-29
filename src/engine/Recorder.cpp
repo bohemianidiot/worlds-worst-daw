@@ -7,6 +7,7 @@
 #include "Session.h"
 #include "Song.h"
 #include "TakeJournal.h"
+#include <tracktion_graph/tracktion_graph.h>
 
 namespace wwd
 {
@@ -151,7 +152,10 @@ void Recorder::start()
                     break;
                 }
     const auto joins = transport.isPlaying();
+    const auto rolled = loop.has_value() && ! joins && rollInToLoop();
     transport.record (false);
+    if (rolled && ! transport.isRecording())
+        transport.setPosition (from);
     if (transport.isRecording() && ! joins && ! punch)
     {
         recordCountIn();
@@ -172,6 +176,34 @@ void Recorder::start()
 te::TimeRange Recorder::keeps() const
 {
     return punched.value_or (TakeJournal::anywhere().withStart (countedInTo.value_or (te::TimePosition())));
+}
+
+/** Puts the playhead ahead of the loop, rolling in to it, and waits until that holds. Tracktion does the same as it starts
+    recording, but in two steps: a block of sound falling between them, or a jump still on its way, sees the playhead inside
+    the loop and calls the roll-in off, so the take began with no count-in. Already ahead of the loop, neither can. */
+bool Recorder::rollInToLoop()
+{
+    if (edit.getNumCountInBeats() <= 0)
+        return false;
+    auto& transport = edit.getTransport();
+    transport.ensureContextAllocated();
+    auto* context = transport.getCurrentPlaybackContext();
+    auto* playHead = context != nullptr ? context->getNodePlayHead() : nullptr;
+    if (playHead == nullptr)
+        return false;
+    const auto rate = context->getSampleRate();
+    const auto range = te::toSamples (*loop, rate);
+    const auto start = edit.tempoSequence.toBeats (loop->getStart()) - te::BeatDuration::fromBeats (edit.getNumCountInBeats() + 0.5);   // as Tracktion's
+    playHead->setLoopRange (true, range);
+    for (int tries = 0; tries < 5; ++tries)
+    {
+        playHead->setRollInToLoop (te::toSamples (edit.tempoSequence.toTime (start), rate));
+        for (int blocks = 0; blocks < 2; ++blocks)   // one may be under way; the next has seen where the playhead is
+            context->blockUntilSyncPointChange();
+        if (playHead->isRollingIntoLoop() && playHead->getPosition() < range.getStart())
+            break;
+    }
+    return true;
 }
 
 /** Tracktion records from the end of the count-in. So that a pickup played in it is kept, its recordings are swapped, as
