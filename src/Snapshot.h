@@ -15,6 +15,7 @@ struct Snapshot
     wwd::Workspaces& workspaces;
     wwd::DockHost& dockHost;
     wwd::BrowserPanel& browser;
+    wwd::Places& places;
     wwd::SettingsPage& settings;
     wwd::GuideView& guide;
     wwd::LookPage& look;

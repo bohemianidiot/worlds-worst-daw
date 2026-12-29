@@ -8,6 +8,15 @@ namespace wwd
 namespace
 {
 const char* placesKey = "browserPlaces";
+const char* favouritesKey = "browserFavourites";
+
+void sortByName (std::vector<BrowserEntry>& entries)
+{
+    std::sort (entries.begin(), entries.end(), [] (const BrowserEntry& a, const BrowserEntry& b)
+    {
+        return a.file.getFileName().compareNatural (b.file.getFileName()) < 0;
+    });
+}
 } // namespace
 
 Places::Places (AppPropertyStorage& s, const juce::Array<juce::File>& builtIn) : storage (s), folders (builtIn), numBuiltIn (builtIn.size())
@@ -15,6 +24,9 @@ Places::Places (AppPropertyStorage& s, const juce::Array<juce::File>& builtIn) :
     for (const auto& line : juce::StringArray::fromLines (storage.getPropertiesFile().getValue (placesKey)))
         if (line.trim().isNotEmpty())
             folders.addIfNotAlreadyThere (juce::File (line.trim()));
+    for (const auto& line : juce::StringArray::fromLines (storage.getPropertiesFile().getValue (favouritesKey)))
+        if (line.trim().isNotEmpty())
+            favourites.addIfNotAlreadyThere (juce::File (line.trim()));
     checkMissing();
 }
 
@@ -43,6 +55,21 @@ void Places::move (int index, int delta)
         folders.swap (index, to);
         save();
     }
+}
+
+void Places::setFavourite (const juce::File& file, bool kept)
+{
+    if (kept == favourites.contains (file))
+        return;
+    if (kept)
+        favourites.add (file);
+    else
+        favourites.removeFirstMatchingValue (file);
+    juce::StringArray lines;
+    for (const auto& f : favourites)
+        lines.add (f.getFullPathName());
+    storage.getPropertiesFile().setValue (favouritesKey, lines.joinIntoString ("\n"));
+    sendChangeMessage();
 }
 
 void Places::checkMissing()
@@ -93,14 +120,30 @@ std::vector<BrowserEntry> listFolder (const juce::File& folder)
             sounds.push_back ({ file, false });
     }
 
-    const auto byName = [] (const BrowserEntry& a, const BrowserEntry& b)
-    {
-        return a.file.getFileName().compareNatural (b.file.getFileName()) < 0;
-    };
-    std::sort (folders.begin(), folders.end(), byName);
-    std::sort (sounds.begin(), sounds.end(), byName);
+    sortByName (folders);
+    sortByName (sounds);
     folders.insert (folders.end(), sounds.begin(), sounds.end());
     return folders;
+}
+
+std::vector<BrowserEntry> soundsIn (const juce::File& folder)
+{
+    std::vector<BrowserEntry> sounds;
+    for (const auto& entry : juce::RangedDirectoryIterator (folder, true, "*", juce::File::findFiles))
+        if (! entry.isHidden() && isSampleFile (entry.getFile()))
+            sounds.push_back ({ entry.getFile(), false });
+    sortByName (sounds);
+    return sounds;
+}
+
+std::vector<BrowserEntry> keptFiles (const juce::Array<juce::File>& files)
+{
+    std::vector<BrowserEntry> kept;
+    for (const auto& file : files)
+        if (file.existsAsFile())
+            kept.push_back ({ file, false });
+    sortByName (kept);
+    return kept;
 }
 
 juce::ThreadPool& browserThread()

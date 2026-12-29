@@ -28,6 +28,12 @@ public:
     /** Moves a place up (-1) or down (+1). */
     void move (int index, int delta);
 
+    /** The sounds, presets, MIDI files and songs kept with a star (browser.md "Keeping and seeing sounds"): the app's,
+        kept as `browserFavourites`. A change broadcasts, like the places'. */
+    const juce::Array<juce::File>& getFavourites() const { return favourites; }
+    bool isFavourite (const juce::File& file) const { return favourites.contains (file); }
+    void setFavourite (const juce::File&, bool);
+
     /** Whether a place's folder was gone when last checked. checkMissing() looks again on browserThread() (a slow or
         unplugged drive never blocks the UI) and broadcasts a change if anything came or went. */
     bool isMissing (const juce::File& folder) const { return missing.contains (folder); }
@@ -35,7 +41,7 @@ public:
 
 private:
     AppPropertyStorage& storage;
-    juce::Array<juce::File> folders;
+    juce::Array<juce::File> folders, favourites;
     int numBuiltIn = 0;
     std::set<juce::File> missing;
     std::shared_ptr<bool> alive = std::make_shared<bool> (true);   // checks that land after the list has gone do nothing
@@ -57,6 +63,14 @@ struct BrowserEntry
     is listed as the song (song-parts.md). Hidden and system files and
     folders are skipped. Reads the disk: call it on browserThread(). */
 std::vector<BrowserEntry> listFolder (const juce::File&);
+
+/** Every sound under a folder, its subfolders too, A-Z by name ignoring case: the browser's *This song*. Reads the disk:
+    call it on browserThread(). */
+std::vector<BrowserEntry> soundsIn (const juce::File& folder);
+
+/** The favourites that are there now, A-Z by name; a song kept is listed as the song. Reads the disk: call it on
+    browserThread(). */
+std::vector<BrowserEntry> keptFiles (const juce::Array<juce::File>&);
 
 /** The background thread for the browser's quick disk work (listing folders, checking places, decoding previews), in
     order. It lives until the app quits. Indexing has its own thread, so a big walk never holds up a listing. */

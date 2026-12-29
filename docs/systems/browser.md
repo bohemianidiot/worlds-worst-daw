@@ -54,6 +54,18 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 - **Enter / double-click** on a sound loads it where you're working (DRAFT): in the Beat view, onto the selected row; in the Arrangement, as a clip at the playhead on the selected audio track; otherwise nothing.
 - **File ▸ Import audio file…** (Ctrl+I, DRAFT): a file dialog (several files allowed) for people who don't drag. The sounds go at the playhead, end to end, on the selected audio track if it takes sounds, otherwise on a new audio track named after the first. Same copy-into-the-song and one undo step as a drop.
 
+## Keeping and seeing sounds (22.4, away week, DRAFT)
+**Prior art** (22.4's table): Live 12 keeps what you like by tags and collections and lists the current project's folder as a place; Bitwig has collections and favourite stars; FL's browser has a project folder. From memory, not re-checked: Splice and most sample apps use one heart or star per sound. We take one star (no tags or colours: one list is enough for two people) and the song as a place.
+
+- **The places start with two that aren't folders:** ***This song*** and ***Favourites***, side by side above the folders (one row). The tree keeps 60% of the panel under the search box (the room rule): the places scroll in the rest. They can't be moved or removed, and aren't searched or indexed (search covers the folders).
+- ***This song*** lists the song's own sounds: every sound in its `assets/` folder, subfolders too (recordings, copies of what was dragged in, renders), flat, A–Z. It follows the open song, and picks up new ones by itself within a few seconds. With none it reads `No sounds in this song yet`.
+- **A star** keeps a sound, preset, MIDI file or song. It's at the right of a row: filled when kept, an outline on the selected row; click it to keep or drop. Right-click says the same (*Add to favourites* / *Remove from favourites*), in the tree, the search results and on a song. Folders have no star (*Add to places* is theirs).
+- ***Favourites*** lists what's kept, A–Z by name, wherever it lives. One whose file is gone (unplugged drive) isn't listed, and comes back with it. With none it reads `Star a sound to keep it here`.
+- Favourites are **yours, not the song's**, like places: in the app's preferences as `browserFavourites`, one path per line.
+- **Arrow keys play as you go:** Up and Down in the tree or the results preview what they land on (Preview on); Down from the search box steps into the results.
+
+The star is an icon the theme can redraw (`icons.star`), in `roles.accent` when kept and `roles.text.faint` when not.
+
 ## Technical design
 - **UI:** `BrowserPanel` (`src/ui/BrowserPanel.{h,cpp}`), owned by `MainComponent` beside the views (not per song, so it survives song changes; it reads the current song only for Enter). `MainComponent` decides visibility from one question, "is this sample work?" (Beat view showing, or the selected track has a `SamplerPlugin`), and the matching preference (`browserShownSamples`, `browserShownOther`). `BrowserSection` in the Settings window edits the same `Places`. Since docking (11.3a) it is the Sounds panel: "shown" means open in the current workspace, and its width is the layout's (docking.md). The tree is a JUCE `TreeView` with our own items, drawn from theme tokens; the result list a `ListBox`.
 - **File model** (`src/engine/Browser.{h,cpp}`, UI-free so it's testable):
@@ -88,6 +100,7 @@ Drag a sound (or several, Ctrl/Shift-click to select more) out of the browser, o
 Selection and focus use the existing accent rules; *Missing* uses the warning colour.
 
 ## Tests
+- **Favourites and This song:** a star round-trips through the preferences and unstarring removes it; the song's sounds are found in every subfolder of `assets/`, sorted, other files left out.
 - **Listing:** a temp folder with sounds, a `.txt`, a hidden file and a subfolder lists the folder then the sounds, A–Z, and skips the rest.
 - **Search:** `kick 808` matches `808 Kit/Kick Hard.wav` and not `Kick.wav` in another folder; case-insensitive; names starting with a word rank first; 500-result cap reports the total.
 - **Index:** built from a temp tree, it counts every sound; a missing place gives an empty index and the place reads missing; the place list round-trips through the preferences.
@@ -100,4 +113,4 @@ Selection and focus use the existing accent rules; *Missing* uses the warning co
 - **6.3** Drag from the browser onto beat rows and Sampler cards; drop sounds (browser or Explorer) onto the arrangement as audio clips or a new track; Enter/double-click to load.
 
 ## Out of scope (later)
-A *This song* place (the song's own `assets/`), favourite stars, colour tags and collections, browsing plugins, presets and devices in the same panel, previewing through a separate headphone output (the 2i2 has only one pair), dropping onto MIDI or beat lanes, and a waveform/sample editor.
+Colour tags and collections, browsing plugins, presets and devices in the same panel, previewing through a separate headphone output (the 2i2 has only one pair), dropping onto MIDI or beat lanes, and a waveform/sample editor.

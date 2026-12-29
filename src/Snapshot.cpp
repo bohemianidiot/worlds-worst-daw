@@ -953,6 +953,73 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         dockHost.toggleMaximised ("audio");
     });
     add ([this, shoot] { shoot ("audio-offer-docked", *getTopLevelComponent()); });
+    group = "browser";   // This song, a star, the arrows playing, Favourites, and Down from the search box
+    const auto browserTree = [this]() -> juce::TreeView*
+    {
+        for (auto* child : browser.getChildren())
+            if (auto* tree = dynamic_cast<juce::TreeView*> (child))
+                return tree;
+        return nullptr;
+    };
+    const auto placeClick = [this] (int half)   // a press on This song (0) or Favourites (1)
+    {
+        const auto& t = wwd::ThemeLookAndFeel::theme (browser);
+        for (auto* outer : browser.getChildren())
+            if (auto* view = dynamic_cast<juce::Viewport*> (outer))
+            {
+                auto* child = view->getViewedComponent();
+                const juce::Point<float> at (half == 0 ? 20.0f : (float) child->getWidth() - 20.0f, (float) (t.space.xs + t.size.browserRow / 2));
+                child->mouseDown ({ juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                    child, child, juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false });
+                return;
+            }
+    };
+    add ([this, editFirst, folder, placeClick]
+    {
+        audioEngine.getStorage().set (wwd::settings::previewGain, -60.0f);   // nobody's there to hear it
+        editFirst (true);
+        session->song.save();
+        for (const auto& file : folder.getChildFile ("sounds").findChildFiles (juce::File::findFiles, true, "*.wav"))
+            wwd::importSample (session->song.getEdit(), file, false);
+        dockHost.showPanel ("arrangement");
+        dockHost.showPanel ("sounds");
+        placeClick (0);
+    });
+    add ([browserTree]
+    {
+        if (auto* tree = browserTree())
+            for (int i = 0; i < 2; ++i)
+                tree->keyPressed (juce::KeyPress (juce::KeyPress::downKey));
+    });
+    add ([this, shoot] { shoot ("browser-this-song", *getTopLevelComponent()); });
+    add ([this, browserTree]
+    {
+        if (auto* tree = browserTree(); tree != nullptr && tree->getRootItem() != nullptr)
+            for (int i = 0; i < std::min (2, tree->getRootItem()->getNumSubItems()); ++i)
+                places.setFavourite (wwd::soundsIn (session->song.getAssetsFolder())[(size_t) i].file, true);
+    });
+    add ([placeClick] { placeClick (1); });
+    add ([this, shoot] { shoot ("browser-favourites", *getTopLevelComponent()); });
+    add ([this]
+    {
+        for (auto* child : browser.getChildren())
+            if (auto* box = dynamic_cast<juce::TextEditor*> (child))
+            {
+                browser.focusSearch();
+                box->setText ("o", true);
+            }
+    });
+    add ([this]
+    {
+        for (auto* child : browser.getChildren())
+            if (auto* box = dynamic_cast<juce::TextEditor*> (child))
+                if (auto* peer = box->getPeer())
+                {
+                    box->grabKeyboardFocus();
+                    peer->handleKeyPress (juce::KeyPress (juce::KeyPress::downKey));
+                }
+    });
+    add ([this, shoot] { shoot ("browser-search", *getTopLevelComponent()); browser.focusSearch(); });
     group = "guide";
     add ([this] { dockHost.showPanel ("guide", wwd::DockSide::right); });
     add ([this, shoot]

@@ -153,8 +153,9 @@ This panel shows what's on the selected track, in the order the sound passes thr
 ## Sounds: your samples {sounds}
 Show it with {view.sounds}.
 - "+ Add folder..." adds a folder of audio files from your computer.
-- "Stock sounds" and "My presets" are always at the top: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
-- Click a sound to hear it. With Sync on, a loop that says its tempo plays at your song's, starting on the next beat. Drag it onto a beat row, a Sampler or an audio track.
+- "Stock sounds" and "My presets" are always there: drag a preset onto a track, a device or the empty space below the tracks, or double-click it. A drum kit changes the sounds of a beat track and keeps its pattern.
+- "This song" lists every sound your song holds. "Favourites" lists what you've starred: click the star at the right of a row, or right-click it, from any folder.
+- Click a sound to hear it, or move with the up and down arrows: each plays as you reach it (down arrow from the search box steps into the results). With Sync on, a loop that says its tempo plays at your song's, starting on the next beat. Drag it onto a beat row, a Sampler or an audio track.
 - If a sound you drop into the song was made at another sample rate than your interface runs at, you're asked once whether to switch. It plays at the right pitch either way. "Offer to switch sample rate" in {options.settings}, Audio, turns the question on or off.
 - Right-click an audio clip and choose "Slice to a beat track" to cut a loop at its hits, its warp markers or every so many beats. Each piece gets its own row, and a beat clip plays them back as the loop did.
 - "Songs" holds your other songs. Open one with its arrow to see its tracks, and a track to see its devices and clips. Drag any of them into this song: a clip onto a track, a device onto a track's devices, a whole track anywhere in the Arrangement. Double-click a clip or a device to add it where you're working. Right-click a song to add all its tracks. The other song isn't changed.

@@ -108,8 +108,27 @@ Icon loop()
     return icon;
 }
 
+/** Five points: kept. Outlined; the browser fills it for a kept one. */
+Icon star()
+{
+    Icon icon;
+    for (int i = 0; i < 10; ++i)
+    {
+        const auto angle = juce::MathConstants<float>::pi * (float) i / 5.0f;
+        const auto r = i % 2 == 0 ? 0.48f : 0.21f;
+        const juce::Point<float> at (0.5f + r * std::sin (angle), 0.53f - r * std::cos (angle));
+        if (i == 0)
+            icon.line.startNewSubPath (at);
+        else
+            icon.line.lineTo (at);
+    }
+    icon.line.closeSubPath();
+    return icon;
+}
+
 const std::pair<const char*, Icon (*)()> stock[] = { { "record", record }, { "mute", mute }, { "solo", solo }, { "input", input },
-                                                     { "automation", automation }, { "takes", takes }, { "bus", bus }, { "loop", loop } };
+                                                     { "automation", automation }, { "takes", takes }, { "bus", bus }, { "loop", loop },
+                                                     { "star", star } };
 } // namespace
 
 const juce::StringArray& iconNames()

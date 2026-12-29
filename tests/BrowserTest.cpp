@@ -176,6 +176,34 @@ public:
             prefs.deleteRecursively();
         }
 
+        beginTest ("Favourites round-trip through the preferences; This song finds every sound under assets");
+        {
+            const auto prefs = tempFolder();
+            const auto assets = prefs.getChildFile ("assets");
+            const auto loop = assets.getChildFile ("samples/b loop.wav"), take = assets.getChildFile ("a take.wav");
+            for (const auto& f : { loop, take, assets.getChildFile ("notes.txt"), assets.getChildFile ("samples/kit.mid") })
+                expect (f.create().wasOk());
+            {
+                wwd::AppPropertyStorage storage (prefs);
+                wwd::Places places (storage);
+                places.setFavourite (loop, true);
+                places.setFavourite (take, true);
+                places.setFavourite (prefs.getChildFile ("gone.wav"), true);
+                places.setFavourite (take, false);
+                storage.flushSettingsToDisk();
+            }
+            wwd::AppPropertyStorage storage (prefs);
+            wwd::Places places (storage);
+            expect (places.isFavourite (loop) && ! places.isFavourite (take));
+            expectEquals (places.getFavourites().size(), 2);
+            const auto kept = wwd::keptFiles (places.getFavourites());
+            expect (kept.size() == 1 && kept[0].file == loop, "one whose file is gone isn't listed, and stays kept");
+
+            const auto sounds = wwd::soundsIn (assets);
+            expect (sounds.size() == 2 && sounds[0].file == take && sounds[1].file == loop);
+            prefs.deleteRecursively();
+        }
+
         beginTest ("Preview: 44.1 kHz into a 48 kHz device, at the set gain, ramped in");
         {
             wwd::Preview preview (nullptr);

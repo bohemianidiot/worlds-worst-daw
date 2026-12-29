@@ -127,6 +127,7 @@ public:
             if (id == "sounds" && session != nullptr)   // closed by hand: stays closed for this kind of work
                 audioEngine.getStorage().setBrowserShown (isSampleWork(), false);
         };
+        browser.songSounds = [this] { return session != nullptr ? session->song.getAssetsFolder() : juce::File(); };
         browser.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         browser.onLoad = [this] (const juce::File& file)
         {
@@ -265,7 +266,7 @@ public:
     /** `--snapshot` (Snapshot.h): the screenshot mode drives this app's own parts. */
     void snapshot (const juce::File& folder, const juce::StringArray& screens)
     {
-        snapshotRun.reset (new Snapshot { *this, session, audioEngine, actions, palette, workspaces, dockHost, browser, settings, guide, look, themeManager, frameTime,
+        snapshotRun.reset (new Snapshot { *this, session, audioEngine, actions, palette, workspaces, dockHost, browser, places, settings, guide, look, themeManager, frameTime,
                                           [this] { openSettings(); }, [this] { showWorkspace(); } });
         snapshotRun->run (folder, screens);
     }

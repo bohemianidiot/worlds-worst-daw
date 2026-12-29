@@ -29,6 +29,12 @@ public:
     /** Ctrl+F: puts the cursor in the search box. */
     void focusSearch();
 
+    /** The open song's assets folder, for *This song*. */
+    std::function<juce::File()> songSounds;
+
+    /** The two places that aren't folders, at the top of the list. */
+    enum class Special { none, thisSong, favourites };
+
     class FolderItem;
     class SoundItem;
     class SongItem;
@@ -78,21 +84,25 @@ private:
     class Tree;
     class PreviewStrip;
     class ResultList;
+    class DownKey;
 
     te::Engine& engine;
     Places& places;
     Preview& preview;
     AppPropertyStorage& storage;
     std::unique_ptr<PlaceList> placeList;
+    juce::Viewport placeView;   // the places scroll, so the tree keeps its room
     std::unique_ptr<Tree> tree;
     std::unique_ptr<PreviewStrip> strip;
     SoundIndex soundIndex;
     juce::TextEditor searchBox;
     juce::TextButton clearSearch { juce::String (juce::CharPointer_UTF8 ("\xe2\x9c\x95")) };
     std::unique_ptr<ResultList> results;
+    std::unique_ptr<DownKey> searchKeys;
     int ticks = 0;
     std::unique_ptr<FolderItem> root;
     juce::File shownPlace;
+    Special shownSpecial = Special::none;
     juce::File revealing;   // the sound to select once its folder has listed (Show in folder)
     bool shownPlaceWasMissing = false;
     std::set<juce::File> openFolders;   // in every place, while the app runs
@@ -100,6 +110,13 @@ private:
     juce::File partsFolder;   // presets made from other songs' devices, gone with the panel
 
     void showPlace (const juce::File&);
+    void showPlace (Special);
+    /** What the shown special place lists, as a job for browserThread(). */
+    std::function<std::vector<BrowserEntry>()> specialListing() const;
+    bool isFavourite (const juce::File& file) const { return places.isFavourite (file); }
+    void toggleFavourite (const juce::File& file) { places.setFavourite (file, ! places.isFavourite (file)); }
+    void addFavouriteItem (juce::PopupMenu&, const juce::File&);
+    int starWidth() const;
     void runSearch();
     void changeListenerCallback (juce::ChangeBroadcaster*) override;   // the places or the index changed
     void timerCallback() override;                                     // indexing progress; missing places

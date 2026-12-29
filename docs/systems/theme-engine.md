@@ -107,7 +107,7 @@ A colour value is any of:
 **Lines never vanish.** Wherever a fixed line colour meets its surface (a clip's `wave`, a screen's drawing colour, which is its `text` or else `accent`), it's drawn as you set it, unless it falls under 1.3:1 against that surface (orange waves on an orange clip), where it's drawn as `ink` instead.
 
 ### Icons
-The app's icons have names (`src/ui/theme/Icons.cpp`: record, mute, solo, input, automation, takes, bus, loop; DRAFT shapes) and are drawn as vectors in their button's text colour. A theme can draw any of them its own way: `"icons": { "mute": "M3 3 L13 13 M13 3 L3 13" }`, SVG path data in a 16-unit box, stroked; `fill:` before it fills it instead. The `icon` part (element `window/icon`, *Icons*; Settings ▸ Appearance ▸ Icons) has the lines' weight, letters instead of icons on track buttons, and the mark on folds and drop-downs: a triangle (the default) or a chevron, and its size.
+The app's icons have names (`src/ui/theme/Icons.cpp`: record, mute, solo, input, automation, takes, bus, loop, star; DRAFT shapes) and are drawn as vectors in their button's text colour. A theme can draw any of them its own way: `"icons": { "mute": "M3 3 L13 13 M13 3 L3 13" }`, SVG path data in a 16-unit box, stroked; `fill:` before it fills it instead. The `icon` part (element `window/icon`, *Icons*; Settings ▸ Appearance ▸ Icons) has the lines' weight, letters instead of icons on track buttons, and the mark on folds and drop-downs: a triangle (the default) or a chevron, and its size.
 
 ### Merging
 The same rules hold for `extends`, variants, zones, looks and your overrides:
