@@ -232,7 +232,7 @@ A source (LFO, macro, random) can turn an adjustment's or the groove's amount, n
 - *Built (9.14):* Velocity and Release are ordinary lanes in the one stack (both can show at once). **The header column starts as wide as the longest title showing needs** (DRAFT; never narrower than the keys) and a drag sets it, double-click going back to fitting. **The bottom row** holds the stack's arrow (folds every lane), its grip and *+ Add lane*, whose list ticks what shows (pick one again to hide it). Delete hides a lane only when its header is what's selected; with points selected it deletes the points. Hiding every lane leaves the bottom row. Every lane's *Reset … (every point)* is in its right-click with no point under the mouse, in the arrangement's automation lanes too. A song from before opens its controller lanes under Velocity.
 
 ### Other windows (the same shell)
-Built for the Audio panel (time-and-pitch.md), the Arrangement, Beat and Session; each window's spec has a *Properties* section with its blocks and rows. What they share:
+Built for the Audio panel (time-and-pitch.md), the Arrangement, Beat, Session and the Mixer; each window's spec has a *Properties* section with its blocks and rows. What they share:
 - **Beside the content:** a window whose only movable part is its Properties is a `PropertiesBeside` (`src/ui/PropertiesBeside`): P and the header's button open and close it, its header drags to the other side, its edge drags the width, and the workspace remembers. The content is laid out in what's left, and knows nothing of it.
 - **Open or folded at first (DRAFT):** these windows want their width, so Properties starts as the folded strip, named down its side; a click on it opens it. The shipped workspace each window leads in starts with it open (docking.md "Shipped presets"). The Audio and Notes panels start open.
 - **What's selected leads the Tool tab,** and its heading says what: *Kick 2*, *3 clips selected*, *2 tracks selected*. The rows act on all of it. Values that differ read **mixed**; a typed value sets each, and a drag moves each by that much from where it was. In a place or a length, `+0.1` or `-0.1` moves each too; in a value that has a sign of its own (gain, pitch, pan), `-6` is minus six. Kinds that lack a value keep out of its row: with audio and MIDI clips selected, *Gain* sets the audio ones and shows only while there are some.
@@ -242,7 +242,7 @@ Built for the Audio panel (time-and-pitch.md), the Arrangement, Beat and Session
 - **Moved here from:** each window's ... menu, which now holds container things and *Show properties*. A right-click keeps what acts on the thing under the mouse.
 - **Prior art these add** (looked up 2026-12-23; search summaries, not whole pages): Cubase's info line shows the first selected event's values in another colour, applies a change to all of them relatively, and absolutely with Ctrl held. Live's clip view shows, for several clips, only what they have in common, with a range on Gain when it differs. Bitwig's inspector shows every parameter of the selected clips, notes or tracks and stripes the ones that are mixed; its launcher clips add their own launch settings to a clip's usual ones. **Borrowed:** one panel for clips and tracks, a mark for mixed values, launch settings beside a cell's own. **Not:** Cubase's hidden Ctrl for "set them all": a plain number sets them all, and a drag moves them. Sources: [Cubase's and Nuendo's info line](https://steinberg.help/nuendo/v12/en/cubase_nuendo/topics/project_window/project_window_editing_in_the_info_line_c.html), [Live's clip view](https://www.ableton.com/en/live-manual/12/clip-view/), [Bitwig's inspector on clips](https://www.bitwig.com/userguide/latest/the_inspector_panel_on_arranger_clips/).
 
-**Still to come, each when next worked on:** Mixer; Devices (the selected device's chain and macros, with 14.1).
+**Still to come, when next worked on:** Devices (the selected device's chain and macros, with 14.1).
 
 ## Connections
 | Shared system | The portal shell and inner layout | Tool and Settings | Adjustment tabs |
@@ -264,7 +264,7 @@ Built for the Audio panel (time-and-pitch.md), the Arrangement, Beat and Session
 | **Mac** | Cmd for Ctrl (Ctrl-click opens one tab alone: Cmd-click). | — | — |
 
 ## Not covered
-- The Mixer's and Devices' portals (each when that window is next worked on).
+- The Devices' portal (when that window is next worked on).
 - Floating the portal or a Notes part outside its window (Stephen: inside only); floating inside the panel.
 - Panel scale (a per-panel zoom, "scale of the container"): filed for M14's visual revisit.
 - Icons for tabs and rows (M14's icon pass); the chevron's style (14-look.md).

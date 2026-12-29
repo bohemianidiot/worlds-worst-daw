@@ -106,7 +106,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - **Shipped presets (DRAFT taste)**, in order (Stephen 2026-12-10: Arrange, an Essentials screen with everything core, Mastering; plus the pitch's four, less Tracking, which was Mixing with Devices as a tab: playtest 2026-12-10):
   1. **Arrange**: Transport on top; Sounds at the left; a tab group of Arrangement (selected) and Mixer; Devices and Notes side by side below. Beat is closed (playtest 2026-12-10); it opens docked at the right of the Arrangement.
   2. **Essentials**: every core panel on one screen, nothing tabbed. Transport on top; Sounds at the left; Arrangement in the middle (the largest); Beat at the right of it; Mixer below the Arrangement and Beat; Devices and Notes side by side at the bottom.
-  3. **Mixing**: Transport; Arrangement across the top third; Mixer below it taking the rest; Devices at the bottom, collapsed; Sounds closed.
+  3. **Mixing**: Transport; Arrangement across the top quarter; Mixer below it taking the rest, its Properties open; Devices at the bottom, collapsed; Sounds closed.
   4. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices and Notes side by side at the bottom; Mixer a tab beside Arrangement.
   5. **Mastering**: Transport; Arrangement across the top half; Devices below at full height (the chain shows whichever track is selected; select Main to see the mastering chain); Mixer a tab beside Devices; Sounds closed.
   

@@ -128,7 +128,7 @@
     "strip.width": 84,
     "strip.widthMin": 64,
     "strip.widthMax": 140,
-    "fader": 220,
+    "fader": 120,
     "meter": 6,
     "beat.step": 22,
     "beat.stepGap": 3,

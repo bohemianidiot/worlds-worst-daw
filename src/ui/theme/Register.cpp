@@ -190,6 +190,7 @@ const std::vector<Thing>& things()
         { "source", "Modulation sources", "button", true, {}, { "devices/source" }, "lfo" },
         { "back", "Back to arrangement", "button", true, {}, { "arrangement/back" } },
         { "properties.button", "Properties buttons", "button", true, {}, { "arrangement/notes/portal/icon" } },
+        { "insert", "Mixer inserts", "button", true, {}, { "mixer/strip/insert" }, "device plugin effect" },
         { "cap", "Fader caps", "button", true, {}, { "mixer/strip/fader" }, "volume" },
 
         { "field", "Fields", "all", true, {}, { "window/field", "window/slider", "window/switch" }, "box entry number" },

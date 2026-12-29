@@ -1,4 +1,6 @@
 #include "MixerView.h"
+#include "RackHead.h"
+#include "engine/Bounce.h"
 #include "DragFeel.h"
 #include "engine/RowChannels.h"
 #include "engine/Modulation.h"
@@ -277,15 +279,118 @@ private:
 };
 
 //==============================================================================
-/** One track's strip, top to bottom: colour bar and name (B for a bus), output, sends and + Send, pan, M and S, the
-    fader beside its meter, the fader's level, and the latency its devices add (when any). The Main strip has only
-    the name, fader, meter and readouts. Click to select; double-click the name to rename, right-click it for its
+/** A part's heading on a strip: a fold mark, its name, a few words at the right, and + if the part takes more. */
+class MixerView::PartHead final : public juce::Component,
+                                  public juce::SettableTooltipClient
+{
+public:
+    PartHead (const juce::String& n, bool adds) : name (n), hasAdd (adds) {}
+
+    std::function<void()> onFold;
+    std::function<void (juce::Component& from)> onAdd;
+
+    void set (bool open, const juce::String& text, const juce::String& shownName = {}, bool canAdd = true)
+    {
+        const auto now = std::tuple { open, text, shownName.isEmpty() ? name : shownName, canAdd };
+        if (std::exchange (state, now) != now)
+            repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto& [open, text, title, canAdd] = state;
+        auto area = getLocalBounds().toFloat();
+        const auto quiet = textColour (t, t.material (MaterialRole::card, "mixer/strip"), isMouseOver() ? t.roles.textPrimary : t.roles.textMuted);
+        paintChevron (g, t, area.removeFromLeft ((float) t.space.m).getCentre(), open ? Chevron::down : Chevron::right, quiet);
+        area.removeFromLeft ((float) t.space.xxs);
+        if (hasAdd)
+        {
+            const auto plus = area.removeFromRight ((float) addWidth()).getCentre();
+            const auto arm = (float) t.space.xs;
+            g.setColour (canAdd ? quiet : t.roles.textDisabled);
+            g.fillRect (juce::Rectangle<float> (2.0f * arm, (float) t.line).withCentre (plus));
+            g.fillRect (juce::Rectangle<float> ((float) t.line, 2.0f * arm).withCentre (plus));
+        }
+        g.setColour (quiet);
+        // On a narrow strip the name goes before the words.
+        if (const auto words = ThemeText::width (t, TextStyle::small, text) + 1.0f; text.isNotEmpty() && words + ThemeText::width (t, TextStyle::small, title) + (float) t.space.xxs <= area.getWidth())
+            ThemeText::draw (g, t, TextStyle::small, text, area.removeFromRight (words), juce::Justification::centredRight);
+        ThemeText::draw (g, t, TextStyle::small, title, area, juce::Justification::centredLeft);
+    }
+
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { repaint(); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() || ! contains (e.getPosition()))
+            return;
+        if (! hasAdd || e.x < getWidth() - addWidth())
+            onFold();
+        else if (std::get<3> (state))
+            onAdd (*this);
+    }
+
+private:
+    const juce::String name;
+    const bool hasAdd;
+    std::tuple<bool, juce::String, juce::String, bool> state { true, {}, {}, true };
+    int addWidth() const { return ThemeLookAndFeel::theme (*this).space.m + ThemeLookAndFeel::theme (*this).space.xxs; }
+};
+
+//==============================================================================
+/** The pan as a small slider, in its folded part's heading. */
+class MixerView::PanLine final : public juce::Component
+{
+public:
+    explicit PanLine (te::AutomatableParameter& p) : param (&p), gesture (p), spot (p)
+    {
+        slider.setSliderStyle (juce::Slider::LinearHorizontal);
+        slider.setRange (0.0, 1.0);
+        slider.setDoubleClickReturnValue (true, 0.5);
+        slider.getProperties().set ("arcOrigin", 0.5);
+        slider.setWantsKeyboardFocus (false);
+        slider.onDragStart = [this] { gesture.begin(); };
+        slider.onValueChange = [this] { gesture.set ((float) slider.getValue()); };
+        slider.onDragEnd = [this] { gesture.end(); };
+        slider.onMenu = [this] { showParameterMenu (*param); };
+        addAndMakeVisible (slider);
+        addChildComponent (spot);
+    }
+
+    void refresh()
+    {
+        spot.refresh();
+        if (! slider.isMouseButtonDown())
+            slider.setValue (baseNormalised (*param), juce::dontSendNotification);
+        if (const auto text = "Pan: " + param->valueToString (baseValue (*param)); text != slider.getTooltip())
+            slider.setTooltip (text);
+    }
+
+    void resized() override
+    {
+        slider.setBounds (getLocalBounds());
+        spot.setBounds (getLocalBounds());
+    }
+
+private:
+    te::AutomatableParameter::Ptr param;
+    ParameterGesture gesture;
+    MapSpot spot;
+    Dial slider;
+};
+
+//==============================================================================
+/** One track's strip, top to bottom: colour bar and name (B for a bus), output, inserts, sends, pan, M and S, the
+    fader beside its meter, the fader's level, and the latency its devices add (when any). The Main strip has
+    the name, inserts, loudness, fader, meter and readouts. Devices dragged onto it land among its inserts. Click to select; double-click the name to rename, right-click it for its
     colour. */
-class MixerView::Strip final : public juce::Component
+class MixerView::Strip final : public juce::Component,
+                               public juce::DragAndDropTarget
 {
 public:
     Strip (MixerView& v, te::Track& t)
-        : view (v), track (&t), isMain (t.isMasterTrack()), fader (*faderOf (t)->volParam), meter (*meterOf (t), "mixer/strip/meter")
+        : view (v), track (&t), isMain (t.isMasterTrack()), inserts (t, v.insertHost), fader (*faderOf (t)->volParam), meter (*meterOf (t), "mixer/strip/meter")
     {
         tagElement (*this, "mixer/strip");
         name.setJustificationType (juce::Justification::centred);
@@ -302,8 +407,16 @@ public:
             label->setInterceptsMouseClicks (false, false);
         }
 
-        for (auto* c : std::initializer_list<juce::Component*> { &name, &fader, &meter, &level, &latency })
+        for (auto* c : std::initializer_list<juce::Component*> { &name, &insertHead, &insertView, &fader, &meter, &level, &latency, &insertEdge, &secondEdge })
             addAndMakeVisible (c);
+        insertView.setViewedComponent (&inserts, false);
+        insertView.setScrollBarsShown (false, false, true, false);
+        insertHead.setTooltip ("The track's devices, in the order the sound passes them. Click to fold them on every strip");
+        insertHead.onFold = [this] { fold (view.parts.inserts, view.shown.inserts >= 0); };
+        insertHead.onAdd = [this] (juce::Component& from) { view.insertHost.add (*track, from); };
+        insertEdge.setStacked (true);
+        insertEdge.onDrag = [this] (int y) { size (view.parts.inserts, y - insertHead.getBottom(), InsertList::rowHeight (ThemeLookAndFeel::theme (*this))); };
+        secondEdge.setStacked (true);
 
         if (! isMain)
         {
@@ -313,16 +426,24 @@ public:
                 const auto index = output.getSelectedItemIndex();
                 setOutput (audioTrack(), index > 0 ? outputChoices[index - 1] : nullptr);
             };
-            addSend.setWantsKeyboardFocus (false);
-            addSend.onClick = [this] { showSendMenu(); };
+            sendHead.onFold = [this] { fold (view.parts.sends, view.shown.sends >= 0); };
+            sendHead.onAdd = [this] (juce::Component&) { showSendMenu(); };
+            sendView.setViewedComponent (&sendList, false);
+            sendView.setScrollBarsShown (false, false, true, false);
+            panHead.setTooltip ("Left or right. Click to fold it to a small slider on every strip");
+            panHead.onFold = [this] { fold (view.parts.pan, view.shown.pan); };
+            secondEdge.onDrag = [this] (int y) { size (view.parts.sends, y - sendHead.getBottom(), ThemeLookAndFeel::theme (*this).size.row); };
+            panEdge.setStacked (true);
+            panEdge.onDrag = [this] (int y) { foldTo (view.parts.pan, y - panHead.getBottom() > panHeight() / 2, view.shown.pan); };
             output.setTooltip ("Output: where this track's sound goes, Main or a bus.");
-            addSend.setTooltip ("Send a copy of this track to a bus as well.");
+            sendHead.setTooltip ("Copies of this track to buses: + adds one. Click to fold them on every strip");
             mute.setTooltip ("Mute");
             solo.setTooltip ("Solo: hear only soloed tracks.");
             addAndMakeVisible (output);
-            addAndMakeVisible (addSend);
-            pan = std::make_unique<Knob> (*faderOf (t)->panParam);
-            addAndMakeVisible (*pan);
+            pan = std::make_unique<Knob> (*faderOf (t)->panParam, " ");   // its part's heading names it
+            panLine = std::make_unique<PanLine> (*faderOf (t)->panParam);
+            for (auto* c : std::initializer_list<juce::Component*> { &sendHead, &sendView, &panHead, pan.get(), panLine.get(), &panEdge })
+                addAndMakeVisible (c);
             mute.onClick = [this] { toggleTogether (view.selection.tracksFor (*track), *track, isMuted, toggleMute); };
             solo.onClick = [this] { toggleTogether (view.selection.tracksFor (*track), *track, isSoloed, toggleSolo); };
             for (auto* b : { &mute, &solo })
@@ -351,6 +472,10 @@ public:
                     addAndMakeVisible (label);
                 }
             }
+            loudnessHead.setTooltip ("How loud the song is. Click to fold it to the whole song's loudness, in LUFS");
+            loudnessHead.onFold = [this] { fold (view.parts.loudness, loudnessOpen); };
+            secondEdge.onDrag = [this] (int y) { foldTo (view.parts.loudness, y - loudnessHead.getBottom() > loudnessHeight() / 2, loudnessOpen); };
+            addAndMakeVisible (loudnessHead);
             resetLoudness.setWantsKeyboardFocus (false);
             resetLoudness.setTooltip ("Start integrated loudness afresh");
             resetLoudness.onClick = [this] { loudnessOf (track->edit)->resetReadings(); };
@@ -373,28 +498,48 @@ public:
     ~Strip() override { removeMouseListener (this); }
 
     te::Track& getTrack() { return *track; }
+    static int panHeight (const Theme& t) { return t.size.knob + t.size.row - t.space.s; }
 
     int sendCount() const { return (int) sendRows.size(); }
-    /** Room for `n` sends, the most any strip has, so every strip's pan, buttons and fader sit at the same height. */
-    /** Every row above the fader (as resized() stacks them), a fader two rows long, and the two readouts. */
-    int minimumHeight() const
-    {
-        const auto& t = ThemeLookAndFeel::theme (*this);
-        const auto sends = std::max (sendSlots, (int) sendRows.size());
-        return 2 * containerInset (t, t.material (MaterialRole::card, "mixer/strip")) + (sends + 8) * t.size.row + knobHeight() + 5 * t.space.s;
-    }
+    int insertCount() const { return inserts.count(); }
+    bool hasLatency() const { return latency.getText().isNotEmpty(); }
+    juce::Rectangle<int> faderBounds() const { return fader.getBounds(); }
 
-    void setSendSlots (int n)
+    /** What a track's strip holds whatever its parts do, but for the fader: the headings among it (as resized() stacks them). */
+    static int fixedHeight (const Theme& t, bool withLatency)
     {
-        if (std::exchange (sendSlots, n) != n)
-            resized();
+        return 2 * containerInset (t, t.material (MaterialRole::card, "mixer/strip")) + 4 * t.size.row + 7 * t.space.xs
+               + (withLatency ? 4 : 3) * InsertList::rowHeight (t);
     }
+    static int leastFader (const Theme& t)  { return 2 * t.size.row; }
+    static int wantedFader (const Theme& t) { return t.size.fader + t.size.toggle; }   // its travel, and half a cap at each end
 
-    /** The output and the sends: they walk the routing graph, so only when the song changes. */
+    /** The inserts, the output and the sends: they walk the song, so only when it changes. */
     void songChanged()
     {
+        if (inserts.songChanged())
+            view.countParts();   // the list's length, and every strip's room for the longest
+        refreshHeads();
         if (! isMain)
             refreshRouting();
+    }
+
+    //==============================================================================
+    bool isInterestedInDragSource (const SourceDetails& d) override { return DeviceDrag::trackOf (track->edit, d.description) != nullptr; }
+    void itemDragMove (const SourceDetails& d) override
+    {
+        if (const auto at = insertView.getLocalPoint (this, d.localPosition); insertView.getLocalBounds().contains (at))
+            insertView.autoScroll (at.x, at.y, InsertList::rowHeight (ThemeLookAndFeel::theme (*this)), ThemeLookAndFeel::theme (*this).space.xs);
+        const auto lands = inserts.dragOver (d.description, listY (d));
+        if (std::exchange (dropLands, lands) != lands)
+            repaint();
+    }
+    void itemDragExit (const SourceDetails&) override { dragGone(); }
+    void itemDropped (const SourceDetails& d) override
+    {
+        const auto y = listY (d);
+        dragGone();
+        inserts.drop (d.description, y);
     }
 
     /** Every frame: the values. */
@@ -409,11 +554,15 @@ public:
         const auto seconds = trackLatency (*track);   // what this track's devices add; delay compensation evens it out
         latency.setText (seconds > 0.0 ? "+" + formatMs (seconds) : juce::String(), juce::dontSendNotification);
         if (isMain)
+        {
             refreshLoudness();
+            if (hasLatency() != (latency.getHeight() > 0))
+                resized();
+        }
         for (auto& row : sendRows)
             row->refresh();
         if (pan != nullptr)
-            pan->refresh();
+            view.shown.pan ? pan->refresh() : panLine->refresh();
         fader.refresh();
         meter.showInput (isMain ? nullptr : unmonitoredInputLevel (audioTrack()));
         meter.refresh();
@@ -446,7 +595,7 @@ public:
 
     void paintOverChildren (juce::Graphics& g) override
     {
-        if (! view.isSelected (*track))
+        if (! view.isSelected (*track) && ! dropLands)   // where a dragged device would land, too
             return;
         const auto& t = ThemeLookAndFeel::theme (*this);
         const auto bounds = getLocalBounds().toFloat();
@@ -462,42 +611,77 @@ public:
         if (isBus (*track))
             nameRow.removeFromLeft (t.size.toggle);   // room for the B
         name.setBounds (nameRow);
-        area.removeFromTop (t.space.s);
-
+        area.removeFromTop (t.space.xs);
         if (! isMain)
         {
             output.setBounds (area.removeFromTop (t.size.row));
-            area.removeFromTop (t.space.s);
-            for (auto& row : sendRows)
-                row->setBounds (area.removeFromTop (t.size.row));
-            area.removeFromTop (t.size.row * std::max (0, sendSlots - (int) sendRows.size()));   // rows below line up across strips
-            addSend.setBounds (area.removeFromTop (t.size.row));
-            area.removeFromTop (t.space.s);
-            pan->setBounds (area.removeFromTop (knobHeight()));
-            area.removeFromTop (t.space.s);
+            area.removeFromTop (t.space.xs);
+        }
+
+        // Every strip gives a part the same room, so what's below lines up across them.
+        const auto slim = InsertList::rowHeight (t);
+        const auto list = [&] (PartHead& head, juce::Viewport& window, juce::Component& rows, PartEdge& edge, int shownRows, int count, int rowHeight)
+        {
+            head.setBounds (area.removeFromTop (slim));
+            window.setVisible (shownRows > 0);
+            window.setBounds (area.removeFromTop (std::max (0, shownRows) * rowHeight));
+            rows.setSize (window.getWidth(), std::max (window.getHeight(), count * rowHeight));
+            placeEdge (edge, area.removeFromTop (t.space.xs));
+        };
+        list (insertHead, insertView, inserts, insertEdge, view.shown.inserts, inserts.count(), slim);
+
+        if (! isMain)
+        {
+            list (sendHead, sendView, sendList, secondEdge, view.shown.sends, (int) sendRows.size(), t.size.row);
+            for (int i = 0; i < (int) sendRows.size(); ++i)
+                sendRows[(size_t) i]->setBounds (0, i * t.size.row, sendList.getWidth(), t.size.row);
+
+            auto panRow = area.removeFromTop (slim);
+            pan->setVisible (view.shown.pan);
+            panLine->setVisible (! view.shown.pan);
+            if (view.shown.pan)
+                pan->setBounds (panRow.getUnion (area.removeFromTop (panHeight())));   // the heading stands where its name would
+            else
+                panLine->setBounds (panRow.removeFromRight (panRow.getWidth() / 2));
+            panHead.setBounds (panRow);
+            panHead.toFront (false);
+            placeEdge (panEdge, area.removeFromTop (t.space.xs));
             auto buttons = area.removeFromTop (t.size.row).withSizeKeepingCentre (2 * t.size.toggle + t.space.xs, t.size.row);
             mute.setBounds (buttons.removeFromLeft (t.size.toggle));
             solo.setBounds (buttons.removeFromRight (t.size.toggle));
-            area.removeFromTop (t.space.s);
+            area.removeFromTop (t.space.xs);
         }
         else
         {
+            loudnessHead.setBounds (area.removeFromTop (slim));
+            // It folds by itself only while the fader has under half its length.
+            const auto forFader = area.getHeight() - loudnessHeight() - 2 * t.space.xs - t.size.row - (hasLatency() ? slim : 0);
+            loudnessOpen = ! view.parts.loudness.folded && forFader >= (view.parts.loudness.kept ? leastFader (t) : t.size.fader / 2 + t.size.toggle);
             for (auto& row : loudness)
             {
-                auto line = area.removeFromTop (t.size.row - t.space.s);
+                row.caption.setVisible (loudnessOpen);
+                row.value.setVisible (loudnessOpen);
+                if (! loudnessOpen)
+                    continue;
+                auto line = area.removeFromTop (slim);
                 row.caption.setBounds (line.removeFromLeft (t.size.toggle + t.space.s));
                 row.value.setBounds (line);
             }
-            area.removeFromTop (t.space.xs);
-            resetLoudness.setBounds (area.removeFromTop (t.size.row));
-            area.removeFromTop (t.space.s);
+            resetLoudness.setVisible (loudnessOpen);
+            if (loudnessOpen)
+            {
+                area.removeFromTop (t.space.xs);
+                resetLoudness.setBounds (area.removeFromTop (t.size.row));
+            }
+            placeEdge (secondEdge, area.removeFromTop (t.space.xs));
         }
+        refreshHeads();
 
-        // The fader takes what's left above the level and latency readouts, up to its full travel (size.fader).
-        latency.setBounds (area.removeFromBottom (t.size.row));
+        // The fader takes what's left above the level, and the latency while there is any.
+        latency.setBounds (area.removeFromBottom ((isMain ? hasLatency() : view.anyLatency) ? slim : 0));
         level.setBounds (area.removeFromBottom (t.size.row));
-        area.removeFromBottom (t.space.s);
-        auto faderRow = area.removeFromTop (std::min (area.getHeight(), t.size.fader));
+        area.removeFromBottom (t.space.xs);
+        auto faderRow = area;
         const auto width = t.size.knob + t.space.xs + meter.widthNeeded();
         faderRow = faderRow.withSizeKeepingCentre (width, faderRow.getHeight());
         fader.setBounds (faderRow.removeFromLeft (t.size.knob));
@@ -553,8 +737,13 @@ private:
     juce::Array<te::AudioTrack*> outputChoices;   // the buses after "Main", as the picker lists them
     juce::StringArray outputNames;
     std::vector<std::unique_ptr<SendRow>> sendRows;
-    int sendSlots = 0;
-    juce::TextButton addSend { "+ Send" };
+    PartHead insertHead { "Inserts", true }, sendHead { "Sends", true }, panHead { "Pan", false }, loudnessHead { "Loudness", false };
+    InsertList inserts;
+    juce::Viewport insertView, sendView;
+    juce::Component sendList;
+    PartEdge insertEdge, secondEdge, panEdge;   // under each part; the second's is the sends', or Main's loudness
+    std::unique_ptr<PanLine> panLine;
+    bool canSend = false, loudnessOpen = true, dropLands = false;
     struct LoudnessRow { juce::Label caption, value; };
     std::array<LoudnessRow, 4> loudness;   // Main only: momentary, short-term, integrated, RMS
     juce::TextButton resetLoudness { "Reset" };
@@ -563,10 +752,58 @@ private:
     Fader fader;
     LevelMeter meter;
 
-    int knobHeight() const
+    /** The pan knob and its value, under the heading that stands for its name. */
+    int panHeight() const { return panHeight (ThemeLookAndFeel::theme (*this)); }
+    int loudnessHeight() const
     {
         const auto& t = ThemeLookAndFeel::theme (*this);
-        return t.size.knob + 2 * (t.size.row - t.space.s);   // the same cell as a device card's knob
+        return (int) loudness.size() * InsertList::rowHeight (t) + t.space.xs + t.size.row;
+    }
+
+    void placeEdge (PartEdge& edge, juce::Rectangle<int> gap)
+    {
+        edge.setBounds (gap.expanded (0, ThemeLookAndFeel::theme (*this).line));
+        edge.toFront (false);
+    }
+
+    void fold (MixerParts::Part& part, bool shut)
+    {
+        part.fold (shut);
+        view.partsChanged();
+    }
+    void foldTo (MixerParts::Part& part, bool open, bool isOpen)
+    {
+        if (open != isOpen)
+            fold (part, ! open);
+    }
+    void size (MixerParts::Part& part, int height, int rowHeight)
+    {
+        const auto before = part;
+        part.size (juce::jlimit (0, MixerParts::mostRows, juce::roundToInt ((float) height / (float) rowHeight)));
+        if (! (part == before))
+            view.partsChanged();
+    }
+
+    /** The parts' headings: how many there are, where some don't show. */
+    void refreshHeads()
+    {
+        const auto countOf = [] (int count, int shownRows) { return count > std::max (0, shownRows) ? juce::String (count) : juce::String(); };
+        insertHead.set (view.shown.inserts >= 0, countOf (inserts.count(), view.shown.inserts), isFrozen (*track) ? "Frozen" : juce::String(), ! isFrozen (*track));
+        sendHead.set (view.shown.sends >= 0, countOf ((int) sendRows.size(), view.shown.sends), {}, canSend);
+        panHead.set (view.shown.pan, {});
+    }
+
+    /** Where a drag is among the inserts; anywhere else on the strip is below them all. */
+    int listY (const SourceDetails& d) const
+    {
+        const auto overThem = insertView.isVisible() && d.localPosition.y >= insertView.getY() && d.localPosition.y < insertView.getBottom();
+        return overThem ? inserts.getLocalPoint (this, d.localPosition).y : inserts.getHeight();
+    }
+    void dragGone()
+    {
+        inserts.dragGone();
+        if (std::exchange (dropLands, false))
+            repaint();
     }
 
     te::AudioTrack& audioTrack() { return static_cast<te::AudioTrack&> (*track); }   // every strip but Main's
@@ -585,7 +822,7 @@ private:
             output.addItemList (names, 1);
         }
         output.setSelectedItemIndex (outputChoices.indexOf (outputOf (audioTrack())) + 1, juce::dontSendNotification);
-        addSend.setEnabled (! unsentBuses().isEmpty());   // outputChoices is fresh: unsentBuses reuses it
+        canSend = ! unsentBuses().isEmpty();   // outputChoices is fresh: unsentBuses reuses it
 
         const auto sends = ownSendsOf (*track);
         if (sends.size() != (int) sendRows.size()
@@ -593,10 +830,10 @@ private:
         {
             sendRows.clear();
             for (auto* send : sends)
-                addAndMakeVisible (*sendRows.emplace_back (std::make_unique<SendRow> (*send)));
-            resized();
-            view.resized();   // every strip makes room for the most sends
+                sendList.addAndMakeVisible (*sendRows.emplace_back (std::make_unique<SendRow> (*send)));
+            view.countParts();   // every strip makes room for the most sends
         }
+        refreshHeads();
     }
 
     /** Main's loudness box. The mixer's timer has just updated the meter. */
@@ -608,6 +845,7 @@ private:
             loudness[i].value.setText (values[i] <= LoudnessMeterPlugin::Readings::none ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"))
                                                                                          : juce::String (values[i], 1),
                                        juce::dontSendNotification);
+        loudnessHead.set (loudnessOpen, loudnessOpen ? juce::String() : loudness[2].value.getText(), loudnessOpen ? juce::String() : "LUFS");
     }
 
     /** The buses this track may send to and doesn't yet (from the last refresh's outputChoices). */
@@ -624,7 +862,7 @@ private:
         juce::PopupMenu menu;
         for (auto* bus : unsentBuses())
             menu.addItem (bus->getName(), [t = track, b = te::AudioTrack::Ptr (bus)] { wwd::addSend (*t, *b); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addSend));
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (sendHead));
     }
 
     void showTrackMenu()
@@ -644,22 +882,13 @@ private:
 MixerView::MixerView (te::Edit& e, AppPropertyStorage& s, Selection& sel, SongWatcher& w, Actions& a)
     : edit (e), storage (s), selection (sel), watcher (w), actions (a)
 {
-    zoom.setSliderStyle (juce::Slider::LinearHorizontal);
-    zoom.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
-    zoom.setWantsKeyboardFocus (false);
-    zoom.setTooltip ("Strip width");
-    zoom.onValueChange = [this]
-    {
-        storage.setStripWidth ((int) zoom.getValue());
-        resized();
-    };
-    addAndMakeVisible (zoom);
     viewport.setViewedComponent (&content, false);
     viewport.setScrollBarsShown (false, true);
     addAndMakeVisible (viewport);
     mainStrip = std::make_unique<Strip> (*this, mainTrack (edit));
     addAndMakeVisible (*mainStrip);
     handle ("edit.delete", [this] { actions.run ("track.delete", nullptr); }, [this] { return selection.areTracksPicked() && actions.isEnabled ("track.delete", nullptr); });
+    makeProperties (*this, describe(), &storage, actions, *this, true);
     selection.addChangeListener (this);
     watcher.add (*this);
     songChanged();
@@ -676,6 +905,7 @@ void MixerView::changeListenerCallback (juce::ChangeBroadcaster*)
     for (auto& strip : strips)
         strip->repaint();
     mainStrip->repaint();
+    refreshProperties();
 }
 
 void MixerView::songChanged()
@@ -688,11 +918,71 @@ void MixerView::songChanged()
         strips.clear();
         for (auto* track : tracks)
             content.addAndMakeVisible (*strips.emplace_back (std::make_unique<Strip> (*this, *track)));
+        stripEdges.clear();
+        for (int i = 1; i <= tracks.size(); ++i)
+        {
+            auto& edge = *stripEdges.emplace_back (std::make_unique<PartEdge>());
+            edge.onDrag = [this, i] (int x) { setStripWidth (std::max (1, (x + ThemeLookAndFeel::theme (*this).space.xs) / i)); };
+            content.addAndMakeVisible (edge);
+        }
+        countParts();
         resized();
     }
     for (auto& strip : strips)
         strip->songChanged();
+    mainStrip->songChanged();
+    refreshProperties();
     frame();
+}
+
+/** Counts what the fullest strip has; every strip makes room for that. */
+void MixerView::countParts()
+{
+    int inserts = mainStrip->insertCount(), sends = 0;
+    for (auto& strip : strips)
+    {
+        inserts = std::max (inserts, strip->insertCount());
+        sends = std::max (sends, strip->sendCount());
+    }
+    mostInserts = inserts;
+    mostSends = sends;
+    resized();
+}
+
+void MixerView::partsChanged()
+{
+    resized();
+    refreshProperties();
+    if (onInnerLayoutChanged != nullptr)
+        onInnerLayoutChanged();
+}
+
+void MixerView::setStripWidth (int width)
+{
+    const auto& t = ThemeLookAndFeel::theme (*this);
+    storage.setStripWidth (width > 0 ? juce::jlimit (t.size.stripWidthMin, t.size.stripWidthMax, width) : 0);
+    resized();
+    refreshProperties();
+}
+
+juce::String MixerView::innerLayout() const
+{
+    const auto beside = PropertiesBeside::innerLayout();
+    const auto ours = parts.toVar();
+    if (ours.isVoid())
+        return beside;
+    auto all = juce::JSON::parse (beside);
+    if (! all.isObject())
+        all = juce::var (new juce::DynamicObject());
+    all.getDynamicObject()->setProperty ("parts", ours);
+    return juce::JSON::toString (all, true);
+}
+
+void MixerView::setInnerLayout (const juce::String& text)
+{
+    parts = MixerParts::fromVar (juce::JSON::parse (text)["parts"]);
+    PropertiesBeside::setInnerLayout (text);
+    resized();
 }
 
 void MixerView::frame()
@@ -702,53 +992,59 @@ void MixerView::frame()
     for (auto& strip : strips)
         strip->refresh();
     mainStrip->refresh();
+    if (const auto any = std::any_of (strips.begin(), strips.end(), [] (auto& s) { return s->hasLatency(); }); std::exchange (anyLatency, any) != any)
+        resized();
 }
 
 void MixerView::addPanelMenu (juce::PopupMenu& menu)
 {
     for (const auto* id : { "track.newAudio", "track.newMidi", "track.newBeat", "track.newBus" })
         actions.addTo (menu, id, nullptr);
+    menu.addSeparator();
+    PropertiesBeside::addPanelMenu (menu);
 }
 
 juce::Point<int> MixerView::minimumContent() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
-    int least = 0;
-    for (const auto& strip : strips)
-        least = std::max (least, strip->minimumHeight());
-    return { t.size.stripWidth + t.size.stripWidthMin, least + viewport.getScrollBarThickness() + t.size.row };
+    return { t.size.stripWidth + t.size.stripWidthMin,
+             Strip::fixedHeight (t, true) + InsertList::rowHeight (t) + Strip::leastFader (t) + viewport.getScrollBarThickness() };
 }
 
 void MixerView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
-    mainStrip->setBounds (area.removeFromRight (t.size.stripWidth));   // Main keeps the theme's width: its loudness box needs it
-    auto zoomRow = area.removeFromBottom (t.size.row);
-    zoom.setBounds (zoomRow.withWidth (t.size.fieldWide).reduced (t.space.m, 0));
+    const auto mainArea = area.removeFromRight (t.size.stripWidth);   // Main keeps the theme's width: its loudness box needs it
     viewport.setBounds (area);
 
-    // The user's width from the zoom bar, or the theme's until they move it.
-    zoom.setRange (t.size.stripWidthMin, t.size.stripWidthMax, 1.0);
-    const auto width = juce::jlimit (t.size.stripWidthMin, t.size.stripWidthMax, storage.getStripWidth (t.size.stripWidth));
-    zoom.setValue (width, juce::dontSendNotification);
+    // The user's width, or the theme's until they set one.
+    const auto chosen = storage.getStripWidth (0);
+    const auto width = juce::jlimit (t.size.stripWidthMin, t.size.stripWidthMax, chosen > 0 ? chosen : t.size.stripWidth);
 
     // Strips fill the height; the scrollbar appears below them only when they don't fit across.
     const auto across = (int) strips.size() * width;
     const auto height = area.getHeight() - (across > area.getWidth() ? viewport.getScrollBarThickness() : 0);
-    int sends = 0;
-    for (auto& strip : strips)
-        sends = std::max (sends, strip->sendCount());
-    int x = 0;
-    for (auto& strip : strips)
+    const auto forParts = height - Strip::fixedHeight (t, anyLatency);
+    shown = parts.shownIn ({ mostInserts, mostSends, InsertList::rowHeight (t), t.size.row, Strip::panHeight (t),
+                                      forParts - Strip::wantedFader (t), forParts - Strip::leastFader (t) });
+    const auto place = [] (Strip& strip, juce::Rectangle<int> bounds)
     {
-        strip->setSendSlots (sends);
-        strip->setBounds (x, 0, width, height);
+        const auto resizes = strip.getWidth() != bounds.getWidth() || strip.getHeight() != bounds.getHeight();
+        strip.setBounds (bounds);
+        if (! resizes)
+            strip.resized();   // its parts, or what's in them, may have changed
+    };
+    place (*mainStrip, mainArea);
+    int x = 0;
+    for (size_t i = 0; i < strips.size(); ++i)
+    {
+        place (*strips[i], { x, 0, width, height });
         x += width;
+        stripEdges[i]->setBounds (x - t.space.xs, 0, t.space.xs, height);
+        stripEdges[i]->toFront (false);
     }
     content.setSize (x, height);
-    if (std::exchange (mostSends, sends) != sends && onMinimumChanged != nullptr)
-        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer (this)] { if (safe != nullptr) safe->onMinimumChanged(); });
 }
 
 void MixerView::lookAndFeelChanged()

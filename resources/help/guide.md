@@ -160,8 +160,11 @@ One strip per track, and Main (everything together) on the right.
 - The fader sets how loud the track is, the knob sets left or right, the loudspeaker mutes and the headphones solo.
 - The meter shows the level, here and at the end of each track's header. Keep Main out of the red.
 - "CPU" at the bottom of the window is how hard the computer is working. If it gets near 100%, freeze a track or two.
-- "+ Send" copies some of a track to a bus, for example to share one effect between tracks. Make the bus first ("+ Track", then "Bus" in the Arrangement).
-- Click Main to see and add the effects on the whole song.
+- Inserts are the track's devices, in the order the sound passes them. Click one to open it, its light to switch it off, the + to add one. Drag one to move it, to another strip too; hold Alt as you let go to copy it. An orange name is a plugin this computer doesn't have. "Frozen" means the track is frozen, so its devices rest.
+- The + beside Sends copies some of a track to a bus, for example to share one effect between tracks. Make the bus first ("+ Track", then "Bus" in the Arrangement).
+- Click Inserts, Sends or Pan to fold it on every strip, and drag the line under it to size it. In a small window they make way for the faders by themselves; what you set by hand stays. Drag a strip's right edge to make them all wider.
+- {view.properties} opens the Properties beside the strips: the picked track's level, pan and routing, and under Settings which parts show.
+- Main's Inserts are the effects on the whole song.
 - {view.routing} shows where every track goes.
 
 ## Settings {settings}

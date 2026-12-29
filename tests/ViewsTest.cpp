@@ -18,18 +18,34 @@
 #include "ui/MixerView.h"
 #include "ui/NotesView.h"
 #include "ui/Panel.h"
+#include "ui/RackHead.h"
 #include "ui/Selection.h"
 #include "ui/SessionView.h"
 #include "ui/SongWatcher.h"
 #include "ui/TrackMenus.h"
 #include "ui/Workspace.h"
 #include "ui/WorkspaceBar.h"
+#include "ui/theme/Elements.h"
 #include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace
 {
 namespace te = tracktion;
+
+/** The parts of a view drawn as an element, in the order they stand in it. */
+std::vector<juce::Component*> partsNamed (juce::Component& in, const juce::String& element)
+{
+    std::vector<juce::Component*> found;
+    for (auto* c : in.getChildren())
+    {
+        if (const auto* e = wwd::elementOf (*c); e != nullptr && element == e->name)
+            found.push_back (c);
+        for (auto* inside : partsNamed (*c, element))
+            found.push_back (inside);
+    }
+    return found;
+}
 
 juce::MouseEvent mouse (juce::Component& c, juce::Point<float> at, juce::Point<float> down, bool moved,
                         juce::ModifierKeys mods = juce::ModifierKeys::leftButtonModifier)
@@ -760,6 +776,55 @@ private:
         expectEquals (edit.tempoSequence.getNumTempos(), 1);
     }
 
+    /** A strip's inserts and parts (mixer.md "Inserts and parts"), clicked and dragged as a hand would. */
+    void checkMixerStrip (wwd::MixerView& mixer, te::AudioTrack& track, wwd::SongWatcher& watcher)
+    {
+        const auto& theme = wwd::ThemeLookAndFeel::theme (mixer);
+        juce::Array<te::Plugin*> added;
+        for (const auto* type : { "wwdFilter", "wwdDelay", "wwdReverb", "wwdCompressor" })
+            added.add (wwd::insertDevice (track, wwd::createStock (track.edit, type)));
+        mixer.setSize (900, 372);   // a small one: what it has at 1,280 by 720 points with a panel or two beside it
+        watcher.flush();
+        const auto part = [&mixer, at = (size_t) te::getAudioTracks (track.edit).indexOf (&track)] (const char* name) { return partsNamed (mixer, name)[at]; };
+        const auto travel = [&] { return part ("mixer/strip/fader")->getHeight() - theme.size.toggle; };
+        const auto rowsShown = [&] { return part ("mixer/strip/insert")->getParentComponent()->getParentComponent()->getHeight() / wwd::InsertList::rowHeight (theme); };
+        expect (travel() >= 120, "a fader's travel: " + juce::String (travel()));
+        expect (rowsShown() >= 1 && rowsShown() < 4, "the inserts make way for it");
+        mixer.setSize (900, 800);
+        expectEquals (rowsShown(), 4);
+
+        te::Plugin* opened = nullptr;
+        mixer.insertHost.open = [&] (te::Track&, te::Plugin* device, const wwd::Rack&) { opened = device; };
+        auto& list = *part ("mixer/strip/insert");
+        const auto press = [&] (float x, int row)
+        {
+            const juce::Point<float> at (x, ((float) row + 0.5f) * (float) wwd::InsertList::rowHeight (theme));
+            list.mouseDown (mouse (list, at, at, false));
+            list.mouseUp (mouse (list, at, at, false));
+            watcher.flush();
+        };
+        press (40.0f, 1);
+        expect (opened == added[1], "a click on a row opens its device");
+        press (5.0f, 2);
+        expect (! added[2]->isEnabled() && opened == added[1], "on its light, switches it");
+
+        // A row dragged below the last, on its strip.
+        auto* strip = dynamic_cast<juce::DragAndDropTarget*> (part ("mixer/strip"));
+        const juce::DragAndDropTarget::SourceDetails drag (wwd::DeviceDrag::of (*added[0]), &list, part ("mixer/strip")->getLocalPoint (&list, juce::Point<int> (20, list.getHeight() + 2)));
+        expect (strip->isInterestedInDragSource (drag));
+        strip->itemDragMove (drag);
+        strip->itemDropped (drag);
+        expect (wwd::deviceChain (track).getLast() == added[0]);
+
+        // Sized for every strip, kept with the workspace, and given back.
+        expect (mixer.innerLayout().isEmpty());
+        mixer.setInnerLayout (R"({"parts":{"inserts":{"rows":2,"kept":true},"pan":{"folded":true}}})");
+        expectEquals (rowsShown(), 2);
+        expect (juce::JSON::parse (mixer.innerLayout())["parts"]["inserts"]["rows"] == juce::var (2) && juce::JSON::parse (mixer.innerLayout())["parts"]["pan"]["folded"]);
+        mixer.setInnerLayout ({});
+        expectEquals (rowsShown(), 4);
+    }
+
     void pickedLast (wwd::test::TestEngine& t)
     {
         beginTest ("Delete, Duplicate and Launch are for what was picked last, and only for what the panel shows");
@@ -786,6 +851,7 @@ private:
         arrangement.setSize (900, 600);
         session.setSize (900, 600);
         watcher.flush();
+        checkMixerStrip (mixer, *track, watcher);
         const auto click = [&] (juce::Component& view, juce::Point<int> p)
         {
             auto* target = &view == &session ? &view : view.getComponentAt (p);

@@ -14,6 +14,10 @@ struct DeviceDrag
     /** The devices it carries, from this track; none for another drag, or an empty chain. `rack` is the rack, if it's a
         whole one. */
     static juce::Array<te::Plugin*> devicesIn (te::Track&, const juce::var& drag, Rack& rack);
+    /** The track of the song it's from; nullptr for another drag. */
+    static te::Track* trackOf (te::Edit&, const juce::var& drag);
+    /** Alt, as it's let go: a copy. */
+    static bool copies() { return juce::ModifierKeys::currentModifiers.isAltDown(); }
 };
 
 /** The start of a rack in the Devices panel, before its devices: fold, on/off, its name, + Macro, + Chain, and its macros'

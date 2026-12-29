@@ -1,4 +1,5 @@
 #include "RackHead.h"
+#include "engine/Mixer.h"
 #include "theme/Material.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/Elements.h"
@@ -27,6 +28,19 @@ juce::Array<te::Plugin*> DeviceDrag::devicesIn (te::Track& track, const juce::va
             if (devicePrefix + plugin->itemID.toString() == text)
                 return { plugin };
     return {};
+}
+
+te::Track* DeviceDrag::trackOf (te::Edit& edit, const juce::var& drag)
+{
+    const auto text = drag.toString();
+    if (! text.startsWith (rackPrefix) && ! text.startsWith (devicePrefix))
+        return nullptr;
+    juce::Array<te::Track*> tracks { &mainTrack (edit) };
+    tracks.addArray (te::getAudioTracks (edit));
+    for (auto* track : tracks)
+        if (Rack rack; ! devicesIn (*track, drag, rack).isEmpty())
+            return track;
+    return nullptr;
 }
 
 //==============================================================================

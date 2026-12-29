@@ -6,6 +6,7 @@
 #include "Bounce.h"
 #include "MidiEffects.h"
 #include "Mixer.h"
+#include "RackChains.h"
 #include "Sampler.h"
 #include "Session.h"
 #include "Song.h"
@@ -436,6 +437,11 @@ juce::Array<te::Clip*> SongPiece::paste (te::Edit& edit, te::Track& firstTrack, 
 }
 
 //==============================================================================
+static DeviceKind kindOfDevice (te::Plugin& plugin)
+{
+    return isInstrument (plugin) ? DeviceKind::instrument : isMidiEffect (plugin) ? DeviceKind::midiEffect : DeviceKind::effect;
+}
+
 void SongPiece::copy (te::Track& track, const juce::Array<te::Plugin*>& chosen, const Rack& rack)
 {
     clear();
@@ -443,7 +449,7 @@ void SongPiece::copy (te::Track& track, const juce::Array<te::Plugin*>& chosen, 
     for (auto* plugin : chosen)
     {
         collectState (*plugin);
-        Device device { plugin->state.createCopy(), isInstrument (*plugin) ? DeviceKind::instrument : isMidiEffect (*plugin) ? DeviceKind::midiEffect : DeviceKind::effect, {} };
+        Device device { plugin->state.createCopy(), kindOfDevice (*plugin), {} };
         // Its points stay behind; its rack and what moves it are in the links.
         dropAutomation (device.state);
         device.state.removeChild (device.state.getChildWithName (te::IDs::MODIFIERASSIGNMENTS), nullptr);
@@ -455,17 +461,29 @@ void SongPiece::copy (te::Track& track, const juce::Array<te::Plugin*>& chosen, 
     links = describeLinks (track, chosen, rack);
 }
 
-bool SongPiece::devicesFit (te::Track& track) const
+namespace
 {
-    const auto instruments = (int) std::count_if (devices.begin(), devices.end(), [] (auto& device) { return device.kind == DeviceKind::instrument; });
+/** Whether a track takes all of these; `isSampler`: an instrument a beat track takes as a row. */
+struct Sort { DeviceKind kind; bool isSampler; };
+bool takesSorts (te::Track& track, const std::vector<Sort>& sorts)
+{
+    const auto instruments = (int) std::count_if (sorts.begin(), sorts.end(), [] (auto& s) { return s.kind == DeviceKind::instrument; });
     const auto rows = isBeatTrack (track) ? rowsOf (track) : juce::Array<SamplerPlugin*>();
     const auto room = ! isBeatTrack (track) ? 1 : rows.isEmpty() ? maxRows : std::min (maxRows - rows.size(), 127 - rows.getLast()->getRowNote());
-    return hasDevices() && instruments <= room && std::all_of (devices.begin(), devices.end(), [&track] (const Device& device)
+    return ! sorts.empty() && instruments <= room && std::all_of (sorts.begin(), sorts.end(), [&track] (const Sort& s)
     {
-        return device.kind == DeviceKind::effect || (device.kind == DeviceKind::midiEffect && playsMidi (track))
-               || (device.kind == DeviceKind::instrument && (kindOf (track) == TrackKind::midi
-                   || (isBeatTrack (track) && device.state[te::IDs::type].toString() == SamplerPlugin::xmlTypeName)));
+        return s.kind == DeviceKind::effect || (s.kind == DeviceKind::midiEffect && playsMidi (track))
+               || (s.kind == DeviceKind::instrument && (kindOf (track) == TrackKind::midi || (isBeatTrack (track) && s.isSampler)));
     });
+}
+} // namespace
+
+bool SongPiece::devicesFit (te::Track& track) const
+{
+    std::vector<Sort> sorts;
+    for (const auto& device : devices)
+        sorts.push_back ({ device.kind, device.state[te::IDs::type].toString() == SamplerPlugin::xmlTypeName });
+    return takesSorts (track, sorts);
 }
 
 juce::Array<te::Plugin*> SongPiece::pasteDevices (te::Track& track, te::Plugin* after, const juce::String& into) const
@@ -532,6 +550,108 @@ juce::Array<te::Plugin*> SongPiece::pasteDevices (te::Track& track, te::Plugin* 
     }
     applyLinks (track, links, made);
     made.removeAllInstancesOf (nullptr);
+    return made;
+}
+
+namespace
+{
+void moveCurve (te::AutomatableParameter& from, te::AutomatableParameter& to)
+{
+    const auto& curve = from.getCurve();
+    for (int i = 0; i < curve.getNumPoints(); ++i)
+        to.getCurve().addPoint (curve.getPointTime (i), curve.getPointValue (i), curve.getPointCurve (i));
+}
+
+/** The controls a rack has itself, and the racks in it: their macros, and their chains' levels, in the racks' order. */
+juce::Array<te::AutomatableParameter*> ownControls (te::Track& track, const Rack& rack)
+{
+    juce::Array<te::AutomatableParameter*> found;
+    for (const auto& one : racksOf (track))
+    {
+        auto around = one;
+        while (around && ! (around == rack))
+            around = findRack (track, around.parent());
+        if (! around)
+            continue;
+        for (const auto& macro : macrosOf (track, one))
+            found.add (macro.macro.get());
+        if (auto* strip = stripOf (track, one))
+            for (auto* param : strip->getAutomatableParameters())
+                found.add (param);
+    }
+    return found;
+}
+} // namespace
+
+bool canPlaceDevices (te::Track& from, const juce::Array<te::Plugin*>& moving, const Rack& rack, te::Track& to, const DevicePlace& place, bool copy)
+{
+    if (moving.isEmpty() || isChain (rack) || ! canHold (to, place.into, moving))
+        return false;
+    for (auto around = findRack (to, place.into); around; around = findRack (to, around.parent()))
+        if (rack && around == rack)
+            return false;
+    if (&from == &to && ! copy)
+        return canMoveDevices (to, moving, place.before) || (moving.size() == 1 && moving[0] == place.before);   // in or out of a rack where it stands
+    if (isFrozen (from) || isFrozen (to))
+        return false;
+    std::vector<Sort> sorts;
+    for (auto* plugin : moving)
+    {
+        sorts.push_back ({ kindOfDevice (*plugin), dynamic_cast<SamplerPlugin*> (plugin) != nullptr });
+        if (&from == &to && sorts.back().kind == DeviceKind::instrument && ! isBeatTrack (to))
+            return false;   // it would only replace itself
+    }
+    return takesSorts (to, sorts);
+}
+
+juce::Array<te::Plugin*> placeDevices (te::Track& from, const juce::Array<te::Plugin*>& moving, const Rack& rack, te::Track& to, const DevicePlace& place, bool copy)
+{
+    if (! canPlaceDevices (from, moving, rack, to, place, copy))
+        return {};
+    const auto chain = deviceChain (to);
+    if (&from == &to && ! copy)
+    {
+        // Dropped where it stands, only which rack it's in changes.
+        auto* before = moving.contains (place.before) ? chain[chain.indexOf (moving.getLast()) + 1] : place.before;
+        return moveDevices (to, moving, before, place.into, rack) ? moving : juce::Array<te::Plugin*>();
+    }
+
+    SongPiece piece;
+    piece.copy (from, moving, rack);
+    const auto at = place.before != nullptr ? chain.indexOf (place.before) : chain.size();
+    const auto made = piece.pasteDevices (to, chain[at - 1], place.into);
+    if (made.size() != moving.size())   // all or none
+    {
+        to.edit.getUndoManager().undoCurrentTransactionOnly();
+        return {};
+    }
+    auto whole = Rack();
+    if (rack)
+        for (const auto& around : racksAround (*made.getFirst()))
+            if (! whole && devicesIn (to, around) == made)
+                whole = around;
+    if (at == 0)   // nothing to go after: before what was first, or as near as their order allows
+        for (auto* before : chain)
+            if (moveDevices (to, made, before, place.into, whole))
+                break;
+    if (copy)
+        return made;
+
+    for (int i = 0; i < made.size(); ++i)
+        for (auto* param : moving[i]->getAutomatableParameters())
+            if (const auto same = made[i]->getAutomatableParameterByID (param->paramID); same != nullptr)
+                moveCurve (*param, *same);
+    if (rack)
+    {
+        const auto old = ownControls (from, rack), now = whole ? ownControls (to, whole) : juce::Array<te::AutomatableParameter*>();
+        if (old.size() == now.size())
+            for (int i = 0; i < old.size(); ++i)
+                moveCurve (*old[i], *now[i]);
+        removeRack (from, rack);
+    }
+    else
+        for (auto* plugin : moving)
+            removeDevice (*plugin, false);
     return made;
 }
 

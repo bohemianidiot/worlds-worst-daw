@@ -1409,7 +1409,24 @@ private:
         dockHost.setPanel ("arrangement", &session->arrangementPanel);
         dockHost.setPanel ("session", &session->gridPanel);
         dockHost.setPanel ("mixer", &session->mixerPanel);
-        session->mixer.onMinimumChanged = [this] { dockHost.relayout(); };
+        const auto onDevices = [this] (wwd::te::Track& track)   // the Devices panel, on that track
+        {
+            session->selection.selectTrack (&track);
+            return &session->devicePanel;
+        };
+        session->mixer.insertHost = {
+            .open = [this, onDevices] (wwd::te::Track& track, wwd::te::Plugin* device, const wwd::Rack& rack)
+            {
+                auto* devices = onDevices (track);
+                dockHost.showPanel ("devices");
+                if (device == nullptr)
+                    return devices->pickRack (rack);
+                devices->highlight (device);
+                if (wwd::isHosted (*device) && ! device->isMissing())
+                    device->showWindowExplicitly();
+            },
+            .menu = [onDevices] (wwd::te::Track& track, wwd::te::Plugin* device, const wwd::Rack& rack) { onDevices (track)->showMenuFor (device, rack); },
+            .add = [onDevices] (wwd::te::Track& track, juce::Component& from) { onDevices (track)->showAddMenu (&from); } };
         dockHost.setPanel ("beat", &session->beatPanel);
         dockHost.setPanel ("notes", &session->notesPanel);
         dockHost.setPanel ("audio", &session->audioPanel);

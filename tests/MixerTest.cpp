@@ -1,6 +1,8 @@
+#include "engine/Bounce.h"
 #include "engine/LoudnessMeter.h"
 #include "engine/MixDevices.h"
 #include "engine/Mixer.h"
+#include "engine/SongPiece.h"
 #include "engine/Tracks.h"
 #include "engine/Song.h"
 #include "TestEngine.h"
@@ -237,6 +239,81 @@ public:
 
             wwd::undo (*routed);
             expect (! wwd::isPreFader (send), "pre/post is one undo step");
+        }
+
+        beginTest ("Inserts: devices and racks move and copy between tracks (mixer.md \"Inserts\")");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Inserts").getChildFile ("Inserts.wwdsong"));
+            auto& edit = song.getEdit();
+            auto& keys = *wwd::addMidiTrack (edit, nullptr);
+            auto& bass = *wwd::addMidiTrack (edit, nullptr);
+            for (auto* t : { &keys, &bass })
+                wwd::setInstrument (*t, wwd::createStock (edit, "wwdSynth"));
+            const auto add = [&edit] (te::Track& t, const char* type) { return wwd::insertDevice (t, wwd::createStock (edit, type)); };
+            const auto names = [] (te::Track& t)
+            {
+                juce::StringArray all;
+                for (auto* p : wwd::deviceChain (t))
+                    all.add (p->getName());
+                return all.joinIntoString (" ");
+            };
+            auto* eq = add (keys, "wwdEq");
+            auto* filter = add (keys, "wwdFilter");
+            auto* delay = add (keys, "wwdDelay");
+            auto* reverb = add (bass, "wwdReverb");
+            const auto rack = wwd::makeRack (keys, { filter, delay });
+            wwd::addMacro (keys, rack).macro->getCurve().addPoint (te::TimePosition::fromSeconds (1.0), 0.5f, 0.0f);
+            auto& cutoff = *filter->getAutomatableParameters()[0];
+            cutoff.getCurve().addPoint (te::TimePosition::fromSeconds (1.0), cutoff.getValueRange().getStart(), 0.0f);
+            cutoff.getCurve().addPoint (te::TimePosition::fromSeconds (2.0), cutoff.getValueRange().getEnd(), 0.0f);
+            const auto place = [&edit] (te::Track& from, juce::Array<te::Plugin*> which, const wwd::Rack& whole, te::Track& to, wwd::DevicePlace at, bool copy)
+            {
+                edit.getUndoManager().beginNewTransaction();
+                return wwd::placeDevices (from, which, whole, to, at, copy);
+            };
+
+            // A rack, moved: whole, before the reverb, its automation with it; one undo step.
+            const auto moved = place (keys, { filter, delay }, rack, bass, { reverb, {} }, false);
+            expectEquals (names (keys), juce::String ("Synth EQ"));
+            expectEquals (names (bass), juce::String ("Synth Filter Delay Reverb"));
+            expect (moved.size() == 2 && bool (wwd::rackOf (*moved[0])) && wwd::rackOf (*moved[0]) == wwd::rackOf (*moved[1]) && wwd::racksOf (keys).empty());
+            expectEquals (moved[0]->getAutomatableParameters()[0]->getCurve().getNumPoints(), 2);
+            const auto macros = wwd::macrosOf (bass, wwd::rackOf (*moved[0]));
+            expect (macros.size() == 1 && macros[0].macro->getCurve().getNumPoints() == 1, "a macro's automation too");
+            wwd::undo (edit);
+            expectEquals (names (keys), juce::String ("Synth EQ Filter Delay"));
+            expectEquals (names (bass), juce::String ("Synth Reverb"));
+
+            // A device, copied: the first stays, and the copy has no automation.
+            auto* first = wwd::deviceChain (keys)[2];
+            const auto copied = place (keys, { first }, {}, bass, {}, true);
+            expectEquals (names (keys), juce::String ("Synth EQ Filter Delay"));
+            expectEquals (names (bass), juce::String ("Synth Reverb Filter"));
+            expect (copied.size() == 1 && copied[0]->getAutomatableParameters()[0]->getCurve().getNumPoints() == 0);
+
+            // Along its own track, and to before all of them on Main, where there's no instrument.
+            place (keys, { eq }, {}, keys, {}, false);
+            expectEquals (names (keys), juce::String ("Synth Filter Delay EQ"));
+            auto& main = wwd::mainTrack (edit);
+            auto* limiter = add (main, "wwdLimiter");
+            place (keys, { eq }, {}, main, { limiter, {} }, true);
+            expectEquals (names (main), juce::String ("EQ Limiter"));
+
+            // Before an instrument isn't an effect's place: as near as it can be. An instrument takes the other's.
+            place (keys, { eq }, {}, bass, { wwd::deviceChain (bass)[0], {} }, true);
+            expectEquals (names (bass), juce::String ("Synth EQ Reverb Filter"));
+            auto* synth = wwd::deviceChain (keys)[0];
+            expect (! wwd::canPlaceDevices (keys, { synth }, {}, main, {}, true), "no instrument on Main");
+            expect (! wwd::canPlaceDevices (keys, { synth }, {}, keys, {}, true), "nor a second one on its own track");
+            place (keys, { synth }, {}, bass, {}, false);
+            expectEquals (names (keys), juce::String ("Filter Delay EQ"));
+            expectEquals (names (bass), juce::String ("Synth EQ Reverb Filter"));
+
+            const auto tone = t.folder.getChildFile ("Inserts").getChildFile ("tone.wav");
+            wwd::test::writeTone (tone);
+            wwd::freeze (bass, tone, {});
+            expect (wwd::isFrozen (bass));
+            expect (! wwd::canPlaceDevices (keys, { eq }, {}, bass, {}, false) && ! wwd::canPlaceDevices (bass, { wwd::deviceChain (bass)[1] }, {}, keys, {}, true), "a frozen track neither gives nor takes");
         }
 
         beginTest ("Solo: a soloed track's send bus stays audible");

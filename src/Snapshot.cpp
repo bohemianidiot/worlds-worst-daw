@@ -685,6 +685,51 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         session->notes.selectAll();   // Now: the selected notes' Row and Chance, and the beat clip's Row height (9.15)
     });
     add ([this, shoot] { shoot ("notes-beat", *getTopLevelComponent()); });
+    group = "mixing";   // devices of every state on the mixer's strips, in the Mixing workspace at its usual size
+    add ([this, folder]
+    {
+        auto& song = session->song.getEdit();
+        const auto tracks = wwd::te::getAudioTracks (song);
+        const auto put = [&song] (wwd::te::Track& track, const char* type) { return wwd::insertDevice (track, wwd::createStock (song, type)); };
+        auto& busy = *tracks[1];
+        const auto rack = wwd::makeRack (busy, { put (busy, "wwdFilter"), put (busy, "wwdDelay") });
+        wwd::renameRack (busy, rack, "Space");
+        wwd::setDeviceOn (*put (busy, "wwdCompressor"), false);
+        juce::PluginDescription gone;
+        gone.name = "Gone Verb";
+        gone.pluginFormatName = "VST3";
+        gone.fileOrIdentifier = folder.getChildFile ("GoneVerb.vst3").getFullPathName();
+        wwd::insertPlugin (busy, gone);
+        put (*tracks[2], "wwdReverb");
+        put (wwd::mainTrack (song), "wwdLimiter");
+        auto* bus = wwd::addBus (song);
+        wwd::addSend (busy, *bus);
+        wwd::addSend (*tracks[2], *bus);
+        put (*tracks[0], "wwdFilter");
+        wwd::freeze (*tracks[0], folder.getChildFile ("sounds").findChildFiles (juce::File::findFiles, true, "*.wav").getFirst(), {});
+        session->selection.selectTrack (&busy);
+        const auto& tabs = workspaces.getTabs();
+        for (int i = 0; i < (int) tabs.size(); ++i)
+            if (tabs[(size_t) i].name == "Mixing")
+                workspaces.switchTo (i);
+        showWorkspace();
+    });
+    add ([this, shoot]
+    {
+        shoot ("mixing", *getTopLevelComponent());
+        dockHost.toggleMaximised ("mixer");
+    });
+    add ([this, shoot]
+    {
+        shoot ("mixing-maximised", *getTopLevelComponent());
+        session->mixer.propertiesPanel().setSide (wwd::Portal::Pane::settings);
+    });
+    add ([this, shoot]
+    {
+        shoot ("mixing-settings", *getTopLevelComponent());
+        session->mixer.propertiesPanel().setSide (wwd::Portal::Pane::tool);
+        dockHost.toggleMaximised ("mixer");
+    });
     group = "settings";
     add ([this] { dockHost.showPanel ("arrangement"); openSettings(); });
     add ([this, shoot] { shoot ("settings", *getTopLevelComponent()); });   // floating over Arrange

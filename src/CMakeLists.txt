@@ -117,6 +117,8 @@ target_sources(WorldsWorstDAW PRIVATE
     ui/MapSpot.cpp
     ui/ModulationRail.cpp
     ui/RackHead.cpp
+    ui/InsertList.cpp
+    ui/MixerPortal.cpp
     ui/MixerView.cpp
     ui/NoteSelection.cpp
     ui/NoteAdjustments.cpp

@@ -98,6 +98,16 @@ private:
     friend void bringAutomation (const std::vector<ClipFrom>&);
 };
 
+/** Where dragged devices land on a track: just before `before` (nullptr: last), in the rack `into` ("" for none). */
+struct DevicePlace { te::Plugin* before = nullptr; juce::String into; };
+/** Whether devices of one track (all of `rack`, if it's given) can go there, on their own track or another (mixer.md
+    "Inserts"): where the order of kinds allows, not a rack into itself, no second instrument, and to or from no frozen track. */
+bool canPlaceDevices (te::Track& from, const juce::Array<te::Plugin*>&, const Rack& rack, te::Track& to, const DevicePlace&, bool copy);
+/** Moves or copies them there, in the caller's undo step. A move keeps their automation; a copy has none. On another
+    track they stand as near there as their order allows, and an instrument takes the place of the track's own. Returns
+    them as they now are; none, and nothing changed, if they can't all go. */
+juce::Array<te::Plugin*> placeDevices (te::Track& from, const juce::Array<te::Plugin*>&, const Rack& rack, te::Track& to, const DevicePlace&, bool copy);
+
 /** Copies the clips to right after the last one ends, keeping their layout, replacing what they cover. Returns the
     copies. */
 juce::Array<te::Clip*> duplicateClips (const juce::Array<te::Clip*>&, bool automation = false);

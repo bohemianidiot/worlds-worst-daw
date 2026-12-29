@@ -1130,7 +1130,7 @@ const std::vector<LayoutPreset>& shippedPresets()
                                                                           split (K::column, { split (K::row, { tabs ({ "arrangement" }, 300), tabs ({ "beat" }, 200) }),
                                                                                               tabs ({ "mixer" }, 260, false) }) }),
                                                          devicesAndNotes() })) },
-            { "Mixing", layout (split (K::column, { top(), tabs ({ "arrangement" }, 100), tabs ({ "mixer" }, 200), devices() }), { "devices" }, soundsLeft) },
+            { "Mixing", about ("mixer", layout (split (K::column, { top(), tabs ({ "arrangement" }, 100), tabs ({ "mixer" }, 300), devices() }), { "devices" }, soundsLeft)) },
             { "Beatmaking", about ("beat", layout (split (K::column, { top(),
                                                          split (K::row, { sounds(), split (K::column, { tabs ({ "beat" }), tabs ({ "arrangement", "mixer" }) }) }),
                                                          devicesAndNotes() }))) },

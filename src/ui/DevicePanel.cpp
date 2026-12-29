@@ -403,33 +403,8 @@ private:
 
     void showMenu()
     {
-        const auto step = [p = plugin] (std::function<void (te::Track&, te::Plugin&)> change)
-        {
-            return [p, change]
-            {
-                if (auto* owner = p->getOwnerTrack())   // still in the song
-                {
-                    p->edit.getUndoManager().beginNewTransaction();
-                    change (*owner, *p);
-                }
-            };
-        };
         devicePanel.pick (plugin.get());   // what the actions act on
-        const auto rack = rackOf (*plugin);
-        auto& run = devicePanel.actions;
-        juce::PopupMenu menu;
-        devicePanel.addEdits (menu);
-        menu.addSeparator();
-        run.addTo (menu, "device.rack", &devicePanel, rack ? "Put in a rack inside " + rack.name() : juce::String());
-        if (rack)
-            run.addTo (menu, "device.takeOut", &devicePanel, "Take out of " + rack.name());
-        run.addTo (menu, "device.moveEarlier", &devicePanel, "Move earlier");
-        run.addTo (menu, "device.moveLater", &devicePanel, "Move later");
-        if (isInstrument (*plugin) && dynamic_cast<te::ExternalPlugin*> (plugin.get()) != nullptr)
-            menu.addItem ("Send pitch lines (MPE)", true, takesNoteLines (*plugin), step ([] (te::Track&, te::Plugin& p) { setTakesNoteLines (p, ! takesNoteLines (p)); }));
-        menu.addSeparator();
-        run.addTo (menu, "device.remove", &devicePanel, "Remove");
-        styleMenu::show (std::move (menu));
+        devicePanel.showDeviceMenu (*plugin);
     }
 
     /** The device's presets, stock then yours, the last one used ticked; and saving one. */
@@ -711,12 +686,7 @@ private:
     {
         Rack rack;
         const auto moving = DeviceDrag::devicesIn (*panel.track, drag, rack);
-        if (! canHold (*panel.track, p.into, moving))
-            return false;
-        for (auto around = findRack (*panel.track, p.into); around; around = findRack (*panel.track, around.parent()))
-            if (rack && around == rack)
-                return false;
-        return canMoveDevices (*panel.track, moving, p.before) || (moving.size() == 1 && moving[0] == p.before);   // in or out of a rack where it stands
+        return canPlaceDevices (*panel.track, moving, rack, *panel.track, { p.before, p.into }, DeviceDrag::copies());
     }
 
     bool isInterestedInDragSource (const SourceDetails& d) override
@@ -746,14 +716,8 @@ private:
             panel.track->edit.getUndoManager().beginNewTransaction();
             return moveChain (*panel.track, rack, p->chain);
         }
-        auto* before = p->before;
-        if (moving.contains (before))   // where it stands: only which rack it's in changes
-        {
-            const auto chain = deviceChain (*panel.track);
-            before = chain[chain.indexOf (moving.getLast()) + 1];
-        }
         panel.track->edit.getUndoManager().beginNewTransaction();
-        moveDevices (*panel.track, moving, before, p->into, rack);
+        placeDevices (*panel.track, moving, rack, *panel.track, { p->before, p->into }, DeviceDrag::copies());
     }
 
     void paint (juce::Graphics& g) override
@@ -1237,6 +1201,41 @@ void DevicePanel::addEdits (juce::PopupMenu& menu)
         actions.addTo (menu, id, this);
 }
 
+void DevicePanel::showDeviceMenu (te::Plugin& device)
+{
+    const auto rack = rackOf (device);
+    juce::PopupMenu menu;
+    addEdits (menu);
+    menu.addSeparator();
+    actions.addTo (menu, "device.rack", this, rack ? "Put in a rack inside " + rack.name() : juce::String());
+    if (rack)
+        actions.addTo (menu, "device.takeOut", this, "Take out of " + rack.name());
+    actions.addTo (menu, "device.moveEarlier", this, "Move earlier");
+    actions.addTo (menu, "device.moveLater", this, "Move later");
+    if (isInstrument (device) && dynamic_cast<te::ExternalPlugin*> (&device) != nullptr)
+        menu.addItem ("Send pitch lines (MPE)", true, takesNoteLines (device), [p = te::Plugin::Ptr (&device)]
+        {
+            if (p->getOwnerTrack() == nullptr)   // no longer in the song
+                return;
+            p->edit.getUndoManager().beginNewTransaction();
+            setTakesNoteLines (*p, ! takesNoteLines (*p));
+        });
+    menu.addSeparator();
+    actions.addTo (menu, "device.remove", this, "Remove");
+    styleMenu::show (std::move (menu));
+}
+
+void DevicePanel::showMenuFor (te::Plugin* device, const Rack& rack)
+{
+    if (device != nullptr)
+    {
+        highlight (device);
+        return showDeviceMenu (*device);
+    }
+    pickRack (rack);
+    showRackMenu (rack);
+}
+
 void DevicePanel::showRackMenu (const Rack& rack)
 {
     pickRack (rack);   // what the items act on
@@ -1441,7 +1440,7 @@ juce::PopupMenu DevicePanel::instrumentMenu()
     return menu;
 }
 
-void DevicePanel::showAddMenu()
+void DevicePanel::showAddMenu (juce::Component* from)
 {
     juce::PopupMenu effects;
     for (const auto& d : availablePlugins (track->edit.engine))
@@ -1489,7 +1488,7 @@ void DevicePanel::showAddMenu()
     }
     menu.addSeparator();
     menu.addSubMenu ("Plugins", effects, effects.getNumItems() > 0);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (addDevice));
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from != nullptr ? *from : addDevice));
 }
 
 int DevicePanel::widthOfRail() const

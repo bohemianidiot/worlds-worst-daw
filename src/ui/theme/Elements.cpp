@@ -92,6 +92,7 @@ std::vector<ElementInfo> build()
         { "arrangement/session/scene", "Scene", Zone::arrangement, MaterialRole::raised, nullptr, "fill, outline, text" },
         { "beat/step", "Step", Zone::beat, std::nullopt, "step", "fill" },
         { "mixer/strip", "Strip", Zone::mixer, MaterialRole::card, nullptr, "fill, outline" },
+        { "mixer/strip/insert", "Insert", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline, text" },
         { "mixer/strip/fader", "Fader", Zone::mixer, MaterialRole::raised, nullptr, "fill, outline" },
         { "mixer/strip/meter", "Meter", Zone::mixer, std::nullopt, "meter", "bars, ticks" },
         { "devices/card", "Device", Zone::devices, MaterialRole::card, nullptr, "fill, outline" },

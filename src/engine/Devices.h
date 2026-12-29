@@ -160,7 +160,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE (ParameterGesture)
 };
 
-/** Bypass and remove, each one undo step. */
+/** Bypass and remove, each one undo step (`newStep` false: part of the caller's). */
 void setDeviceOn (te::Plugin&, bool on);
-void removeDevice (te::Plugin&);
+void removeDevice (te::Plugin&, bool newStep = true);
 } // namespace wwd

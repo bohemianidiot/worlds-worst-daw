@@ -55,6 +55,11 @@ public:
     void pickRack (const Rack&);
     void pickSource (const ModSource&);
 
+    /** For the mixer's inserts, on the track shown: the + Device menu, dropping from `from` (nullptr: this panel's
+        button); and the right-click of a device, or with none of a rack, which picks it. */
+    void showAddMenu (juce::Component* from = nullptr);
+    void showMenuFor (te::Plugin*, const Rack&);
+
     /** The actions here that work from any panel (the app hands them on); `opens`: the panel is shown first. */
     struct Everywhere { const char* id; bool opens; };
     static const std::vector<Everywhere>& everywhere();
@@ -116,7 +121,6 @@ private:
     void pickOnly (te::Plugin*, const juce::String& rack, const juce::String& source);
     void addActions();
     bool canAdd() const { return track != nullptr; }
-    void showAddMenu();
     /** What stands in the row: the devices, and an empty chain's strip for each of those. */
     juce::Array<te::Plugin*> standing() const;
     /** Picks the device or rack after (1) or before (-1) the one picked, as they stand, or an end with none picked. */
@@ -132,6 +136,7 @@ private:
     void addEdits (juce::PopupMenu&);   // cut, copy, paste and duplicate
     void rename();
     void saveRack();
+    void showDeviceMenu (te::Plugin&);
     void showRackMenu (const Rack&);
     void showSourceMenu (const ModSource&);
     /** The knobs of what's picked get the keys (Knob). */

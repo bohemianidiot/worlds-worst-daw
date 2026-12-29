@@ -519,9 +519,10 @@ void setDeviceOn (te::Plugin& plugin, bool on)
         wakeChains (*track);
 }
 
-void removeDevice (te::Plugin& plugin)
+void removeDevice (te::Plugin& plugin, bool newStep)
 {
-    plugin.edit.getUndoManager().beginNewTransaction();
+    if (newStep)
+        plugin.edit.getUndoManager().beginNewTransaction();
     if (auto* row = dynamic_cast<SamplerPlugin*> (&plugin))
         removeRowChannel (*row);
     plugin.deleteFromParent();

@@ -33,7 +33,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
-| 10 | One piece of song, and the major windows revisited | Opus | items 1 and 2 done 2026-12-29; next: item 3, Mixer inserts (section 10, "How it went") |
+| 10 | One piece of song, and the major windows revisited | Opus | items 1 to 3 done 2026-12-29; next: item 4, Beat (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
@@ -267,7 +267,10 @@ Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch
 - **Not looked at on screen:** the new commands were built and tested in code only; nothing new is drawn, but nobody has pressed them in the running app.
 - **Item 2, the room rule** (29 December): `NotesLayout::withRoom` is the rule, with `PropertiesBeside` and the Notes panel on it (properties-portal.md, "Room"); empty ruler rows fold (timeline.md); Main's lanes scroll in a small arrangement (automation.md).
   - **Measured** at 1,280 by 720 points (150%) in today's *Arrange*, against workspaces.md "Tests". Whole tracks with the editor open, empty rows folded and Main's lanes closed, worked out from the pictures: Graphite 3, Porcelain and Lava 2 (their rounded panels take the rest). Notes: 11 pitches in all three, one row short of an octave. **Still short:** mixer faders about 50 points of 120 (item 3's foldable parts), and *Beatmaking* has room for about 3 rows of 8, by its panel's height (its layout, session 11). The tests that hold these numbers come with session 11's layouts.
-  - **Next: item 3,** Mixer inserts.
+- **Item 3, Mixer inserts** (29 December): mixer.md, "Inserts and parts". Devices on every strip (click, light, +, drag, Alt-drag, racks whole, frozen, missing and off shown), parts sized and folded for all strips at once, the mixer's Properties. `placeDevices` in `SongPiece.h` is how a dragged device lands, in the Devices panel too, which gained Alt-drag to copy. The zoom bar is gone: drag a strip's edge.
+  - **Measured** in today's *Mixing* at 1,280 by 720 points (150%), from the pictures: a fader's travel is 101 points in Graphite (30 before, counted the same way: the 50 above was the fader with its cap), about 53 in Porcelain and Lava. **Still short of 120** there, with one insert row showing: the Arrangement above can't get any smaller. Session 11's *Mixing*, with the Arrangement behind the Mixer, gives it the height; a mixer of 372 points has 120.
+  - **Not tried by hand:** the drags are tested in code, not with a mouse in the running app.
+  - **Next: item 4,** Beat.
 
 ## 11. Workspaces
 Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
@@ -382,3 +385,10 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   6. **A copy on the same track shares its LFO or macro** with the first. Or should it get one of its own?
   7. **In a small panel** Properties, lanes and the tool row fold so the notes keep 60% of it, and in the smallest the tools are only a grip. Tools before lanes, or never?
   8. **Main's lanes** scroll with the tracks when the arrangement is small, just over Main, named *Main Volume*. Or hidden till there's room?
+- **Mixer inserts (29 December).** DRAFT:
+  1. **To try:** drag a device from one strip to another, then with Alt held as you let go. Click one, and click its light.
+  2. **In a small window** Sends shrink first, then Inserts to two rows, then Pan folds to a slider, then Sends fold; Inserts keep one row. Right order?
+  3. **A click on an insert opens Devices** and a plugin's window. Too much for one click?
+  4. **A moved device keeps its automation; a copied one has none,** as with paste. Right for a copy to another strip?
+  5. **The zoom bar under the strips is gone.** Drag any strip's right edge, or Properties ▸ Settings. Miss it?
+  6. **Mixing opens with the mixer's Properties showing,** and gives the mixer three quarters of the height.
