@@ -172,7 +172,6 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
   - **Tried by the picture run,** through the editor's own keys: typing, a suggestion taken with Enter, a control writing its line, a bad line, both tabs, under and beside the controls. **Not tried by hand:** dragging it to the other side, its edge, the hover words, copy and paste, Ctrl/Cmd+Z in it, and all of it on a Mac.
 
 - **6.5** (a chat of its own): the eight themes retuned, all DRAFT: graphics.md, "The shipped themes".
-  - **One line is left, and needs Stephen's yes:** CLAUDE.md's "Every new visual is a style" still names the old Style tab and theme-engine.md; so does `.claude/agents/reviewer.md` ("Look"). Auto mode stopped the change to CLAUDE.md.
   - **Playing looked about 1 ms slower than on the 26th; it isn't** (session 7: old builds run again beside new ones draw the same). Why it looked so: 14-look.md, "After 6.5".
   - A theme file in the settings folder that says `from "Graphite"` rests on the Graphite inside the app, so a change to Graphite needs a build before a picture shows it.
   - **Not tried:** a Mac's screen, and the retuned Session, Beat, Settings and Browser views (the tests cover their readability, nobody looked).
@@ -359,7 +358,6 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   2. **Clips wear their track's colour in Graphite** too; they used to be coloured by type, audio or notes. Better?
   3. **Lava is magenta** all over with orange only in Devices, and **Signal is one lime**, instead of a colour for each panel. Too plain?
   4. **Console 70's tracks** are orange, teal, mustard, brown and olive; **Terminal** writes dark green on its grey case.
-  5. **May the project rules (CLAUDE.md) be updated?** One line there still points new work at the old Style tab. It would say: every new visual gets a row in the Look panel's table, and graphics.md is the spec.
 - **Tools in the Arrangement (29 December).** Top left, beside the grid button. DRAFT, yours to call:
   1. **To try:** press C and click a clip, with Shift for every track; hold E and drag across clips, then let go; press A and drag over clips.
   2. **The letters:** V Pointer, A Range, C Split, E Erase, the same in Notes. A key you change in Settings changes for both.
