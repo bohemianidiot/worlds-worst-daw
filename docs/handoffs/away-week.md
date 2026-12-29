@@ -1,6 +1,6 @@
 # Handoff: the week Stephen is away (written 2026-12-26)
 
-Stephen is away from the PC and the Scarlett for about a week and wants the build to go as far as it can without him. One **conductor** chat starts the sessions below in turn. Each does its own section, then stops. They run **one at a time**, in this folder, on branch **`away-week`**.
+Stephen is away from the PC and the Scarlett for about a week and wants the build to go as far as it can without him. **From 29 December one lead chat runs what's left:** each job below goes to one helper (a subagent) inside that chat, not to a chat of its own, because many chats were confusing. Each does its own section, then stops. They run **one at a time**, in this folder, on branch **`away-week`**. The lead chat only hands out jobs and checks results; if it passes about 150k tokens it saves where things stand and a fresh one carries on (Stephen: don't burn tokens).
 
 ## What he asked for (2026-12-26, his message in short)
 1. **Go over the code with agents:** make it run better, find faults, make the design more cohesive.
@@ -37,7 +37,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
-**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
+**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 10, 8, 11, 9, 6.4, 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
 - **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
 - **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
 - **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
