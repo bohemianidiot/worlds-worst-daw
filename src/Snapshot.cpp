@@ -98,6 +98,14 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     };
     // Every workspace tab (the shipped presets, in a fresh settings folder), then back to the one that was current.
     group = "workspace";
+    // The layouts that fit this size (workspaces.md).
+    const auto resetAll = [this]
+    {
+        for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+            workspaces.reset (i);
+        showWorkspace();
+    };
+    add (resetAll);
     for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
     {
         add ([this, i] { workspaces.switchTo (i); showWorkspace(); });
@@ -272,7 +280,9 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         wwd::setSceneName (edit, 0, "Verse");
         wwd::setSceneName (edit, 2, "Chorus");
         wwd::setSceneColour (edit, 2, 3);
-        workspaces.switchTo ((int) workspaces.getTabs().size() - 1);   // the Session preset's
+        for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
+            if (workspaces.getTabs()[(size_t) i].name == "Session")
+                workspaces.switchTo (i);
         showWorkspace();
     });
     add ([shoot, this] { shoot ("session-stopped", *getTopLevelComponent()); });
@@ -1457,6 +1467,7 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     });
     group = "workspace";
     add ([fillScreen] { fillScreen (2560, 1440); });
+    add (resetAll);
     for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
     {
         add ([this, i] { workspaces.switchTo (i); showWorkspace(); });

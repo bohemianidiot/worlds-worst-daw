@@ -41,6 +41,8 @@ class ArrangementView final : public juce::Component,
                               private juce::ChangeListener
 {
 public:
+    /** How many audio tracks, from the top, show whole without scrolling (workspaces.md "Tests"). */
+    int wholeTracksShown() const;
     /** The clip, playhead or track lane under a point (the style editor's tiers). */
     const char* elementAt (juce::Point<int>) const override;
 

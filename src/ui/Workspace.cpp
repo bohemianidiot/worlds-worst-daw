@@ -1090,7 +1090,7 @@ Layout fromVar (const juce::var& v)
 // ---------------------------------------------------------------------------------------------------------------------
 const std::vector<LayoutPreset>& shippedPresets()
 {
-    // DRAFT contents (docking.md "Shipped presets"). Sizes in logical px; grow sizes are proportions.
+    // DRAFT contents (docs/systems/workspaces.md "What ships"). Sizes in logical px; grow sizes are proportions.
     static const std::vector<LayoutPreset> presets = []
     {
         using K = LayoutNode::Kind;
@@ -1100,16 +1100,23 @@ const std::vector<LayoutPreset>& shippedPresets()
             return LayoutNode::split (kind, std::move (children), size, grow);
         };
         const auto top = [&] { return tabs ({ "transport" }, 0, false); };
-        const auto sounds = [&] { return tabs ({ "sounds" }, 260, false); };
-        const auto devices = [&] { return tabs ({ "devices" }, 200, false); };
-        // The piano roll beside Devices, both in view (docking.md "Notes where notes are written"; DRAFT).
-        const auto devicesAndNotes = [&] { return split (K::row, { tabs ({ "devices" }), tabs ({ "notes", "audio" }) }, 260, false); };
-        const auto layout = [] (LayoutNode docked, std::set<juce::String> collapsed = {}, std::map<juce::String, LastPlace> places = {})
+        const auto sounds = [&] { return tabs ({ "sounds" }, 240, false); };
+        // The one editor area along the bottom; a large screen's has Devices beside it.
+        const auto editor = [&] (int height) { return tabs ({ "devices", "notes", "audio" }, height, false); };
+        const auto devicesAndNotes = [&] { return split (K::row, { tabs ({ "devices" }), tabs ({ "notes", "audio" }) }, 280, false); };
+        // Where a panel goes when it shows in a workspace that doesn't start with it.
+        const std::map<juce::String, LastPlace> places { { "sounds", { "arrangement", DockSide::left, 0, 240, false } },
+                                                         { "notes", { "devices", DockSide::centre } },
+                                                         { "audio", { "devices", DockSide::centre } },
+                                                         { "beat", { "devices", DockSide::centre } } };
+        const auto layout = [&places] (LayoutNode docked, std::set<juce::String> collapsed = {})
         {
             Layout l;
             l.docked = std::move (docked);
             l.collapsed = std::move (collapsed);
-            l.lastPlace = std::move (places);
+            for (const auto& [id, place] : places)
+                if (! l.contains (id))
+                    l.lastPlace[id] = place;
             return l.normalised();
         };
         // The panel a workspace is about starts with its Properties open.
@@ -1118,31 +1125,59 @@ const std::vector<LayoutPreset>& shippedPresets()
             l.inner[panel] = juce::JSON::toString (juce::JSON::parse (R"({ "propertiesFolded": false })"), true);
             return l;
         };
-        // Where Sounds goes when it shows itself in a workspace that starts without it.
-        const std::map<juce::String, LastPlace> soundsLeft { { "sounds", { "arrangement", DockSide::left, 0, 260, false } } };
+        // At a small screen the Notes panel starts with its lanes folded, for an octave of keys.
+        const auto lanesFolded = [] (Layout l)
+        {
+            l.inner["notes"] = juce::JSON::toString (juce::JSON::parse (R"({ "lanesFolded": true, "tools": "left" })"), true);
+            return l;
+        };
+        const auto column = [&] (std::vector<LayoutNode> children) { return split (K::column, std::move (children)); };
+        const auto row = [&] (std::vector<LayoutNode> children, int size = 100, bool grow = true)
+        {
+            return split (K::row, std::move (children), size, grow);
+        };
 
         return std::vector<LayoutPreset> {
-            // Beat isn't open in Arrange (Stephen, playtest 2026-12-10); opening a beat clip docks it right of the arrangement.
-            { "Arrange", about ("arrangement", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "arrangement", "mixer" }) }), devicesAndNotes() }), {},
-                                 { { "beat", { "arrangement", DockSide::right, 0, 420, false } } })) },
-            { "Essentials", layout (split (K::column, { top(),
-                                                         split (K::row, { sounds(),
-                                                                          split (K::column, { split (K::row, { tabs ({ "arrangement" }, 300), tabs ({ "beat" }, 200) }),
-                                                                                              tabs ({ "mixer" }, 260, false) }) }),
-                                                         devicesAndNotes() })) },
-            { "Mixing", about ("mixer", layout (split (K::column, { top(), tabs ({ "arrangement" }, 100), tabs ({ "mixer" }, 300), devices() }), { "devices" }, soundsLeft)) },
-            { "Beatmaking", about ("beat", layout (split (K::column, { top(),
-                                                         split (K::row, { sounds(), split (K::column, { tabs ({ "beat" }), tabs ({ "arrangement", "mixer" }) }) }),
-                                                         devicesAndNotes() }))) },
-            { "Mastering", layout (split (K::column, { top(), tabs ({ "arrangement" }), tabs ({ "devices", "mixer" }) }), {}, soundsLeft) },
-            // The grid beside the arrangement, so clips drag between them (session.md).
-            { "Session", about ("session", layout (split (K::column, { top(), split (K::row, { sounds(), tabs ({ "session", "mixer" }, 300), tabs ({ "arrangement" }, 200) }), devicesAndNotes() }))) },
+            { "Arrange",
+              lanesFolded (layout (column ({ top(), row ({ sounds(), tabs ({ "arrangement", "mixer" }) }), editor (272) }))),
+              about ("arrangement", layout (column ({ top(), row ({ sounds(), tabs ({ "arrangement", "mixer" }) }), devicesAndNotes() }))),
+              "Building the song" },
+            { "Recording",
+              about ("arrangement", layout (column ({ top(), tabs ({ "arrangement" }), tabs ({ "mixer", "devices" }, 260, false) }), { "mixer", "devices" })),
+              about ("arrangement", layout (column ({ top(), tabs ({ "arrangement" }), tabs ({ "mixer", "devices" }, 340, false) }))),
+              "Tracking and comping" },
+            // Beat is what it's about: the arrangement under it shares a tab group with the mixer and the editors.
+            { "Beatmaking",
+              layout (column ({ top(), row ({ sounds(), column ({ tabs ({ "beat" }, 300), tabs ({ "arrangement", "mixer", "devices", "notes", "audio" }, 180, false) }) }) })),
+              layout (column ({ top(), row ({ sounds(), column ({ tabs ({ "beat" }, 200), tabs ({ "arrangement", "mixer" }, 100) }) }), editor (250) })),
+              "Beats from sounds" },
+            { "Session",
+              layout (column ({ top(), row ({ sounds(), tabs ({ "session", "arrangement", "mixer" }) }), editor (250) })),
+              // The grid beside the arrangement, so clips drag between them (session.md).
+              layout (column ({ top(), row ({ sounds(), tabs ({ "session", "mixer" }, 300), tabs ({ "arrangement" }, 200) }), devicesAndNotes() })),
+              "Jamming with clips" },
+            { "Mixing",
+              layout (column ({ top(), tabs ({ "mixer", "arrangement", "routing" }), tabs ({ "devices" }, 240, false) }), { "devices" }),
+              layout (column ({ top(), tabs ({ "arrangement" }, 100), tabs ({ "mixer", "routing" }, 200), tabs ({ "devices" }, 240, false) }), { "devices" }),
+              "Balance and effects" },
+            // Devices held on Main, the arrangement over it, the mixer's Main strip and loudness at the right.
+            { "Mastering",
+              layout (column ({ top(), row ({ column ({ tabs ({ "arrangement" }, 100), tabs ({ "devices" }, 150) }), tabs ({ "mixer" }, 150, false) }) })),
+              layout (column ({ top(), row ({ column ({ tabs ({ "arrangement" }, 100), tabs ({ "devices" }, 200) }), tabs ({ "mixer" }, 170, false) }) })),
+              "Finishing" },
+            // Everything in view, for a large screen: in the + list, not a tab of its own.
+            { "Everything",
+              layout (column ({ top(),
+                                row ({ sounds(), column ({ row ({ tabs ({ "arrangement" }, 300), tabs ({ "beat" }, 200) }), tabs ({ "mixer" }, 260, false) }) }),
+                                devicesAndNotes() })),
+              std::nullopt, "Every panel at once, for a large screen", false },
         };
     }();
     return presets;
 }
+
 // ---------------------------------------------------------------------------------------------------------------------
-Workspaces::Workspaces (juce::File f) : folder (std::move (f))
+Workspaces::Workspaces (juce::File f, std::function<bool()> large) : folder (std::move (f)), isLarge (std::move (large))
 {
     const auto v = juce::JSON::parse (folder.getChildFile ("workspaces.json"));
     if (const auto* list = v["tabs"].getArray())
@@ -1156,10 +1191,15 @@ Workspaces::Workspaces (juce::File f) : folder (std::move (f))
     }
     if (tabs.empty())
     {
-        for (const auto& p : shippedPresets())
-            tabs.push_back ({ p.name, p.name, p.layout });
+        for (const auto& p : presets())
+            if (p.isTab && isShipped (p.name))
+                tabs.push_back ({ p.name, p.name, p.layout });
         return;
     }
+    // Essentials is Everything now: a tab made from it keeps its layout and resets to that.
+    for (auto& t : tabs)
+        if (keyOf (t.preset) == keyOf ("Essentials") && ! hasUserPreset (t.preset))
+            t.preset = "Everything";
     current = juce::jlimit (0, (int) tabs.size() - 1, (int) v.getProperty ("current", 0));
 }
 
@@ -1294,11 +1334,15 @@ void Workspaces::addNew (int index)
 
 std::vector<LayoutPreset> Workspaces::presets() const
 {
+    const auto large = isLarge != nullptr && isLarge();
     std::vector<LayoutPreset> out;
     for (const auto& p : shippedPresets())
     {
         const auto mine = std::find_if (user.begin(), user.end(), [&] (const auto& u) { return keyOf (u.name) == keyOf (p.name); });
-        out.push_back (mine != user.end() ? *mine : p);
+        auto shipped = p;
+        if (large && p.large.has_value())
+            shipped.layout = *p.large;
+        out.push_back (mine != user.end() ? *mine : shipped);
     }
     for (const auto& u : user)
         if (! isShipped (u.name))

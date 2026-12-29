@@ -53,6 +53,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     KeepingUpTest.cpp
     LookTest.cpp
     WorkspaceTest.cpp
+    WorkspaceFitTest.cpp
     WrittenNotesTest.cpp
     PortabilityTest.cpp
     ActionsTest.cpp

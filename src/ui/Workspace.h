@@ -199,10 +199,16 @@ Layout fromVar (const juce::var&);
 struct LayoutPreset
 {
     juce::String name;
-    Layout layout;
+    Layout layout;                       // a shipped one's: the small screen's
+    std::optional<Layout> large;         // a shipped one's: from 1,600 by 880 points up (workspaces.md "What ships")
+    juce::String about;                  // a shipped one's line in the + list
+    bool isTab = true;                   // a fresh start opens it as a tab
 };
 
-/** The shipped presets, in order (DRAFT contents): Arrange, Essentials, Mixing, Beatmaking, Mastering. */
+/** A window of at least this is a large screen's: under it, either way, the small layouts. */
+constexpr int largeWidth = 1600, largeHeight = 880;
+
+/** The shipped presets, in order (DRAFT contents): Arrange, Recording, Beatmaking, Session, Mixing, Mastering, Everything. */
 const std::vector<LayoutPreset>& shippedPresets();
 
 /** The workspace tabs and the preset library (docking.md "Workspaces and presets"). Each tab is a live layout whose
@@ -218,8 +224,9 @@ public:
         Layout layout;
     };
 
-    /** `folder`: the settings folder's layouts/ folder. */
-    explicit Workspaces (juce::File folder);
+    /** `folder`: the settings folder's layouts/ folder. `isLarge`: asked when a tab is made or reset, which of a shipped
+        preset's two layouts fits the window (never: the small one). */
+    explicit Workspaces (juce::File folder, std::function<bool()> isLarge = {});
 
     const std::vector<Tab>& getTabs() const { return tabs; }
     int getCurrent() const { return current; }
@@ -266,6 +273,7 @@ public:
 
 private:
     juce::File folder;
+    std::function<bool()> isLarge;
     std::vector<Tab> tabs;
     int current = 0;
     std::vector<LayoutPreset> user;   // the user's presets, A to Z

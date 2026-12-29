@@ -1,6 +1,6 @@
 # Workspaces: what ships, and how you pick and keep them
 
-Status: **DRAFT, not built** (2026-12-26, away week session 2; roadmap 22.5, built in session 11). It replaces the "Shipped presets" list and "Notes where notes are written" in [docking.md](docking.md), which still says how panels dock, float and save. Names, contents and sizes are taste.
+Status: **DRAFT, built** (specced 2026-12-26, built 2026-12-29 by away week session 11; roadmap 22.5). It replaces the "Shipped presets" list and "Notes where notes are written" in [docking.md](docking.md), which still says how panels dock, float and save. Names, contents and sizes are taste.
 
 ## Purpose
 Stephen: the presets are cluttered, and leave out things added since (2026-12-26). In the app's own screenshots at his screen's size (1080p at 150%, about 1,280 by 720 points):
@@ -52,7 +52,10 @@ In this order, on Ctrl+1 to 6. **Small** is under 1,600 points wide or 880 tall;
 
 - **Essentials** moves from the tabs to the **+** list as *Everything*, for a large screen (DRAFT: Stephen asked for it on 2026-12-10; at his size it can't work).
 - **Held on Main:** the Devices panel gets a pin in its header: *Stay on this track*. Mastering ships with it on Main. The pin is part of the layout (`inner`, like the Notes panel's parts) only for Main, which every song has; pinned to another track it belongs to the song that's open and isn't saved.
-- The Beat view opens at the size of a 16-step bar and 8 rows without scrolling.
+- The Beat view opens at the size of a 16-step bar and 8 rows without scrolling: a short panel gets smaller pads first, never under the theme's size.
+- A small screen's Arrange starts with the Notes panel's lanes folded and its tools down the side, for an octave of keys. A small screen's Beatmaking has its bottom tabs 180 points deep.
+- A mixer with no room for a whole strip shows Main alone (Mastering).
+- The browser still shows itself only for sample work, or once you've shown it by hand (browser.md): a workspace's Sounds place is where it then opens. (DRAFT: the table below reads as if Sounds were always there.)
 
 **Every panel there is, and where it lives** (nothing left out by accident; a test checks this table's list against the app's):
 
@@ -87,6 +90,7 @@ Layouts for two screens (pop panels out; the tab remembers). Swapping small for 
 
 ## Tests
 - **At 1,280 by 720 points,** in Graphite and Porcelain, measured from the laid-out panels: *Arrange* shows at least three whole tracks at the default height with the editor open; Notes a whole octave; *Beatmaking* 16 steps by 8 rows; *Mixing* faders at least 120 points of travel. If one can't be met after session 10's room rule, write down by how much and why.
+  - **Measured** (tests/WorkspaceFitTest.cpp): Graphite: 3 whole tracks, a whole octave, 16 steps by 8 rows, faders 240 points. Porcelain: **2 whole tracks, 64 points short of the third** (its taller transport and rounded tiles; the octave of Notes takes the rest), everything else met, faders 160.
 - Every panel id is in the table above or listed as belonging to none.
 - Picking a MIDI clip brings Notes forward in the editor area; not when the group shows the Arrangement; not with the setting off.
 - Small and large chosen by size on opening and on Reset; an old `workspaces.json` with all six old tabs opens unchanged.

@@ -77,7 +77,7 @@ public:
     MainComponent (wwd::AudioEngine& e, wwd::ThemeManager& tm, wwd::PluginScanner& ps, const juce::File& song)
         : audioEngine (e), themeManager (tm), pluginScanner (ps), statusBar (e.getDeviceManager()),
           places (e.getStorage(), builtInPlaces (e.getEngine())), preview (&e.getEngine().getDeviceManager()), browser (e.getEngine(), places, preview, e.getStorage()),
-          workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"))
+          workspaces (e.getStorage().getAppPrefsFolder().getChildFile ("layouts"), [this] { return isLargeScreen(); })
     {
         if (! e.getStorage().get (wwd::settings::keepWorkspaces))
             for (int i = 0; i < (int) workspaces.getTabs().size(); ++i)
@@ -1334,6 +1334,16 @@ private:
             if (const auto where = layout.where (id); where == wwd::Layout::Where::floating || where == wwd::Layout::Where::poppedOut)
                 layout = layout.close (id);
         return layout;
+    }
+
+    /** Which of a shipped workspace's two layouts fits: by the window's size, or the display's before it has one. */
+    bool isLargeScreen() const
+    {
+        auto size = getLocalBounds();
+        if (size.isEmpty())
+            if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+                size = display->userArea;
+        return size.getWidth() >= wwd::largeWidth && size.getHeight() >= wwd::largeHeight;
     }
 
     /** The current workspace tab, after it changed or another became current (docking.md "Workspaces and presets"). */

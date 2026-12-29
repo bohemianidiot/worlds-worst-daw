@@ -64,6 +64,9 @@ public:
 
     /** Every row's: the user's, or as the steps need. */
     int rowHeight() const;
+    /** How many rows show whole, and whether every step does without scrolling sideways (workspaces.md "Tests"). */
+    int wholeRowsShown() const;
+    bool stepsFit() const;
 
     /** While it shows, the song's loop is borrowed for the edited clip. */
     void updateLoop();

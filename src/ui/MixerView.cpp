@@ -1015,7 +1015,9 @@ void MixerView::resized()
 {
     const auto& t = ThemeLookAndFeel::theme (*this);
     auto area = getLocalBounds();
-    const auto mainArea = area.removeFromRight (t.size.stripWidth);   // Main keeps the theme's width: its loudness box needs it
+    auto mainArea = area.removeFromRight (t.size.stripWidth);   // Main keeps the theme's width: its loudness box needs it
+    if (area.getWidth() < t.size.stripWidthMin)
+        mainArea = mainArea.getUnion (std::exchange (area, {}));   // no room for a whole strip: Main alone (Mastering)
     viewport.setBounds (area);
 
     // The user's width, or the theme's until they set one.

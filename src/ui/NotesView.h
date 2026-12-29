@@ -37,6 +37,8 @@ class NotesView final : public juce::Component,
                         private juce::ChangeListener
 {
 public:
+    /** How many pitches' rows show whole (workspaces.md "Tests"). */
+    int wholeRowsShown() const { return gridArea().getHeight() / rowHeight(); }
     NotesView (te::Edit&, Selection&, SongWatcher&, Actions&, ToolOptions&);
     ~NotesView() override;
 

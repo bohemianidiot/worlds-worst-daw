@@ -177,6 +177,15 @@ juce::Rectangle<int> ArrangementView::rulerArea() const
     return getLocalBounds().withTrimmedLeft (t.size.trackHeader).withTrimmedTop (timeline.getHeight()).withHeight (t.size.ruler);
 }
 
+int ArrangementView::wholeTracksShown() const
+{
+    auto count = 0;
+    for (size_t i = 0; i < trackTops.size(); ++i)
+        if (trackHeights[i] > 0 && trackTops[i] + trackHeights[i] <= std::min (tracksArea().getHeight(), pinnedTop))
+            ++count;
+    return count;
+}
+
 juce::Rectangle<int> ArrangementView::lanesArea() const
 {
     const auto& t = ThemeLookAndFeel::theme (*this);

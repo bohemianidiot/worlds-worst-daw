@@ -867,6 +867,10 @@ int BeatView::rowHeight() const
     return own > 0 ? std::max (t.size.row, own) : std::max (stepSize, t.size.beatStep) + t.size.beatRow - t.size.beatStep;
 }
 
+int BeatView::wholeRowsShown() const { return viewport.getMaximumVisibleHeight() / rowHeight(); }
+
+bool BeatView::stepsFit() const { return content.getWidth() <= viewport.getMaximumVisibleWidth(); }
+
 void BeatView::layoutRows()
 {
     // Steps (and their gaps, and the rows around them) fit the view's width, from half the theme's size up to 3x (DRAFT
@@ -880,6 +884,9 @@ void BeatView::layoutRows()
     nameWidth = juce::jlimit (t.size.beatRowName / 2, t.size.beatRowName, room - (int) std::ceil (stepCount * smallest * (1.0 + gapsPerStep)));
     const auto left = beside + nameWidth;
     stepSize = juce::jlimit (smallest, 3 * t.size.beatStep, (int) ((room - nameWidth) / (stepCount * (1.0 + gapsPerStep))));
+    // A short panel gets smaller pads before it shows fewer than eight rows, never under the theme's size
+    // (workspaces.md "What ships").
+    stepSize = std::min (stepSize, std::max (t.size.beatStep, viewport.getHeight() / 8 - (t.size.beatRow - t.size.beatStep)));
     stepGap = t.size.beatStepGap * stepSize / t.size.beatStep;   // rounded down, so the steps never overshoot the room
     const auto width = left + stepCount * (stepSize + stepGap) + (stepCount / beatSteps) * stepGap;
     // + Row where the next row would go: under the last, or over the first when they run the piano roll's way.

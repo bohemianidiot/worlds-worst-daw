@@ -102,24 +102,7 @@ A workspace never holds song state (selection, zoom, scroll, which track's devic
 - **Presets** are managed from the bottom of the + list: *Rename preset…*, *Delete preset…*, *Restore shipped presets*.
 - **Shipped presets are never overwritten** (as with theme presets, decisions.md 2026-12-03): saving under a shipped preset's name makes the user's own preset of that name, which wins; *Restore shipped presets* removes those.
 - **The app opens with the tabs it closed with**, each with its kept changes, on the tab that was current. **First launch** opens one tab per shipped preset, in order.
-- **Being replaced** (designed 2026-12-26, roadmap 22.5): [workspaces.md](workspaces.md) has the new set, the editor area and the list. Until it's built, what follows is what the app does.
-- **Shipped presets (DRAFT taste)**, in order (Stephen 2026-12-10: Arrange, an Essentials screen with everything core, Mastering; plus the pitch's four, less Tracking, which was Mixing with Devices as a tab: playtest 2026-12-10):
-  1. **Arrange**: Transport on top; Sounds at the left; a tab group of Arrangement (selected) and Mixer; Devices and Notes side by side below. Beat is closed (playtest 2026-12-10); it opens docked at the right of the Arrangement.
-  2. **Essentials**: every core panel on one screen, nothing tabbed. Transport on top; Sounds at the left; Arrangement in the middle (the largest); Beat at the right of it; Mixer below the Arrangement and Beat; Devices and Notes side by side at the bottom.
-  3. **Mixing**: Transport; Arrangement across the top quarter; Mixer below it taking the rest, its Properties open; Devices at the bottom, collapsed; Sounds closed.
-  4. **Beatmaking**: Transport; Sounds at the left; Beat on top (half the height), Arrangement below it; Devices and Notes side by side at the bottom; Mixer a tab beside Arrangement.
-  5. **Mastering**: Transport; Arrangement across the top half; Devices below at full height (the chain shows whichever track is selected; select Main to see the mastering chain); Mixer a tab beside Devices; Sounds closed.
-  
-  6. **Session** (session.md, 18.1): Transport; Sounds at the left; the Session grid (Mixer a tab beside it) next to the Arrangement; Devices and Notes side by side at the bottom. Tabs already open stay as they are, so it's added from the **+** list.
-
-The **Audio** panel (time-and-pitch.md, 15.1) is a tab behind Notes in every preset that has Notes. Tabs already open stay as they are; it opens from View or by double-clicking an audio clip.
-
-**Notes where notes are written** (Stephen, 2026-12-23: he couldn't find it; DRAFT layout). It was a tab behind Devices, and tabs opened before the piano roll existed (8.1) never got it. Now:
-- Arrange, Essentials, Beatmaking and Session have **Notes beside Devices along the bottom, both in view**, Audio a tab behind Notes. Mixing and Mastering have no Notes: nothing is written there.
-- **A panel a workspace has never had opens where its preset has it,** docked, instead of floating: double-click a MIDI clip in an older tab and Notes docks beside Devices. A preset without it, or a workspace of your own, takes Arrange's place for it.
-- **Right-click a workspace tab ▸ Add what's new in "Beatmaking"** puts in, at their places, the panels its preset has and this tab has never had, and touches nothing else. It names them, and shows only when there are some. A panel you closed yourself isn't one of them.
-- The Session workspace itself is in the **+** list; tabs you have open are never added to or rearranged by an update.
-- Properties starts open in the panel a workspace is about: the Arrangement in Arrange, Beat in Beatmaking, Session in Session (properties-portal.md "Other windows").
+- **What ships, and where each panel lives:** [workspaces.md](workspaces.md) (which workspaces, each one's small and large layout, the editor area, the **+** list, *Add what's new* and *Save over*).
 
 ### What doesn't change
 - Every view draws, scrolls and edits as before; only who places it changes.
@@ -198,7 +181,7 @@ The **Audio** panel (time-and-pitch.md, 15.1) is a tab behind Notes in every pre
 - Second playtest (2026-12-10): the app opens maximised; dragging says where it lands by name; moving a float says "Hold Ctrl to dock"; a float's outline is even on all four sides and its shadow is tight and light; View ▸ a ticked panel closes it; View ▸ Workspaces is a submenu; in Console 70 the Arrangement and Mixer tabs sit in the same place.
 
 ## Taste items: Stephen's answers (2026-12-10)
-1. **Shipped presets:** Arrange, Essentials (every core panel on one screen) and Mastering are wanted; a Session preset comes with the clip grid. The pitch's Beatmaking, Tracking and Mixing ship too. (Tracking dropped after the first playtest, decisions.md 2026-12-10.) Contents stay DRAFT until he sees them.
+1. **Shipped presets** (replaced by [workspaces.md](workspaces.md)): Arrange, Essentials (every core panel on one screen) and Mastering are wanted; a Session preset comes with the clip grid. The pitch's Beatmaking, Tracking and Mixing ship too. (Tracking dropped after the first playtest, decisions.md 2026-12-10.) Contents stay DRAFT until he sees them.
 2. **Ctrl+1–9 for workspaces:** yes.
 3. **Where the workspace bar sits:** undecided until he sees it; it's a movable panel, so any place can be changed (pillar 9).
 4. **Dragging out of the main window pops out:** yes.

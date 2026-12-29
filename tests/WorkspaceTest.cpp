@@ -212,7 +212,7 @@ public:
         beginTest ("sizes: a row with everything in it folded is one strip, its headers side by side; one of them open and it has its height again");
         {
             const auto info = [] (const juce::String& id) { return wwd::PanelInfo { true, { 100, 100 }, 0, 0, id == "notes" ? 32 : 30 }; };
-            const auto tree = *arrange().docked;
+            const auto tree = *wwd::shippedPresets().front().large->docked;   // Devices beside Notes along the bottom
             const juce::Rectangle<int> area (0, 0, 1200, 900);
             const auto boxOf = [&] (const std::set<juce::String>& folded, const juce::String& id)
             {
@@ -320,7 +320,7 @@ public:
             expect (back == preset.layout, preset.name);
             expect (wellFormed (preset.layout), preset.name);
         }
-        expectEquals ((int) wwd::shippedPresets().size(), 6);
+        expectEquals ((int) wwd::shippedPresets().size(), 7);
 
         beginTest ("files: an unknown panel id survives load and save, and takes no room");
         {
@@ -365,6 +365,86 @@ public:
         }
 
         workspacesAndPresets();
+        screens();
+        everyPanel();
+        oldTabs();
+    }
+
+    void screens()
+    {
+        beginTest ("workspaces: a tab takes the small or large layout by the window's size when it's made or reset, not after");
+        const juce::TemporaryFile temp;
+        auto large = false;
+        wwd::Workspaces w (temp.getFile(), [&] { return large; });
+        const auto small = w.layout();
+        large = true;
+        expect (w.layout() == small, "a resize swaps nothing");
+        expect (w.reset (0));
+        expect (w.layout() != small);
+        large = false;
+        expect (w.reset (0));
+        expect (w.layout() == small);
+        large = true;
+        w.openPreset ("Arrange");
+        expect (w.layout() == *w.preset ("Arrange") && w.layout() != small);
+    }
+
+    void everyPanel()
+    {
+        beginTest ("workspaces: every panel the app has is in the spec's table or belongs to none");
+        juce::StringArray app;
+        const auto main = juce::File (WWD_SOURCE_DIR).getChildFile ("Main.cpp").loadFileAsString();
+        for (auto at = main.indexOf ("setPanel (\""); at >= 0; at = main.indexOf (at + 1, "setPanel (\""))
+            app.addIfNotAlreadyThere (main.substring (at + 11).upToFirstOccurrenceOf ("\"", false, false));
+        const juce::StringArray table { "transport", "arrangement", "mixer", "devices", "notes", "audio", "sounds", "beat", "session", "routing" };
+        const juce::StringArray none { "settings", "look", "guide" };
+        for (const auto& id : app)
+            expect (table.contains (id) || none.contains (id), id + " has no place in the table");
+        juce::StringArray used;
+        for (const auto& p : wwd::shippedPresets())
+        {
+            for (const auto& l : { p.layout, p.large.value_or (p.layout) })
+            {
+                used.addArray (l.panelIds());
+                for (const auto& [id, place] : l.lastPlace)
+                    used.add (id);
+            }
+            for (const auto* id : { "transport", "arrangement", "mixer", "devices" })
+                expect (! p.isTab || p.layout.contains (id), p.name + " has " + id);
+        }
+        for (const auto& id : table)
+            expect (used.contains (id) && app.contains (id), id);
+        for (const auto& id : none)
+            expect (! used.contains (id), id);
+    }
+
+    void oldTabs()
+    {
+        beginTest ("workspaces: a workspaces.json with all six old tabs opens as it was; Essentials resets to Everything");
+        const juce::TemporaryFile temp;
+        const auto folder = temp.getFile();
+        const auto old = arrange();
+        juce::Array<juce::var> list;
+        for (const auto* name : { "Arrange", "Essentials", "Mixing", "Beatmaking", "Mastering", "Session" })
+        {
+            auto* tab = new juce::DynamicObject();
+            tab->setProperty ("name", name);
+            tab->setProperty ("preset", name);
+            tab->setProperty ("layout", wwd::layoutFile::toVar (old));
+            list.add (tab);
+        }
+        auto* root = new juce::DynamicObject();
+        root->setProperty ("current", 1);
+        root->setProperty ("tabs", list);
+        folder.createDirectory();
+        folder.getChildFile ("workspaces.json").replaceWithText (juce::JSON::toString (juce::var (root)));
+        wwd::Workspaces w (folder);
+        expectEquals ((int) w.getTabs().size(), 6);
+        expectEquals (w.getCurrent(), 1);
+        for (const auto& t : w.getTabs())
+            expect (t.layout == old, t.name + " unchanged");
+        expectEquals (w.getTabs()[1].preset, juce::String ("Everything"));
+        expect (w.reset (1) && w.layout() == *w.preset ("Everything"));
     }
 
     void workspacesAndPresets()
@@ -379,10 +459,10 @@ public:
             return out;
         };
 
-        beginTest ("workspaces: first launch opens the five shipped presets as tabs");
+        beginTest ("workspaces: first launch opens the six as tabs, Everything only in the list");
         {
             const wwd::Workspaces w (folder);
-            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Essentials,Mixing,Beatmaking,Mastering,Session"));
+            expectEquals (names (w).joinIntoString (","), juce::String ("Arrange,Recording,Beatmaking,Session,Mixing,Mastering"));
             expectEquals (w.getCurrent(), 0);
         }
 
@@ -419,14 +499,15 @@ public:
                 out.lastPlace.erase ("audio");
                 return out;
             };
-            for (const auto* name : { "Arrange", "Essentials", "Beatmaking", "Session", "Mixing", "Mastering" })
+            for (const auto* name : { "Arrange", "Everything", "Beatmaking", "Session", "Mixing", "Mastering" })
             {
                 w.openPreset (name);
                 w.setLayout (old (w.layout()));
                 const auto opened = w.withHome (w.layout(), "notes").reopen ("notes", {});
                 expect (opened.where ("notes") == wwd::Layout::Where::docked, name);
                 expect (opened.close ("notes").docked == w.layout().docked, "nothing else moves");
-                expectEquals (opened.close ("notes").lastPlace.at ("notes").beside, juce::String ("devices"), name);
+                if (juce::String (name) != "Beatmaking")   // its editors share the arrangement's group
+                    expectEquals (opened.close ("notes").lastPlace.at ("notes").beside, juce::String ("devices"), name);
                 expect (w.withHome (opened, "audio").reopen ("audio", {}).groupOf ("audio")->panels.contains ("notes"), "a tab behind Notes");
             }
             const auto moved = w.layout().dock ({ "notes" }, "transport", wwd::DockSide::right)->close ("notes");
@@ -434,7 +515,7 @@ public:
             expect (w.withHome (w.layout(), "settings") == w.layout(), "no preset has it");
 
             beginTest ("workspaces: Add what's new puts in what its preset has and the tab never had, and touches nothing else");
-            w.openPreset ("Beatmaking");
+            w.openPreset ("Everything");
             const auto index = w.getCurrent();
             expect (w.newInPreset (index).isEmpty());
             auto mine = old (w.layout()).close ("sounds");
@@ -464,8 +545,8 @@ public:
             w.switchTo (1);
             w.move (0, 3);
             expectEquals (names (w)[3], juce::String ("Arrange"));
-            expectEquals (names (w)[0], juce::String ("Essentials"));
-            expectEquals (names (w)[w.getCurrent()], juce::String ("Essentials"));
+            expectEquals (names (w)[0], juce::String ("Recording"));
+            expectEquals (names (w)[w.getCurrent()], juce::String ("Recording"));
             w.rename (2, "Same");
             w.rename (4, "Same");
             w.switchTo (4);
@@ -507,8 +588,8 @@ public:
             expect (w.saveAsPreset ("Zed", 0));
             expect (w.saveAsPreset ("Alpha", 0));
             const auto list = w.presets();
-            expectEquals (list[6].name, juce::String ("Alpha"));
-            expectEquals (list[7].name, juce::String ("Zed"));
+            expectEquals (list[7].name, juce::String ("Alpha"));
+            expectEquals (list[8].name, juce::String ("Zed"));
             w.openPreset ("Zed");
             expect (w.renamePreset ("Zed", "Zulu"));
             expectEquals (w.getTabs().back().preset, juce::String ("Zulu"));
