@@ -309,7 +309,7 @@ public:
         runSteps (steps, 0, 100);
     }
 
-    /** `--check-themes`: with the demo song playing, Settings and Routing floating, the Mixer popped out and the window
+    /** `--check-themes`: first a render is cancelled part way, which must come back; then, with the demo song playing, Settings and Routing floating, the Mixer popped out and the window
         full size, then small, it goes round every theme in both modes `rounds` times (`--check-themes=20`; 2 if not
         said), each round in another order, and paints every window twice after each change (what is cached is cached
         on its second painting); then each theme is left to move for a second. The same rules as `--check-start`. */
@@ -317,7 +317,6 @@ public:
     {
         themeManager.fullAnyway();   // however slow a test computer is
         wwd::buildDemoSong (session->song.getEdit(), session->song.getFile().getSiblingFile ("sounds"));
-        session->transport.play();
         openSettings();
         settings.showGroup (wwd::settings::appearance);
         dockHost.showPanel ("devices");
@@ -344,6 +343,23 @@ public:
             looks.add (i);
         juce::Random order (1);   // the same orders every time, so a failure comes back
         auto steps = std::make_shared<std::vector<std::function<void()>>>();
+        steps->push_back ([this]
+        {
+            auto& edit = session->song.getEdit();
+            render ("Checking Cancel", {}, wwd::exportRenders (edit, session->song.getFile().getSiblingFile ("cancelled"), "Song", wwd::ExportRange::song, true, 24, 48000.0), [] (const juce::String&) {});
+        });
+        for (int i = 0; i < 50; ++i)
+            steps->push_back ([] {});
+        steps->push_back ([this]
+        {
+            if (exporter.isRunning())
+                return exportWindow->triggerButtonClick ("Cancel");
+            std::cerr << "The render ended before it could be cancelled." << std::endl;
+            juce::JUCEApplication::getInstance()->quit();
+        });
+        for (int i = 0; i < 10; ++i)   // the click arrives as a message
+            steps->push_back ([] {});
+        steps->push_back ([this] { session->transport.play(); });
         const auto add = [&] (int each) { steps->push_back ([wear, theme = themes[each / 2], light = each % 2 != 0] { wear (theme, light); }); };
         for (int round = 0; round < rounds; ++round)
         {

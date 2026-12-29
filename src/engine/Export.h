@@ -42,13 +42,15 @@ class RenderBatch
 {
 public:
     explicit RenderBatch (const std::vector<te::Renderer::Parameters>&);
+    /** If it didn't write every file, none are left behind. */
+    ~RenderBatch();
 
     /** Runs each task to the end, updating `progress` (0..1 over all of them), stopping when `cancel` is set. Returns
-        "" when every file was written, else the problem in plain words; then none of the files are left behind. */
+        "" when every file was written, else the problem in plain words. */
     juce::String run (std::atomic<float>& progress, const std::atomic<bool>& cancel);
 
-    /** The silent buses its renders use (stems with sends): hold them past the batch if that ends on another thread. */
-    const std::vector<te::AudioTrack::Ptr>& getSinks() const { return sinks; }
+    /** The files go too, written or not. */
+    void discard() { isDone = false; }
 
 private:
     struct Task
@@ -59,12 +61,12 @@ private:
         std::unique_ptr<std::atomic<float>> progress = std::make_unique<std::atomic<float>> (0.0f);
         std::unique_ptr<te::Renderer::RenderTask> task;
     };
-    std::vector<te::AudioTrack::Ptr> sinks;
+    std::vector<te::AudioTrack::Ptr> sinks;   // the silent buses its renders use (stems with sends)
     std::vector<Task> tasks;
     juce::String error;   // from building the tasks
     juce::Array<juce::File> made;   // folders it made, removed again if it fails
 
-    juce::String fail (const juce::String&);
+    bool isDone = false;            // every file written
 };
 
 /** A RenderBatch run on a background thread while the song waits (the caller keeps it from playing or being edited:
@@ -72,19 +74,19 @@ private:
 class Exporter
 {
 public:
-    ~Exporter() { cancel(); }
+    Exporter();
+    ~Exporter();
 
     /** `onDone` gets "" when every file was written, else the problem in plain words. Not called after cancel(). */
     void start (std::vector<te::Renderer::Parameters>, std::function<void (const juce::String& error)> onDone);
-    bool isRunning() const { return thread.joinable() && ! finished; }
+    bool isRunning() const { return worker != nullptr && ! finished; }
     float getProgress() const { return progress; }
     void cancel();
 
 private:
-    std::thread thread;
-    std::vector<te::AudioTrack::Ptr> sinks;
+    class Worker;
+    std::unique_ptr<Worker> worker;
     std::atomic<float> progress { 0.0f };
     std::atomic<bool> cancelled { false }, finished { false };
-    std::shared_ptr<bool> token;   // a fresh one per export: a cancelled export's result never arrives
 };
 } // namespace wwd

@@ -4,6 +4,8 @@
 #include "engine/Song.h"
 #include "TestEngine.h"
 
+void pumpMessages (int milliseconds);   // tests/platform
+
 namespace
 {
 namespace te = tracktion;
@@ -175,6 +177,34 @@ public:
             }
             for (const auto& r : renders)
                 expect (! r.destFile.exists(), r.destFile.getFileName());
+        }
+
+        beginTest ("Cancel comes back while the render waits for the window's thread, and leaves no files or folder");
+        {
+            const auto folder = out.getChildFile ("cancelled by hand");
+            wwd::Exporter exporter;
+            exporter.start (wwd::exportRenders (*edit, folder, "Song", wwd::ExportRange::song, false, 24, 48000.0), [this] (const juce::String&) { expect (false, "a cancelled export has no result"); });
+            juce::Thread::sleep (200);   // to where it asks for this thread, which is here
+            expect (exporter.isRunning());
+            exporter.cancel();
+            expect (! exporter.isRunning());
+            expect (! folder.exists());
+
+            // Part way through writing, which needs this thread's messages to begin.
+            exporter.start (wwd::exportRenders (*edit, folder, "Song", wwd::ExportRange::song, false, 24, 48000.0), [this] (const juce::String&) { expect (false, "a cancelled export has no result"); });
+            for (int i = 0; i < 1000 && exporter.getProgress() <= 0.0f; ++i)
+                pumpMessages (5);
+            expect (exporter.isRunning() && exporter.getProgress() > 0.0f);
+            exporter.cancel();
+            expect (! folder.exists());
+
+            // And left alone, it finishes, with this thread free again.
+            juce::String result = "none";
+            exporter.start (wwd::exportRenders (*edit, folder, "Song", wwd::ExportRange::song, false, 24, 48000.0), [&result] (const juce::String& error) { result = error; });
+            for (int i = 0; i < 4000 && exporter.isRunning(); ++i)
+                pumpMessages (5);
+            expectEquals (result, juce::String());
+            expectEquals (folder.getNumberOfChildFiles (juce::File::findFiles), 1);
         }
     }
 };

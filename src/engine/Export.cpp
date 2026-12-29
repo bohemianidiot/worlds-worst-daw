@@ -346,33 +346,10 @@ RenderBatch::RenderBatch (const std::vector<te::Renderer::Parameters>& renders)
     }
 }
 
-juce::String RenderBatch::run (std::atomic<float>& progress, const std::atomic<bool>& cancel)
+RenderBatch::~RenderBatch()
 {
-    if (error.isNotEmpty())
-        return fail (error);
-    for (size_t i = 0; i < tasks.size(); ++i)
-    {
-        auto& t = tasks[i];
-        while (t.task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
-        {
-            if (cancel)
-                return fail ("Export cancelled.");
-            progress = ((float) i + t.progress->load()) / (float) tasks.size();
-        }
-        if (t.task->errorMessage.isNotEmpty())
-            return fail ("Couldn't export " + t.file.getFileName() + ": " + t.task->errorMessage);
-        t.task.reset();   // its file closed, its graph gone before the next one's runs
-        if (! isWhole (t.file, t.length))   // Tracktion doesn't say when a write fails
-            return fail ("Couldn't export " + t.file.getFileName() + ": it couldn't all be written. Is the disk full?");
-        if (t.shortest.has_value())
-            cutSilence (t.file, *t.shortest);
-    }
-    progress = 1.0f;
-    return {};
-}
-
-juce::String RenderBatch::fail (const juce::String& problem)
-{
+    if (isDone)
+        return;
     for (auto& t : tasks)
     {
         t.task.reset();   // closes the file
@@ -381,8 +358,86 @@ juce::String RenderBatch::fail (const juce::String& problem)
     for (int i = made.size(); --i >= 0;)   // innermost last made, first removed
         if (made[i].getNumberOfChildFiles (juce::File::findFilesAndDirectories) == 0)
             made[i].deleteFile();
-    return problem;
 }
+
+juce::String RenderBatch::run (std::atomic<float>& progress, const std::atomic<bool>& cancel)
+{
+    if (error.isNotEmpty())
+        return error;
+    for (size_t i = 0; i < tasks.size(); ++i)
+    {
+        auto& t = tasks[i];
+        while (t.task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
+        {
+            if (cancel)
+                return "Export cancelled.";
+            progress = ((float) i + t.progress->load()) / (float) tasks.size();
+        }
+        if (t.task->errorMessage.isNotEmpty())
+            return "Couldn't export " + t.file.getFileName() + ": " + t.task->errorMessage;
+        t.task.reset();   // its file closed, its graph gone before the next one's runs
+        if (! isWhole (t.file, t.length))   // Tracktion doesn't say when a write fails
+            return "Couldn't export " + t.file.getFileName() + ": it couldn't all be written. Is the disk full?";
+        if (t.shortest.has_value())
+            cutSilence (t.file, *t.shortest);
+    }
+    progress = 1.0f;
+    isDone = true;
+    return {};
+}
+
+/** The render's thread. Tracktion sets a render up and takes it down on the message thread, waiting for it; cancelling
+    waits for this thread from there. So this is a JUCE thread, whose signal to exit ends Tracktion's wait, and the batch
+    ends on the message thread, finished or cancelled. */
+class Exporter::Worker final : public juce::Thread
+{
+public:
+    Worker (Exporter& e, const std::vector<te::Renderer::Parameters>& renders, std::function<void (const juce::String&)> done)
+        : juce::Thread ("Export"), exporter (e), status (std::make_unique<te::Edit::ScopedRenderStatus> (*renders.front().edit, false)),
+          batch (std::make_unique<RenderBatch> (renders)), onDone (std::move (done))
+    {
+    }
+
+    /** Cancelled, unless it had finished: even one that had just written its last file leaves none. */
+    ~Worker() override
+    {
+        signalThreadShouldExit();   // before the render sees `cancelled`, so nothing it ends with waits for this thread
+        exporter.cancelled = true;
+        stopThread (-1);
+        if (batch != nullptr)
+            batch->discard();
+    }
+
+    void run() override
+    {
+        const auto error = batch->run (exporter.progress, exporter.cancelled);
+        juce::MessageManager::callAsync ([this, alive = std::weak_ptr<bool> (token), error]
+        {
+            if (! alive.expired())
+                finish (error);
+        });
+    }
+
+private:
+    void finish (const juce::String& error)
+    {
+        waitForThreadToExit (-1);
+        batch.reset();
+        status.reset();   // so playback can come back as soon as onDone runs
+        exporter.finished = true;
+        const auto done = std::move (onDone);   // it may start another render, which ends this
+        done (error);
+    }
+
+    Exporter& exporter;
+    std::unique_ptr<te::Edit::ScopedRenderStatus> status;   // Tracktion's render mode for the song
+    std::unique_ptr<RenderBatch> batch;                     // after `status`: gone before it
+    std::function<void (const juce::String&)> onDone;
+    std::shared_ptr<bool> token = std::make_shared<bool> (true);   // a cancelled export's result never arrives
+};
+
+Exporter::Exporter() = default;
+Exporter::~Exporter() { cancel(); }
 
 void Exporter::start (std::vector<te::Renderer::Parameters> renders, std::function<void (const juce::String&)> onDone)
 {
@@ -390,34 +445,12 @@ void Exporter::start (std::vector<te::Renderer::Parameters> renders, std::functi
     cancel();
     cancelled = finished = false;
     progress = 0.0f;
-    token = std::make_shared<bool> (true);
-
-    // Tracktion's render mode for the song, begun here on the message thread and ended on the render thread before
-    // the result is posted (as te::EditRenderer does), so playback can come back as soon as onDone runs.
-    auto status = std::make_unique<te::Edit::ScopedRenderStatus> (*renders.front().edit, false);
-    auto batch = std::make_unique<RenderBatch> (renders);
-    sinks = batch->getSinks();   // let go of on this thread, not the render's
-    thread = std::thread ([this, batch = std::move (batch), status = std::move (status), weak = std::weak_ptr<bool> (token),
-                           onDone = std::move (onDone)]() mutable
-    {
-        const auto error = batch->run (progress, cancelled);
-        batch.reset();
-        status.reset();
-        finished = true;
-        juce::MessageManager::callAsync ([weak, onDone = std::move (onDone), error]
-        {
-            if (! weak.expired())
-                onDone (error);
-        });
-    });
+    worker = std::make_unique<Worker> (*this, renders, std::move (onDone));
+    worker->startThread();
 }
 
 void Exporter::cancel()
 {
-    cancelled = true;
-    token.reset();
-    if (thread.joinable())
-        thread.join();
-    sinks.clear();
+    worker.reset();
 }
 } // namespace wwd
