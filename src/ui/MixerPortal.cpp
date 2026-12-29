@@ -29,7 +29,7 @@ PortalDescription MixerView::describe()
     PortalBlock strips { .id = "tracks", .heading = [this] { return tracksHeading (selection.getTracks()); },
                          .rows = trackRows ("mixer.track", edit, [this] { return selection.getTracks(); }, changed),
                          .shown = [this] { return ! selection.getTracks().isEmpty(); } };
-    constexpr double silence = -60.0;
+    static constexpr double silence = -60.0;
     auto level = every.number ("mixer.track.level", "Level dB", "The fader: -60 is silence", { silence, 6.0 }, 0.1, 0.0,
                                [] (const Track& t) { return std::max (silence, (double) te::volumeFaderPositionToDB (baseValue (*faderOf (*t)->volParam))); },
                                [set] (const Track& t, double db) { set (*faderOf (*t)->volParam, db <= silence ? 0.0f : te::decibelsToVolumeFaderPosition ((float) db)); });
