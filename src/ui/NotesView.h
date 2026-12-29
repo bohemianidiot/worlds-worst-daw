@@ -157,11 +157,11 @@ private:
     static Note playingAt (const NoteStages&, int kind, int value);
     static int stalkDefault (int kind);
     ToolSet toolSet { *this, actions, {
-        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims notes; drag the ruler to select bars" },
-        { Tool::draw, "notes.drawTool", "A click places a note; " + commandKey() + "-drag paints a run of them" },
-        { Tool::split, "notes.splitTool", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; a click cuts the note nearest the pointer, no need to hit it" },
-        { Tool::erase, "notes.eraseTool", "Click or drag across notes to delete them" },
-        { Tool::line, "notes.lineTool", "Press on a note and drag to bend its pitch along a line; double-click adds a point to the line; Alt goes between semitones and off the grid" } } };
+        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims notes; drag the ruler to select bars. Its options are in Properties" },
+        { Tool::draw, "notes.drawTool", "A click places a note; " + commandKey() + "-drag paints a run of them. Its options are in Properties" },
+        { Tool::split, "notes.splitTool", "A line shows where a click cuts a note in two; Alt cuts anywhere, off the grid; Shift cuts every note at that point; a click cuts the note nearest the pointer, no need to hit it. Its options are in Properties" },
+        { Tool::erase, "notes.eraseTool", "Click or drag across notes to delete them. Its options are in Properties" },
+        { Tool::line, "notes.lineTool", "Press on a note and drag to bend its pitch along a line; double-click adds a point to the line; Alt goes between semitones and off the grid. Its options are in Properties" } } };
     std::unique_ptr<ToolStrip> toolStrip;
     /** The lanes under (or over) the notes: Velocity, Release and the clip's controllers. */
     std::unique_ptr<LaneStack> laneStack;

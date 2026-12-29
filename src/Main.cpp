@@ -1384,6 +1384,7 @@ private:
         session->arrangement.onSoundsAdded = session->grid.onSoundsAdded = [this] (const juce::Array<juce::File>& files) { offerRate (files); };
         session->arrangement.clicksSnap = [this] { return audioEngine.getStorage().get (wwd::settings::playheadSnaps); };
         session->audio.onJump = session->arrangement.getTimeline().onJump = [this] (wwd::te::TimePosition time) { session->transport.jumpTo (time); };
+        session->audio.arrangement = [this] { return &session->arrangement; };
         session->audio.onSlice = [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); };
         session->beat.onShowTrack = [this] (wwd::te::Track& track) { session->selection.selectTrack (&track); dockHost.showPanel ("devices"); };
         session->beat.onEditRow = [this] (wwd::te::Clip& clip)

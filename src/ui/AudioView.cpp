@@ -93,8 +93,14 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     tools.onChange = [this] { cutAt = {}; toolRow.refresh(); };
 
     makeProperties (*this, describe(), &storage, actions, *this, false);
-    handle ("edit.delete", [this] { marker >= 0 ? removeMarker (marker) : (void) actions.run ("edit.delete", nullptr); },   // else the stretch selected, in the song
-            [this] { return marker >= 0 || (selection.getRange().has_value() && actions.isEnabled ("edit.delete", nullptr)); });
+    // On the stretch of the song selected, what they do in the Arrangement; Delete takes off a marker first.
+    for (const juce::String id : { "edit.delete", "edit.cut", "edit.copy", "edit.duplicate" })
+    {
+        const auto theirs = [this, id] { return arrangement != nullptr && arrangement() != nullptr && selection.getRange().has_value() ? arrangement()->handlerFor (id) : nullptr; };
+        const auto isMarker = [this, deletes = id == "edit.delete"] { return deletes && marker >= 0; };
+        handle (id, [this, theirs, isMarker] { isMarker() ? removeMarker (marker) : theirs()->run(); },
+                [theirs, isMarker] { return isMarker() || (theirs() != nullptr && (theirs()->enabled == nullptr || theirs()->enabled())); });
+    }
     handleTimeAndPitch (*this, [this] { return targets(); });
     handleSlicing (*this, [this]() -> te::Clip* { return clip(); }, [this] (te::WaveAudioClip& sound, SliceBy by) { if (onSlice != nullptr) onSlice (sound, by); });
     const auto looped = [this] { auto* c = clip(); return c != nullptr && loops (*c); };
@@ -312,6 +318,7 @@ void AudioView::cut (double at)
         return;
     auto* c = clip();
     const auto both = selection.isSelected (*c) && ! selection.getRange().has_value();
+    edit.getUndoManager().beginNewTransaction();
     for (auto* half : splitClips (juce::Array<te::Clip*> { c }, timeOf (at)))
         if (both)   // a selected clip's halves are both selected
             selection.toggleClip (*half);
@@ -475,7 +482,7 @@ void AudioView::paint (juce::Graphics& g)
     }
     if (cutAt.has_value())
     {
-        g.setColour (t.roles.accent);
+        g.setColour (t.partsOf ("arrangement/range").selection.colour.value_or (t.roles.accent));
         g.fillRect (xOf (*cutAt), top, lw, bottom - top);
     }
 
@@ -529,7 +536,7 @@ void AudioView::mouseDown (const juce::MouseEvent& e)
         drag = Drag::ruler;
         mouseDrag (e);
     }
-    else if (onSound && ! isCell (*c))   // a cell has no place in the song to select
+    else if (onSound && tools.get() == Tool::pointer && ! isCell (*c))   // a cell has no place in the song to select
     {
         drag = Drag::range;
         grabbed = snapped (atX ((float) e.x), e.mods.isAltDown());

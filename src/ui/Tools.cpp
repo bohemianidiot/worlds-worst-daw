@@ -183,7 +183,7 @@ juce::String ToolSet::tipFor (const Item& item) const
 {
     const auto* info = findAction (item.action);
     const auto key = actions.shortcutOf != nullptr ? actions.shortcutOf (info->id) : juce::String();
-    return info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + item.does + ". Its options are in Properties.";
+    return info->name + (key.isNotEmpty() ? "  (" + key + "; hold the key to borrow)" : juce::String()) + ". " + item.does + ".";
 }
 
 std::vector<const ToolSet::Item*> ToolSet::row() const

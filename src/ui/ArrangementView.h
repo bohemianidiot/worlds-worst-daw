@@ -214,12 +214,12 @@ private:
     juce::TextButton gridButton;   // over the headers, beside the ruler: shows and sets the grid
     void showGridMenu();
     ToolSet tools { *this, actions, {
-        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims clips; drag empty space to select a stretch of time", { "tool.slip", "tool.stretch" } },
+        { Tool::pointer, "notes.pointerTool", "Selects, moves and trims clips; drag empty space to select a stretch of time. Its options are in Properties", { "tool.slip", "tool.stretch" } },
         { Tool::slip, "tool.slip", "Drag inside a clip to move what it plays; its edges stay. With several selected, they go together; Alt moves off the grid" },
-        { Tool::stretch, "tool.stretch", "Drag either end of a clip: a sound plays slower or faster at its own pitch, and notes spread out. Alt goes off the grid" },
+        { Tool::stretch, "tool.stretch", "Drag either end of a clip: a sound plays slower or faster at its own pitch, and notes spread out. Alt goes off the grid. Its options are in Properties" },
         { Tool::range, "tool.range", "Drag anywhere, over clips too, to select a stretch of time on the tracks you cross; double-click a clip for exactly its length" },
-        { Tool::draw, "notes.drawTool", "Drag out an empty clip on a MIDI or beat track (a click makes one bar), or draw values on an automation lane" },
-        { Tool::split, "notes.splitTool", "A line shows where a click cuts a clip in two; Alt cuts anywhere, off the grid; Shift cuts every track" },
+        { Tool::draw, "notes.drawTool", "Drag out an empty clip on a MIDI or beat track (a click makes one bar), or draw values on an automation lane. Its options are in Properties" },
+        { Tool::split, "notes.splitTool", "A line shows where a click cuts a clip in two; Alt cuts anywhere, off the grid; Shift cuts every track. Its options are in Properties" },
         { Tool::mute, "tool.mute", "Click or drag across clips to silence them; they stay, drawn faint. The same again brings them back" },
         { Tool::erase, "notes.eraseTool", "Click or drag across clips to delete them; on an automation lane, across points" } } };
     ToolOptions& toolOptions;

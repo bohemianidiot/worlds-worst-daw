@@ -408,6 +408,19 @@ private:
         press (0.75, 0.75);
         expect (! selection.getRange().has_value() && selection.isSelected (*clip), "a click lets it go");
 
+        wwd::ClipClipboard clipboard;
+        wwd::ToolOptions toolOptions (nullptr);
+        wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);
+        expect (! actions.isEnabled ("edit.delete", &view), "no marker, no stretch");
+        view.arrangement = [&arrangement] { return &arrangement; };
+        press (0.25, 0.5);
+        expect (actions.run ("edit.copy", &view) && ! clipboard.isEmpty() && actions.run ("edit.delete", &view));
+        expectEquals (track.getClips().size(), 2, "the stretch is cut out of the song");
+        wwd::undo (edit);
+        watcher.flush();
+        selection.selectClips ({ clip });
+        selection.dispatchPendingMessages();
+
         view.getTools().set (wwd::Tool::marker);
         const auto before = marks().size();
         press (0.25, 0.25);

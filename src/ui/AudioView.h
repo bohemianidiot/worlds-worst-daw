@@ -42,6 +42,9 @@ public:
     /** *Slice to a beat track* was picked for the clip shown (Main). */
     std::function<void (te::WaveAudioClip&, SliceBy)> onSlice;
 
+    /** The Arrangement's actions, which a stretch of the song selected here is for (Main). */
+    std::function<const ActionScope*()> arrangement;
+
     const char* elementAt (juce::Point<int>) const override;
     void paint (juce::Graphics&) override;
     void resized() override;

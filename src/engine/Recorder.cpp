@@ -155,7 +155,7 @@ void Recorder::start()
     const auto rolled = loop.has_value() && ! joins && rollInToLoop();
     transport.record (false);
     if (rolled && ! transport.isRecording())
-        transport.setPosition (from);
+        transport.getCurrentPlaybackContext()->postPosition (from);   // the transport itself never left
     if (transport.isRecording() && ! joins && ! punch)
     {
         recordCountIn();
@@ -198,8 +198,11 @@ bool Recorder::rollInToLoop()
     for (int tries = 0; tries < 5; ++tries)
     {
         playHead->setRollInToLoop (te::toSamples (edit.tempoSequence.toTime (start), rate));
+        const auto asked = juce::Time::getMillisecondCounter();
         for (int blocks = 0; blocks < 2; ++blocks)   // one may be under way; the next has seen where the playhead is
             context->blockUntilSyncPointChange();
+        if (juce::Time::getMillisecondCounter() - asked >= 200)   // the sound card has stopped asking
+            break;
         if (playHead->isRollingIntoLoop() && playHead->getPosition() < range.getStart())
             break;
     }

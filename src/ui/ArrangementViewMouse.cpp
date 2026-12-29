@@ -224,6 +224,8 @@ void ArrangementView::pressTool (const juce::MouseEvent& e)
         auto& hit = *under.getFirst();
         if (tools.get() == Tool::slip)
             return beginSlip (hit);
+        if (isAnythingRecording (edit))   // notes played in meanwhile would share its undo step, and go when it's dragged back
+            return say ("Stretch waits until the recording stops.");
         selection.selectClips ({ &hit });
         dragClip = hit.itemID;
         dragFrom = hit.getPosition();
@@ -633,6 +635,8 @@ void ArrangementView::mouseDrag (const juce::MouseEvent& e)
             break;
         case Drag::slip:
         {
+            if (slipped == te::TimeDuration() && e.getDistanceFromDragStart() < dragSlop)
+                break;
             slipTo (delta);
             const auto beats = edit.tempoSequence.toBeats (te::TimeRange (dragFrom.getStart(), te::TimeDuration::fromSeconds (std::abs (slipped.inSeconds())))).getLength().inBeats();
             const auto amount = lengthText (edit, clip->getStartBeat().inBeats(), beats);
