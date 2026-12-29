@@ -255,6 +255,8 @@ public:
             }
             const auto& spec = row.buttons[(size_t) i];
             buttons[i]->setVisible (spec.shown == nullptr || spec.shown());
+            if (spec.text != nullptr)
+                buttons[i]->setButtonText (spec.text());
             buttons[i]->setEnabled (spec.enabled == nullptr || spec.enabled());
             buttons[i]->setToggleState (spec.on != nullptr && spec.on(), juce::dontSendNotification);
         }

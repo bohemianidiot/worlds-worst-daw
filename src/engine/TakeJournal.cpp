@@ -1,4 +1,5 @@
 #include "TakeJournal.h"
+#include "ClipTime.h"
 #include "CellRecorder.h"
 #include "Song.h"
 #include "WholeFile.h"
@@ -171,7 +172,7 @@ int recoverTakes (te::Edit& edit, TakeJournal& journal)
         const auto look = [&] (te::Clip* clip)
         {
             if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
-                used = used || wave->getOriginalFile().getFileName() == take.file.getFileName();
+                used = used || wave->getOriginalFile().getFileName() == take.file.getFileName() || otherWayRound (*wave).getFileName() == take.file.getFileName();
         };
         for (auto* track : te::getAudioTracks (edit))
         {

@@ -58,6 +58,7 @@ target_sources(WorldsWorstDAW PRIVATE
     engine/RackChains.cpp
     engine/Racks.cpp
     engine/NoteLines.cpp
+    engine/LoopTempo.cpp
     engine/Onsets.cpp
     engine/NoteAdjust.cpp
     engine/NoteLayers.cpp

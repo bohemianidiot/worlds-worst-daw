@@ -21,7 +21,7 @@ namespace wwd
 void addTimeAndPitch (juce::PopupMenu& menu, Actions& actions, ActionScope* scope)
 {
     juce::PopupMenu items;
-    for (auto* id : { "clip.followTempo", "clip.halfTempo", "clip.doubleTempo", "", "clip.transposeUp", "clip.transposeDown", "clip.octaveUp", "clip.octaveDown", "",
+    for (auto* id : { "clip.followTempo", "clip.halfTempo", "clip.doubleTempo", "", "clip.reverse", "", "clip.transposeUp", "clip.transposeDown", "clip.octaveUp", "clip.octaveDown", "",
                       "clip.percussive", "clip.clearMarkers" })
         if (*id == 0)
             items.addSeparator();
@@ -55,7 +55,27 @@ void handleSlicing (ActionScope& scope, std::function<te::Clip*()> target, std::
                       [sound, by = how] { return sound() != nullptr && (by != SliceBy::markers || ! warpMarks (*sound()).empty()); });
 }
 
-void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::AudioClipBase*>()> targets)
+namespace
+{
+/** Taps on clips' tempos: one hand taps, whichever window it's in. */
+struct ClipTaps
+{
+    TapTempo tempo;
+    te::EditItemID clip;
+};
+ClipTaps clipTaps;
+
+double secondsNow() { return juce::Time::getMillisecondCounterHiRes() / 1000.0; }
+int beatsPerBar (const te::Clip& clip) { return clip.edit.tempoSequence.getTimeSigAt (clip.getPosition().getStart()).numerator; }
+
+juce::String nameOf (const TempoOffer& offer)
+{
+    const auto bpm = juce::String (offer.bpm, 1);
+    return juce::String (offer.bars) + (offer.bars == 1 ? " bar at " : " bars at ") + (bpm.endsWith (".0") ? bpm.dropLastCharacters (2) : bpm);
+}
+} // namespace
+
+void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::AudioClipBase*>()> targets, std::function<void (const juce::String&)> notice)
 {
     using Clip = te::AudioClipBase;
     const auto any = [targets] (std::function<bool (Clip&)> is) { return [targets, is] { const auto all = targets(); return std::any_of (all.begin(), all.end(), [&] (auto* c) { return is (*c); }); }; };
@@ -75,6 +95,39 @@ void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::Audio
     for (const auto& [id, by] : { std::pair { "clip.transposeUp", 1.0 }, { "clip.transposeDown", -1.0 }, { "clip.octaveUp", 12.0 }, { "clip.octaveDown", -12.0 } })
         scope.handle (id, [each, by] { each ([by] (Clip& c) { if (std::abs (transposeOf (c) + by) <= mostTranspose) setTranspose (c, transposeOf (c) + by); }); },
                       any ([by] (Clip& c) { return std::abs (transposeOf (c) + by) <= mostTranspose; }));
+    scope.handle ("clip.tapTempo", [targets]
+    {
+        const auto all = targets();
+        auto& first = *all.getFirst();
+        if (std::exchange (clipTaps.clip, first.itemID) != first.itemID)
+            clipTaps.tempo = {};
+        const auto now = secondsNow();
+        const auto bpm = clipTaps.tempo.tap (now, playSpeed (first));
+        if (! bpm.has_value())
+            return;
+        // The taps of one series are one undo step: each takes the last one's back first, if nothing was done since.
+        auto& um = first.edit.getUndoManager();
+        const juce::String step ("Tap its tempo");
+        if (clipTaps.tempo.count (now) > TapTempo::enough && um.getUndoDescription() == step)
+            um.undo();
+        um.beginNewTransaction (step);
+        const auto tempo = settleTapped (*bpm, playedPlaces (first).getLength(), beatsPerBar (first));
+        for (auto* c : all)
+            setSoundTempo (*c, tempo);
+    }, any ([] (Clip&) { return true; }));
+    const auto reversed = [targets]   // of those that can be
+    {
+        const auto all = targets();
+        return std::all_of (all.begin(), all.end(), [] (auto* c) { return ! canReverse (*c) || isReversed (*c); });
+    };
+    const auto reversible = any ([] (Clip& c) { return canReverse (c); });
+    scope.handle ("clip.reverse", [targets, reversed, notice]
+    {
+        const auto all = targets();
+        all.getFirst()->edit.getUndoManager().beginNewTransaction();
+        if (const auto problem = setReversed (all, ! reversed()); problem.isNotEmpty() && notice != nullptr)
+            notice (problem);
+    }, reversible, [reversed, reversible] { return reversible() && reversed(); });
     const auto percussive = every ([] (Clip& c) { return isPercussive (c); });
     scope.handle ("clip.percussive", [each, percussive] { each ([on = ! percussive()] (Clip& c) { setPercussive (c, on); }); }, any ([] (Clip&) { return true; }), percussive);
     scope.handle ("clip.clearMarkers", [each] { each ([] (Clip& c) { clearWarpMarks (c); }); }, any ([] (Clip& c) { return ! warpMarks (c).empty(); }));
@@ -104,7 +157,7 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
         handle (id, [this, theirs, isMarker] { isMarker() ? removeMarker (marker) : theirs()->run(); },
                 [theirs, isMarker] { return isMarker() || (theirs() != nullptr && (theirs()->enabled == nullptr || theirs()->enabled())); });
     }
-    handleTimeAndPitch (*this, [this] { return targets(); });
+    handleTimeAndPitch (*this, [this] { return targets(); }, [this] (const juce::String& message) { if (onNotice != nullptr) onNotice (message); });
     handleSlicing (*this, [this]() -> te::Clip* { return clip(); }, [this] (te::WaveAudioClip& sound, SliceBy by) { if (onSlice != nullptr) onSlice (sound, by); });
     const auto looped = [this] { auto* c = clip(); return c != nullptr && loops (*c); };
     handle ("clip.loop", [this, looped]   // the clip shown, whatever else is selected
@@ -217,8 +270,11 @@ void AudioView::frame()
     {
         hits = std::move (search->found);
         search = nullptr;
+        refreshProperties();   // what they offer goes by the hits
         repaint();
     }
+    if (const auto taps = clipTaps.clip == shown ? clipTaps.tempo.count (secondsNow()) : 0; std::exchange (tapsShown, taps) != taps)
+        refreshProperties();
     auto x = -1.0f;
     if (auto* c = clip())
         if (const auto beat = playheadIn (*c))
@@ -237,6 +293,29 @@ void AudioView::frame()
                 repaint (juce::roundToInt (at) - reach, 0, 2 * reach, getHeight());
         playheadX = x;
     }
+}
+
+std::vector<TempoOffer> AudioView::offers() const
+{
+    const auto* c = clip();
+    if (c == nullptr || isTempoSaid (*c) || hasWarpMarks (*c))
+        return {};
+    const auto part = played();
+    std::vector<double> inside;
+    for (const auto hit : hits)
+        if (part.contains (hit))
+            inside.push_back (hit - part.getStart());
+    return offerTempos (part.getLength(), inside, beatsPerBar (*c), tempoNow (edit));
+}
+
+void AudioView::take (TempoOffer offer)
+{
+    auto* c = clip();
+    if (c == nullptr)
+        return;
+    edit.getUndoManager().beginNewTransaction();
+    setSoundTempo (*c, offer.bpm);
+    setFollowsTempo (*c, true);
 }
 
 //==============================================================================
@@ -695,6 +774,8 @@ void AudioView::showMenu (juce::Point<int> p)
     menu.addSeparator();
     if (c->canLoop())
         actions.addTo (menu, "clip.loop", this);
+    for (const auto& offer : offers())
+        menu.addItem ("Set its tempo: " + nameOf (offer), [this, offer] { take (offer); });
     addTimeAndPitch (menu, actions, this);
     if (! isCell (*c))
         addSlicing (menu, actions, this);
@@ -731,16 +812,28 @@ PortalDescription AudioView::describe()
     auto tempo = every.number ("audio.tempo", "Its tempo", "The tempo the sound was made at, in beats a minute. Unknown: it's taken as the song's when it starts to follow",
                                soundTempos, 0.01, 120.0, [] (const Audio& c) { return soundTempo (*c) > 0.0 ? soundTempo (*c) : tempoNow (c->edit); },
                                [] (const Audio& c, double v) { setSoundTempo (*c, v); });   // unknown: a drag starts from the song's
-    tempo.text = [this] (double v) { auto* c = clip(); return c == nullptr || soundTempo (*c) <= 0.0 ? juce::String ("unknown") : juce::String (v, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
-    auto scale = rowOf (PortalRow::Kind::buttons, "audio.scaleTempo", {}, "Its tempo was read at half or double what it is");
-    for (auto* id : { "clip.halfTempo", "clip.doubleTempo" })
-        scale.buttons.push_back (actionButton (actions, this, id, {}));
+    tempo.text = [this] (double v)
+    {
+        auto* c = clip();
+        if (tapsShown > 0 && tapsShown < TapTempo::enough)
+            return "tap " + juce::String (TapTempo::enough - tapsShown) + " more";
+        return c == nullptr || soundTempo (*c) <= 0.0 ? juce::String ("unknown") : juce::String (v, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
+    };
+    auto offered = rowOf (PortalRow::Kind::buttons, "audio.offerTempo", {}, "Its length as whole bars");
+    for (size_t i = 0; i < 2; ++i)
+        offered.buttons.push_back ({ {}, "Its length says this may be its tempo. Click to set it, and to have the clip follow the song's", [this, i] { if (const auto all = offers(); i < all.size()) take (all[i]); },
+                                     {}, [this, i] { return i < offers().size(); }, {}, {},
+                                     [this, i] { const auto all = offers(); return i < all.size() ? nameOf (all[i]) : juce::String(); } });
+    auto scale = rowOf (PortalRow::Kind::buttons, "audio.scaleTempo", {}, "Its tempo was read at half or double what it is, or nobody knows it: tap it");
+    for (const auto& [id, name] : { std::pair { "clip.halfTempo", "Half" }, { "clip.doubleTempo", "Double" } })
+        scale.buttons.push_back (actionButton (actions, this, id, {}, name));
+    scale.buttons.push_back (actionButton (actions, this, "clip.tapTempo", {}, "Tap"));
     auto cents = every.number ("audio.fine", "Fine", "Moves the pitch in cents, hundredths of a semitone", { -49.0, 49.0 }, 1.0, 0.0,
                                [] (const Audio& c) { return (transposeOf (*c) - std::round (transposeOf (*c))) * 100.0; },
                                [] (const Audio& c, double v) { setTranspose (*c, std::round (transposeOf (*c)) + juce::jlimit (-49.0, 49.0, v) / 100.0); });
     cents.text = [] (double v) { return (v > 0.0 ? "+" : "") + juce::String (juce::roundToInt (v)) + " ct"; };
-    auto clear = rowOf (PortalRow::Kind::buttons, "audio.clearMarkers", {}, "Takes every warp marker off: the sound is as it was");
-    clear.buttons = { actionButton (actions, this, "clip.clearMarkers", {}, "Clear markers") };
+    auto clear = rowOf (PortalRow::Kind::buttons, "audio.clearMarkers", {}, "Plays it backwards, or takes every warp marker off");
+    clear.buttons = { actionButton (actions, this, "clip.reverse", {}), actionButton (actions, this, "clip.clearMarkers", {}, "Clear markers") };
 
     const auto block = [] (const juce::String& id, const juce::String& name, std::vector<PortalRow> rows)
     {
@@ -752,7 +845,7 @@ PortalDescription AudioView::describe()
     };
     PortalDescription d;
     d.key = "audio";
-    d.now = { block ("time", "Time", { follow, tempo, scale, clear }), block ("pitch", "Pitch", { asSlider (shared.transpose()), asSlider (cents), shared.sound() }) };
+    d.now = { block ("time", "Time", { follow, tempo, offered, scale, clear }), block ("pitch", "Pitch", { asSlider (shared.transpose()), asSlider (cents), shared.sound() }) };
     d.settings = { block ("clip", "Clip", { shared.name(), shared.colour(), shared.repeat(), shared.muted(), asSlider (shared.gain()) }) };
     return d;
 }

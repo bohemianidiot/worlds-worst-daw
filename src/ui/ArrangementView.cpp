@@ -391,10 +391,7 @@ te::AudioTrack* ArrangementView::backAt (juce::Point<int> p) const
 
 te::SmartThumbnail* ArrangementView::thumbnailFor (te::WaveAudioClip& clip)
 {
-    auto& thumb = thumbnails[clip.itemID];
-    if (thumb == nullptr)
-        thumb = std::make_unique<te::SmartThumbnail> (edit.engine, clip.getAudioFile(), *this, &edit);
-    return thumb.get();
+    return &thumbnailOf (thumbnails[clip.itemID], clip, *this);
 }
 
 void ArrangementView::clampScroll()

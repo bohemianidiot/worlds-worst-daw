@@ -27,6 +27,10 @@ void setFollowsTempo (te::AudioClipBase&, bool, bool stopsAtNext = true);
 double soundTempo (const te::AudioClipBase&);
 constexpr juce::Range<double> soundTempos { 20.0, 400.0 };
 void setSoundTempo (te::AudioClipBase&, double bpm);
+/** The same for a sound nobody knows the tempo of, taken as being at the song's: it still isn't said. */
+void assumeSoundTempo (te::AudioClipBase&, double bpm);
+/** Whether its file or someone has said its tempo, rather than it being taken as the song's. */
+bool isTempoSaid (const te::AudioClipBase&);
 /** Moves a clip's end (or its start) to a time by playing the same sound slower or faster, at its own pitch: its tempo is set
     to what fits, within `soundTempos`, and it follows the song's from then on. A loop stretches with it. It takes the room it
     needs: call overwriteUnder on it when the drag ends. */
@@ -36,6 +40,16 @@ void stretchSound (te::AudioClipBase&, bool end, te::TimePosition);
 double transposeOf (const te::AudioClipBase&);
 constexpr double mostTranspose = 24.0;
 void setTranspose (te::AudioClipBase&, double semitones);
+
+/** Plays what each clip plays now backwards, or forwards again: same place, length and tempo, its loop and warp markers mirrored
+    with the sound. The sound the other way round is a file in the song's assets, written first. Returns what went wrong (and
+    changes nothing), or empty. */
+juce::String setReversed (const juce::Array<te::AudioClipBase*>&, bool);
+bool isReversed (const te::AudioClipBase&);
+bool canReverse (const te::AudioClipBase&);
+/** On a clip's state: the path of its sound's other way round, kept as its source is. Take it off a clip brought to another song. */
+inline const juce::Identifier otherWayID ("wwdOtherWay");
+juce::File otherWayRound (const te::AudioClipBase&);
 
 /** How it's stretched: Melodic keeps notes smooth, Percussive keeps a drum's attack. */
 bool isPercussive (const te::AudioClipBase&);
@@ -51,6 +65,8 @@ void settleInCell (te::AudioClipBase&, const juce::ValueTree& before);
     the file, stretches evenly. They only work while the clip follows the tempo, and come back when it does again. */
 struct WarpMark { double sound = 0.0, at = 0.0; };
 std::vector<WarpMark> warpMarks (const te::AudioClipBase&);
+/** Whether it has any, at work or waiting for the clip to follow the tempo again. */
+bool hasWarpMarks (const te::AudioClipBase&);
 /** Pins a moment of the sound where it plays now, so nothing changes until it's moved. Turns Follow tempo on. Returns its
     index, or an existing one's within 10 ms; -1 outside the sound. */
 int addWarpMark (te::AudioClipBase&, double sound);

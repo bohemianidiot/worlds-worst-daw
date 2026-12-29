@@ -910,6 +910,49 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         dockHost.toggleMaximised ("audio");
     });
     add ([this, shoot] { shoot ("audio-docked", *getTopLevelComponent()); });
+    group = "audio-offer";   // a loop nobody has said the tempo of, what its length offers, taken, and reversed; then all of it in the arrangement
+    add ([this, folder]
+    {
+        const auto file = folder.getChildFile ("sounds").getChildFile ("Loop.wav");
+        constexpr auto rate = 44100.0, beat = 60.0 / 92.0;
+        juce::AudioBuffer<float> sound (1, (int) std::round (16 * beat * rate));
+        for (int i = 0; i < sound.getNumSamples(); ++i)   // four bars at 92: eighths, the beats louder
+        {
+            const auto t = std::fmod (i / rate, beat / 2);
+            const auto onBeat = std::fmod (i / rate, beat) < beat / 2;
+            sound.setSample (0, i, (onBeat ? 0.8f : 0.35f) * (float) (std::exp (-t / 0.06) * std::sin (t * (onBeat ? 700.0 : 5000.0))));
+        }
+        file.deleteFile();
+        std::unique_ptr<juce::AudioFormatWriter> (juce::WavAudioFormat().createWriterFor (new juce::FileOutputStream (file), rate, 1, 16, {}, 0))->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples());
+        auto* track = wwd::addAudioTrack (session->song.getEdit());
+        wwd::dropAudioClips (session->song.getEdit(), track, {}, { file });
+        session->selection.selectClips ({ track->getClips().getFirst() });
+        dockHost.showPanel ("audio");
+        dockHost.toggleMaximised ("audio");
+        session->audio.showProperties (true);
+    });
+    for (int i = 0; i < 4; ++i)
+        add ([] {});
+    add ([this, shoot]
+    {
+        shoot ("audio-offer", *getTopLevelComponent());
+        if (const auto offers = session->audio.offers(); ! offers.empty())
+            session->audio.take (offers.front());
+        actions.run ("clip.reverse", &session->audio);
+    });
+    for (int i = 0; i < 4; ++i)
+        add ([] {});
+    add ([this, shoot]
+    {
+        shoot ("audio-reversed", *getTopLevelComponent());
+        actions.run ("clip.tapTempo", &session->audio);
+    });
+    add ([this, shoot]
+    {
+        shoot ("audio-tap", *getTopLevelComponent());
+        dockHost.toggleMaximised ("audio");
+    });
+    add ([this, shoot] { shoot ("audio-offer-docked", *getTopLevelComponent()); });
     group = "guide";
     add ([this] { dockHost.showPanel ("guide", wwd::DockSide::right); });
     add ([this, shoot]

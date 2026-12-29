@@ -33,7 +33,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | not started |
 | 9 | Devices 2: every other stock device | Opus | not started |
-| 10 | One piece of song, and the major windows revisited | Opus | items 1 to 3 done 2026-12-29; next: item 4, Beat (section 10, "How it went") |
+| 10 | One piece of song, and the major windows revisited | Opus | items 1 to 5 done 2026-12-29; next: item 6, Browser (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | not started |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
@@ -273,7 +273,9 @@ Specs changed in the same commits: mixer.md, browser.md, beat.md, time-and-pitch
 - **Item 4, Beat** (29 December): beat.md, "Clips on rows, fills, and a panel with nothing in it". Audio clips go on a row with their part, level and pitch; a MIDI clip goes as the sound it makes, written as a bounce is. The same on a Sampler. Fills, and `EmptyState`, the button an empty Notes, Audio or Beat panel shows. Sixteen steps fit *Arrange*'s Beat panel at 1,280 by 720 points in all three themes: the names give way.
   - **Checked in the running app** (`--screens=beat-drop,empty`): both kinds of clip dropped, a fill, each empty panel. **Not tried by hand:** the drag itself, with a mouse from the Arrangement or a cell. The Beat and Devices panels wait for the button to come up before they follow the selection, or the row would be gone.
   - **CI for item 3 (run 52610288302) failed:** GitHub's compiler refused a line in MixerPortal.cpp that ours allows, fixed in a commit of its own; its Mac job never got a machine.
-  - **Next: item 5,** Audio.
+- **Item 5, Audio** (29 December): time-and-pitch.md, "Finding its tempo" and "Reverse". The offer is a button under *Its tempo* ("4 bars at 92"), from the length and the hits (`src/engine/LoopTempo.h`); both readings when half and double fit. Tested on written loops of 1, 2, 4 and 8 bars, every 5.5 BPM from 70 to 180, and on one-shots, a held note, loose hits and an untrimmed loop, which get none. *Tap* is beside *Half* and *Double*; `TapTempo` is there for item 7. *Reverse* writes the sound backwards as a file of its own and mirrors loop and markers through `ClipTime.h`, so slices and pictures needed nothing (a clip's picture now follows its file).
+  - **Checked in the running app** (`--screens=audio-offer`): offered, taken, reversed, one tap. **Not tried by hand:** tapping along to a playing loop, and real loops from a pack; the test loops are made of clean hits. The longest reversed so far is a few seconds; the window waits while the file is written.
+  - **Next: item 6,** Browser.
 
 ## 11. Workspaces
 Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in order, a commit each. All of it is decided there: which ship, what's in each on a small and a large screen, how they're picked and kept, and where every panel lives.
@@ -400,3 +402,9 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   4. **A moved device keeps its automation; a copied one has none,** as with paste. Right for a copy to another strip?
   5. **The zoom bar under the strips is gone.** Drag any strip's right edge, or Properties ▸ Settings. Miss it?
   6. **Mixing opens with the mixer's Properties showing,** and gives the mixer three quarters of the height.
+- **Audio: tempo and Reverse (29 December).** DRAFT:
+  1. **To try:** drop a few loops whose names don't say their tempo, and see whether Properties offers the right one, and whether anything that isn't a loop gets an offer.
+  2. **Taking the offer also turns Follow tempo on.** Tapping or typing a tempo doesn't. Right?
+  3. **The offer is only in the Audio panel** (Properties and the right-click). Should a dropped loop say it where it lands?
+  4. **A tap within 3% of a tempo that gives whole bars** becomes that one; any other becomes a whole number.
+  5. **Reverse leaves the fades where they are,** at the clip's start and end. Or should they turn round with the sound?

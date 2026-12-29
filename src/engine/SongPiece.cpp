@@ -399,7 +399,10 @@ juce::Array<te::Clip*> SongPiece::paste (te::Edit& edit, te::Track& firstTrack, 
         {
             if (assetPath.isNotEmpty())
                 if (auto* audio = dynamic_cast<te::AudioClipBase*> (clip))
+                {
                     audio->getSourceFileReference().setToDirectFileReference (songFolder (edit).getChildFile (assetPath), true);
+                    audio->state.removeProperty (otherWayID, nullptr);   // that file isn't brought
+                }
             const auto start = tempo.toBeats (time) + entry.start;
             const auto at = tempo.toTime (start);
             if (lastsInBeats (*clip))

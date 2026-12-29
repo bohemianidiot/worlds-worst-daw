@@ -2,6 +2,7 @@
 #include "engine/Clips.h"
 #include "engine/ClipTime.h"
 #include "engine/Editing.h"
+#include "engine/LoopTempo.h"
 #include "engine/Onsets.h"
 #include "engine/Session.h"
 #include "engine/Slicing.h"
@@ -72,6 +73,199 @@ public:
             edit.getTransport().stop (false, false);
         }
         return made;
+    }
+
+    /** Hits at `times`, each a burst that dies away by `fade` a sample. */
+    static void writeHits (const juce::File& file, double seconds, const std::vector<double>& times, float fade = 0.9985f)
+    {
+        file.getParentDirectory().createDirectory();
+        juce::AudioBuffer<float> buffer (1, juce::roundToInt (seconds * rate));
+        buffer.clear();
+        for (const auto time : times)
+        {
+            auto level = 0.8f;
+            for (int i = juce::roundToInt (time * rate); i < buffer.getNumSamples() && level > 0.0005f; ++i, level *= fade)
+                buffer.addSample (0, i, level * std::sin ((float) i * 0.3f));
+        }
+        std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (new juce::FileOutputStream (file), rate, 1, 24, {}, 0));
+        writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+    }
+
+    static std::vector<double> hitsOf (te::Engine& engine, const juce::File& file)
+    {
+        const std::unique_ptr<juce::AudioFormatReader> reader (te::AudioFileUtils::createReaderFor (engine, file));
+        return wwd::findOnsets (*reader, std::atomic<bool> { false });
+    }
+
+    void tempoTests()
+    {
+        wwd::test::TestEngine t;
+        beginTest ("A loop's length offers its tempo: 1, 2, 4 and 8 bars, 70 to 180 BPM, by the hits found in it");
+        for (const auto bars : { 1, 2, 4, 8 })
+            for (auto bpm = 70.0; bpm <= 180.0; bpm += 5.5)
+            {
+                const auto beat = 60.0 / bpm;
+                std::vector<double> times;   // kick, snare and offbeat hats, one of them a sixteenth late
+                for (int b = 0; b < bars * 4; ++b)
+                {
+                    times.push_back (b * beat);
+                    times.push_back ((b + (b % 4 == 3 ? 0.75 : 0.5)) * beat);
+                }
+                const auto file = t.folder.getChildFile ("loop.wav");
+                file.deleteFile();
+                const auto seconds = bars * 4 * beat;
+                writeHits (file, seconds, times, 0.997f);
+                const auto length = std::round (seconds * rate) / rate;   // as a file has it
+                const auto hits = hitsOf (t.engine, file);
+                const auto name = juce::String (bars) + " bars at " + juce::String (bpm);
+                const auto near = wwd::offerTempos (length, hits, 4, bpm);
+                expect (! near.empty() && near[0].bars == bars && std::abs (near[0].bpm - bpm) < 0.01, name);
+                const auto far = wwd::offerTempos (length, hits, 4, 120.0);
+                expect (far.size() <= 2 && std::any_of (far.begin(), far.end(), [&] (auto& o) { return o.bars == bars && std::abs (o.bpm - bpm) < 0.01; }), name + " in a song at 120");
+            }
+
+        beginTest ("A one-shot, a held note, loose hits and a loop with silence after it get no offer");
+        const auto none = [&] (const juce::String& what, double seconds, const std::vector<double>& times, float fade)
+        {
+            const auto file = t.folder.getChildFile (what + ".wav");
+            writeHits (file, seconds, times, fade);
+            for (const auto song : { 80.0, 120.0, 170.0 })
+                expect (wwd::offerTempos (seconds, hitsOf (t.engine, file), 4, song).empty(), what);
+        };
+        none ("kick", 0.4, { 0.0 }, 0.9985f);
+        none ("cymbal", 2.0, { 0.0 }, 0.99995f);   // as long as a bar at 120
+        none ("clap", 2.0, { 0.0, 0.012, 0.025, 0.09 }, 0.999f);
+        none ("held", 4.0, { 0.0 }, 1.0f);
+        none ("loose", 8.0, { 0.0, 0.61, 1.33, 1.71, 2.57, 3.29, 3.83, 4.91, 5.43, 6.71, 7.17 }, 0.998f);
+        none ("untrimmed", 9.3, { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5 }, 0.998f);
+        expect (wwd::offerTempos (0.0, {}, 4, 120.0).empty());
+        expectEquals (wwd::offerTempos (6.0, { 0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0 }, 3, 120.0)[0].bars, 4, "in three");
+
+        beginTest ("Taps: the tempo from the fourth, of the sound itself, and a pause starts again");
+        wwd::TapTempo taps;
+        for (int i = 0; i < 3; ++i)
+            expect (! taps.tap (10.0 + i * 0.5).has_value());
+        expectWithinAbsoluteError (taps.tap (11.5).value_or (0.0), 120.0, 0.001);
+        expectWithinAbsoluteError (taps.tap (11.75, 2.0).value_or (0.0), 120.0, 0.001, "twice as fast by now, tapped twice as fast");
+        expectEquals (taps.count (12.0), 5);
+        expectEquals (taps.count (14.0), 0);
+        expect (! taps.tap (14.0).has_value());
+        expectWithinAbsoluteError (wwd::settleTapped (90.4, 4 * 4 * 60.0 / 92.0, 4), 92.0, 0.0001, "what makes it whole bars");
+        expectEquals (wwd::settleTapped (100.4, 4 * 4 * 60.0 / 92.0, 4), 100.0);
+    }
+
+    void reverseTests()
+    {
+        wwd::test::TestEngine t;
+        const auto seconds = [] (double s) { return te::TimePosition::fromSeconds (s); };
+        const auto file = t.folder.getChildFile ("hits.wav");
+        writeHits (file, 2.0, { 0.1, 0.5, 1.3 });
+        wwd::Song song (t.engine, t.folder.getChildFile ("Back").getChildFile ("Back.wwdsong"));
+        auto& edit = song.getEdit();
+        edit.tempoSequence.getTempo (0)->setBpm (120.0);
+        edit.clickTrackEnabled = false;
+        auto* track = wwd::addAudioTrack (edit);
+        expect (wwd::dropAudioClips (edit, track, seconds (0.0), { file }).isEmpty());
+        auto* clip = dynamic_cast<te::WaveAudioClip*> (track->getClips()[0]);
+        clip->setFadeIn ({});
+        clip->setFadeOut ({});
+        const auto backwards = [this] (const std::vector<float>& before, const std::vector<float>& after, double from, double to, const juce::String& what)
+        {
+            const auto a = (size_t) (from * rate), b = (size_t) (to * rate);
+            constexpr size_t late = 2;   // Tracktion plays a file through its resampler, two samples late either way round
+            auto worst = 0.0f;
+            for (size_t i = 64; i < b - a - 64; ++i)
+                worst = std::max (worst, std::abs (before[a + i + late] - after[b - 1 - i + late]));
+            expect (worst < 1.0e-6f, what + ": " + juce::String (worst));
+        };
+        const auto flip = [&] { edit.getUndoManager().beginNewTransaction(); return wwd::setReversed ({ clip }, ! wwd::isReversed (*clip)); };
+
+        beginTest ("Reversed, a trimmed clip is what it played, backwards; again is the file it was; one undo step");
+        clip->setPosition ({ { seconds (0.25), seconds (1.75) }, te::TimeDuration::fromSeconds (0.3) });
+        const auto forwards = play (edit, 2.0);
+        const auto original = clip->getOriginalFile();
+        expect (flip().isEmpty() && wwd::isReversed (*clip) && clip->getOriginalFile() != original);
+        expectWithinAbsoluteError (clip->getPosition().getOffset().inSeconds(), 0.2, 0.0001);
+        backwards (forwards, play (edit, 2.0), 0.25, 1.75, "trimmed");
+        const auto turned = clip->getOriginalFile();
+        wwd::undo (edit);
+        expect (! wwd::isReversed (*clip) && clip->getOriginalFile() == original);
+        expect (play (edit, 2.0) == forwards, "undone");
+        wwd::redo (edit);
+        expect (wwd::isReversed (*clip) && clip->getOriginalFile() == turned);
+        expect (flip().isEmpty() && clip->getOriginalFile() == original);
+        expect (play (edit, 2.0) == forwards, "turned back");
+        expect (flip().isEmpty() && clip->getOriginalFile() == turned, "no third file");
+
+        beginTest ("Without the other file it's written again, sample for sample");
+        original.deleteFile();
+        expect (flip().isEmpty() && ! wwd::isReversed (*clip) && clip->getOriginalFile().existsAsFile());
+        expect (play (edit, 2.0) == forwards, "the same samples");
+
+        beginTest ("A loop that ends part of the way round, backwards");
+        wwd::setLooping (*clip, false);
+        clip->setPosition ({ { seconds (0.0), seconds (1.7) }, te::TimeDuration::fromSeconds (0.11) });
+        clip->setLoopRange ({ seconds (0.4), seconds (1.0) });
+        const auto round = play (edit, 2.0);
+        expect (flip().isEmpty());
+        expectWithinAbsoluteError (clip->getLoopStart().inSeconds(), 1.0, 0.0001);
+        const auto roundBack = play (edit, 2.0);
+        // Each round starts on the sample nearest its place, so compare where it's quiet or loud, not sample for sample.
+        const auto loudness = [] (const std::vector<float>& audio, double at) { auto peak = 0.0f; for (auto i = (size_t) (at * rate); i < (size_t) ((at + 0.02) * rate); ++i) peak = std::max (peak, std::abs (audio[i])); return peak; };
+        for (auto at = 0.0; at < 1.68; at += 0.02)
+            expectWithinAbsoluteError (loudness (round, at), loudness (roundBack, 1.68 - at), 0.08f, juce::String (at));
+        wwd::undo (edit);
+        clip->setLoopRange ({});
+
+        beginTest ("Following the tempo, its markers stay on their moments of the sound, and keep them with Follow tempo off");
+        clip->setPosition ({ { seconds (0.0), seconds (2.0) }, {} });
+        wwd::setSoundTempo (*clip, 60.0);
+        wwd::setFollowsTempo (*clip, true);
+        const auto pinned = wwd::addWarpMark (*clip, 0.5);
+        wwd::moveWarpMark (*clip, pinned, 0.8);
+        wwd::addWarpMark (*clip, 1.3);
+        const auto marks = wwd::warpMarks (*clip);
+        const auto length = clip->getPosition().getLength();
+        expect (flip().isEmpty());
+        const auto mirrored = wwd::warpMarks (*clip);
+        expectEquals ((int) mirrored.size(), 2);
+        expect (wwd::hasWarpMarks (*clip));
+        for (size_t i = 0; i < 2; ++i)
+        {
+            expectWithinAbsoluteError (mirrored[i].sound, 2.0 - marks[1 - i].sound, 1.0e-9);
+            expectWithinAbsoluteError (mirrored[i].at, 2.0 - marks[1 - i].at, 1.0e-9);
+        }
+        expectWithinAbsoluteError (clip->getPosition().getLength().inSeconds(), length.inSeconds(), 1.0e-6);
+        expectWithinAbsoluteError (wwd::soundTempo (*clip), 60.0, 0.001);
+        wwd::setFollowsTempo (*clip, false);
+        expect (wwd::hasWarpMarks (*clip) && flip().isEmpty());
+        wwd::setFollowsTempo (*clip, true);
+        const auto again = wwd::warpMarks (*clip);
+        expect (again.size() == 2 && std::abs (again[0].at - marks[0].at) < 1.0e-9 && std::abs (again[1].sound - marks[1].sound) < 1.0e-9, "mirrored while off too");
+
+        beginTest ("Halves of a clip share the file, and a cell reverses in time");
+        wwd::clearWarpMarks (*clip);
+        auto halves = wwd::splitClips ({ clip }, seconds (0.5));
+        halves.addIfNotAlreadyThere (clip);
+        juce::Array<te::AudioClipBase*> both;
+        for (auto* half : track->getClips())
+            both.add (dynamic_cast<te::AudioClipBase*> (half));
+        expectEquals (both.size(), 2);
+        expect (wwd::setReversed (both, true).isEmpty() && both[0]->getOriginalFile() == both[1]->getOriginalFile());
+        const auto cells = wwd::moveIntoCells ({ track->getClips()[0] }, 0);
+        expectEquals (cells.size(), 1);
+        auto* cell = dynamic_cast<te::AudioClipBase*> (cells[0]);
+        const auto beats = cell->getLengthInBeats();
+        expect (wwd::isReversed (*cell) && wwd::setReversed ({ cell }, false).isEmpty() && ! wwd::isReversed (*cell));
+        expectWithinAbsoluteError (cell->getLengthInBeats().inBeats(), beats.inBeats(), 1.0e-6);
+
+        beginTest ("Saved and opened again, it's still reversed and turns back");
+        auto* left = dynamic_cast<te::AudioClipBase*> (track->getClips()[0]);
+        expect (wwd::isReversed (*left) && song.save());
+        wwd::Song reopened (t.engine, song.getFile());
+        auto* read = dynamic_cast<te::AudioClipBase*> (te::findClipForID (reopened.getEdit(), left->itemID));
+        expect (read != nullptr && wwd::isReversed (*read) && wwd::otherWayRound (*read) == wwd::otherWayRound (*left));
+        expect (read != nullptr && ! wwd::otherWayRound (*read).getFullPathName().isEmpty() && wwd::setReversed ({ read }, false).isEmpty() && ! wwd::isReversed (*read));
     }
 
     void clipTests()
@@ -393,6 +587,8 @@ public:
 
     void runTest() override
     {
+        tempoTests();
+        reverseTests();
         std::vector<float> tone (240000), clicks (240000, 0.0f);
         for (size_t i = 0; i < tone.size(); ++i)
             tone[i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * (double) i / rate);

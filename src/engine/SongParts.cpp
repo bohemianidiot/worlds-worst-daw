@@ -73,6 +73,7 @@ struct Files
         {
             const auto file = te::SourceFileReference::findFileFromString (from, state[te::IDs::source].toString());
             state.setProperty (te::IDs::source, bring (file), nullptr);
+            state.removeProperty (otherWayID, nullptr);   // that file isn't brought
         }
         else if (state.hasType (te::IDs::PLUGIN) && state[te::IDs::type] == juce::var (SamplerPlugin::xmlTypeName) && state[sampleID].toString().isNotEmpty())
         {

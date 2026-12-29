@@ -87,8 +87,9 @@ void makeStatePortable (juce::ValueTree state)
 {
     // Clip and sample paths are relative to the song and use "/": Windows writes "\\", which the Mac can't resolve.
     // The login name of whoever saved it is machine-specific too (and noise in a diff).
-    if (state.hasProperty (te::IDs::source))
-        state.setProperty (te::IDs::source, state[te::IDs::source].toString().replaceCharacter ('\\', '/'), nullptr);
+    for (const auto& id : { te::IDs::source, otherWayID })
+        if (state.hasProperty (id))
+            state.setProperty (id, state[id].toString().replaceCharacter ('\\', '/'), nullptr);
     state.removeProperty (te::IDs::modifiedBy, nullptr);
 
     if (state.hasType (te::IDs::PLUGIN) && state[te::IDs::type] == te::ExternalPlugin::xmlTypeName)

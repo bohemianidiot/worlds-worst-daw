@@ -46,6 +46,8 @@ std::vector<ActionInfo> makeList()
         { "clip.followTempo", "Follow tempo", "Clip", "The selected audio clips keep to the song's tempo at their own pitch, or play at their own speed", {} },
         { "clip.halfTempo", "Half its tempo", "Clip", "The sound was made at half the tempo it's set to: it plays twice as fast", {} },
         { "clip.doubleTempo", "Double its tempo", "Clip", "The sound was made at double the tempo it's set to: it plays half as fast", {} },
+        { "clip.tapTempo", "Tap its tempo", "Clip", "Tap along with the sound as it plays: from the fourth tap, its tempo is what you tap", {} },
+        { "clip.reverse", "Reverse", "Clip", "Plays the selected audio clips backwards, or forwards again; their place, length and warp markers stay with the sound", {} },
         { "clip.transposeUp", "Up a semitone", "Clip", "Raises the selected audio clips' pitch by a semitone; their length stays", {} },
         { "clip.transposeDown", "Down a semitone", "Clip", "Lowers the selected audio clips' pitch by a semitone; their length stays", {} },
         { "clip.octaveUp", "Up an octave", "Clip", "Raises the selected audio clips' pitch by an octave; their length stays", {} },

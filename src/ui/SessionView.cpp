@@ -604,12 +604,10 @@ void SessionView::paintPicture (juce::Graphics& g, te::Clip& clip, juce::Rectang
     g.setColour (lines);
     if (auto* wave = dynamic_cast<te::WaveAudioClip*> (&clip))
     {
-        auto& thumb = thumbnails[clip.itemID];
-        if (thumb == nullptr)
-            thumb = std::make_unique<te::SmartThumbnail> (edit.engine, wave->getAudioFile(), *this, &edit);
+        auto& thumb = thumbnailOf (thumbnails[clip.itemID], *wave, *this);
         const auto from = te::TimePosition() + (loops (clip) ? toDuration (clip.getLoopStart()) : clip.getPosition().getOffset());
         const auto length = loops (clip) ? clip.getLoopLength() : clip.getPosition().getLength();
-        drawSound (g, *thumb, *wave, area, { from, from + length });
+        drawSound (g, thumb, *wave, area, { from, from + length });
         return;
     }
     auto* midi = dynamic_cast<te::MidiClip*> (&clip);

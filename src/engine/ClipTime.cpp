@@ -1,4 +1,5 @@
 #include "ClipTime.h"
+#include "Bounce.h"
 #include "Session.h"
 #include <regex>
 
@@ -7,6 +8,8 @@ namespace wwd
 namespace
 {
 const juce::Identifier soundTempoID ("wwdSoundTempo");   // our properties on an audio clip
+const juce::Identifier assumedID ("wwdTempoAssumed");    // that tempo is only the song's, taken because nobody knew it
+const juce::Identifier reversedID ("wwdReversed");
 /** Lengthening stopped at the next clip: how much of the file it would have played, and how much it does. A later change of
     tempo starts from the first while the second still holds (nobody has trimmed or slipped it since), so nothing is lost for good. */
 const juce::Identifier wantedID ("wwdWantedLength"), gotID ("wwdCutLength"), cutAtID ("wwdCutOffset");
@@ -123,6 +126,46 @@ juce::ValueTree markersToEdit (te::AudioClipBase& clip)
     return list;
 }
 
+/** Writes a sound backwards, sample for sample, at the quality it has. */
+bool writeReversed (te::Engine& engine, const juce::File& from, const juce::File& to)
+{
+    const std::unique_ptr<juce::AudioFormatReader> reader (engine.getAudioFileFormatManager().readFormatManager.createReaderFor (from));
+    if (reader == nullptr || reader->lengthInSamples <= 0 || ! to.getParentDirectory().createDirectory())
+        return false;
+    juce::TemporaryFile file (to);
+    auto stream = file.getFile().createOutputStream();
+    if (stream == nullptr)
+        return false;
+    const auto channels = (int) reader->numChannels;
+    const auto bits = reader->usesFloatingPointData ? 32 : juce::jlimit (8, 24, (int) reader->bitsPerSample);
+    std::unique_ptr<juce::AudioFormatWriter> writer (juce::WavAudioFormat().createWriterFor (stream.get(), reader->sampleRate, (unsigned int) channels, bits, {}, 0));
+    if (writer == nullptr)
+        return false;
+    stream.release();   // the writer owns it now
+
+    // As the reader gives them (whole numbers, or floats kept in their place), so nothing is rounded on the way.
+    constexpr int block = 1 << 16;
+    std::vector<std::vector<int>> samples ((size_t) channels, std::vector<int> ((size_t) block));
+    std::vector<int*> data;
+    for (auto& channel : samples)
+        data.push_back (channel.data());
+    for (auto end = reader->lengthInSamples; end > 0;)
+    {
+        const auto count = (int) std::min ((juce::int64) block, end);
+        end -= count;
+        if (! reader->read (data.data(), channels, end, count, false))
+            return false;
+        for (auto* channel : data)
+            std::reverse (channel, channel + count);
+        if (! writer->write (const_cast<const int**> (data.data()), count))
+            return false;
+    }
+    if (! writer->flush())
+        return false;
+    writer.reset();
+    return file.overwriteTargetFileWithTemporary();
+}
+
 bool isStretched (const te::AudioClipBase& clip) { return clip.getAutoTempo() || clip.getPitchChange() != 0.0f; }
 } // namespace
 
@@ -190,6 +233,105 @@ void setSoundTempo (te::AudioClipBase& clip, double bpm)
         if (const auto part = partOf (clip); clip.getSourceLength().inSeconds() > 0.0)
             layOut (clip, part, bpm, part.loopLength > 0.0);
     clip.state.setProperty (soundTempoID, bpm, clip.getUndoManager());
+    clip.state.removeProperty (assumedID, clip.getUndoManager());
+}
+
+void assumeSoundTempo (te::AudioClipBase& clip, double bpm)
+{
+    setSoundTempo (clip, bpm);
+    clip.state.setProperty (assumedID, true, clip.getUndoManager());
+}
+
+bool isTempoSaid (const te::AudioClipBase& clip) { return clip.state.hasProperty (soundTempoID) && ! clip.state.hasProperty (assumedID); }
+
+bool isReversed (const te::AudioClipBase& clip) { return clip.state[reversedID]; }
+
+bool canReverse (const te::AudioClipBase& clip)
+{
+    return dynamic_cast<const te::WaveAudioClip*> (&clip) != nullptr && clip.getSourceLength().inSeconds() > 0.0;
+}
+
+juce::File otherWayRound (const te::AudioClipBase& clip)
+{
+    const auto path = clip.state[otherWayID].toString();
+    return path.isNotEmpty() ? te::SourceFileReference::findFileFromString (clip.edit, path) : juce::File();
+}
+
+juce::String setReversed (const juce::Array<te::AudioClipBase*>& clips, bool reversed)
+{
+    std::map<juce::File, juce::File> turned;   // two halves of a clip share one
+    juce::Array<juce::File> written;
+    for (auto* clip : clips)
+    {
+        if (! canReverse (*clip) || isReversed (*clip) == reversed)
+            continue;
+        const auto file = clip->getOriginalFile();
+        if (turned.contains (file))
+            continue;
+        auto other = otherWayRound (*clip);
+        if (! other.existsAsFile())
+        {
+            // Turned back without the sound it was: that name again, not "reversed reversed".
+            const auto name = file.getFileNameWithoutExtension();
+            other = newAssetFile (clip->edit, reversed ? name + " reversed" : name.upToLastOccurrenceOf (" reversed", false, false), written);
+            if (! writeReversed (clip->edit.engine, file, other))
+            {
+                for (const auto& made : written)
+                    made.deleteFile();
+                return "Couldn't write " + name + " backwards. Is the song's folder there, with room on the disk?";
+            }
+        }
+        turned[file] = other;
+    }
+
+    for (auto* clip : clips)
+    {
+        if (! canReverse (*clip) || isReversed (*clip) == reversed)
+            continue;
+        auto* um = clip->getUndoManager();
+        for (const auto& id : { wantedID, gotID, cutAtID })   // what it plays now, not what a neighbour cut off
+            clip->state.removeProperty (id, um);
+        auto part = partOf (*clip);
+        const auto length = clip->getSourceLength().inSeconds();
+        const auto tempo = clip->getAutoTempo() ? followedTempo (*clip) : 0.0;
+
+        const auto was = clip->state[te::IDs::source].toString();
+        clip->getSourceFileReference().setToDirectFileReference (turned[clip->getOriginalFile()], true);
+        clip->state.setProperty (otherWayID, was, um);
+        if (reversed)
+            clip->state.setProperty (reversedID, true, um);
+        else
+            clip->state.removeProperty (reversedID, um);
+
+        // A place on a sample stays on one: a hair before it would play from the sample before.
+        const auto rate = te::AudioFile (clip->edit.engine, clip->getOriginalFile()).getSampleRate();
+        const auto onSample = [rate] (double s) { const auto near = rate > 0.0 ? std::round (s * rate) / rate : s; return std::abs (near - s) < 1.0e-6 ? near : s; };
+
+        // Every moment of the sound is as far from its end as it was from its start.
+        if (auto list = markersOf (*clip); list.getNumChildren() > 2)
+        {
+            std::vector<WarpMark> marks;
+            for (int i = list.getNumChildren() - 1; --i > 0;)
+                marks.push_back ({ length - (double) list.getChild (i)[te::IDs::sourceTime], length - (double) list.getChild (i)[te::IDs::warpTime] });
+            for (int i = 0; i < (int) marks.size(); ++i)
+            {
+                list.getChild (i + 1).setProperty (te::IDs::sourceTime, marks[(size_t) i].sound, um);
+                list.getChild (i + 1).setProperty (te::IDs::warpTime, marks[(size_t) i].at, um);
+            }
+        }
+        const auto playedTo = part.offset + part.length;
+        if (part.loopLength > 0.0)
+        {
+            const auto left = std::fmod (playedTo, part.loopLength);   // how far round it ends: that far from the end is where it starts now
+            part.offset = left < 1.0e-6 || part.loopLength - left < 1.0e-6 ? 0.0 : onSample (part.loopLength - left);
+            part.loopStart = std::max (0.0, onSample (length - part.loopStart - part.loopLength));
+        }
+        else
+            part.offset = std::max (0.0, onSample (length - playedTo));
+        layOut (*clip, part, tempo, true);
+        settleStretch (*clip);
+    }
+    return {};
 }
 
 void stretchSound (te::AudioClipBase& clip, bool end, te::TimePosition to)
@@ -208,6 +350,7 @@ void stretchSound (te::AudioClipBase& clip, bool end, te::TimePosition to)
         clip.setStart (std::max (te::TimePosition(), song.toTime (song.toBeats (was.getEnd()) - te::BeatDuration::fromBeats (part.length * tempo / 60.0))), false, true);
     layOut (clip, part, tempo, false, false);
     clip.state.setProperty (soundTempoID, tempo, um);
+    clip.state.removeProperty (assumedID, um);
     settleStretch (clip);
 }
 
@@ -228,7 +371,7 @@ void setPercussive (te::AudioClipBase& clip, bool percussive)
 
 void settleStretch (te::AudioClipBase& clip)
 {
-    const auto pinned = clip.getAutoTempo() && markersOf (clip).getNumChildren() > 2;
+    const auto pinned = clip.getAutoTempo() && hasWarpMarks (clip);
     clip.setWarpTime (pinned);
     // With markers Tracktion stretches twice. The plain resampler would ask the first stretcher for more at once than its
     // buffer holds, and wait for ever; this one reads a block at a time.
@@ -256,6 +399,8 @@ std::vector<WarpMark> warpMarks (const te::AudioClipBase& clip)
             marks.push_back ({ (double) list.getChild (i)[te::IDs::sourceTime], (double) list.getChild (i)[te::IDs::warpTime] });
     return marks;
 }
+
+bool hasWarpMarks (const te::AudioClipBase& clip) { return markersOf (clip).getNumChildren() > 2; }   // the file's ends are two
 
 int addWarpMark (te::AudioClipBase& clip, double sound)
 {

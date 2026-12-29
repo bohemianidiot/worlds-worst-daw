@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/ClipTime.h"
+#include "engine/LoopTempo.h"
 #include "engine/Slicing.h"
 #include "Actions.h"
 #include "DragFeel.h"
@@ -19,8 +20,8 @@ void addTimeAndPitch (juce::PopupMenu&, Actions&, ActionScope*);
 void addSlicing (juce::PopupMenu&, Actions&, ActionScope*);
 /** What its items do, to the clip `target` gives (only a sound on the timeline). */
 void handleSlicing (ActionScope&, std::function<te::Clip*()> target, std::function<void (te::WaveAudioClip&, SliceBy)> slice);
-/** What its items do, to the audio clips `targets` gives, each as one undo step. */
-void handleTimeAndPitch (ActionScope&, std::function<juce::Array<te::AudioClipBase*>()> targets);
+/** What its items do, to the audio clips `targets` gives, each as one undo step. `notice`: says what went wrong. */
+void handleTimeAndPitch (ActionScope&, std::function<juce::Array<te::AudioClipBase*>()> targets, std::function<void (const juce::String&)> notice);
 
 /** The Audio panel (docs/systems/time-and-pitch.md "The Audio panel"): the audio clip last selected, large, with its hits as
     ticks and its warp markers to drag onto the beat, and its tempo and pitch in Properties beside it. */
@@ -42,6 +43,13 @@ public:
 
     /** *Slice to a beat track* was picked for the clip shown (Main). */
     std::function<void (te::WaveAudioClip&, SliceBy)> onSlice;
+
+    /** Something went wrong (Main: the status bar). */
+    std::function<void (const juce::String&)> onNotice;
+
+    /** What the clip's length says its tempo may be, while nobody has said it (time-and-pitch.md "Finding its tempo"). */
+    std::vector<TempoOffer> offers() const;
+    void take (TempoOffer);
 
     /** The Arrangement's actions, which a stretch of the song selected here is for (Main). */
     std::function<const ActionScope*()> arrangement;
@@ -99,6 +107,7 @@ private:
     struct Search { std::atomic<bool> stop { false }, done { false }; std::vector<double> found; };
     std::shared_ptr<Search> search;
     std::vector<double> hits;
+    int tapsShown = 0;   // how many taps Properties counts
     juce::ThreadPool finder { juce::ThreadPoolOptions().withNumberOfThreads (1) };
 
     te::WaveAudioClip* clip() const;

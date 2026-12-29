@@ -140,7 +140,7 @@ What four read-only reviews of the code found that wasn't small enough to fix on
 ## Settings candidates
 Reviews list what could be a setting here. **Triaged 2026-12-23** (push 2, session C, by "What earns a setting" in settings.md; DRAFT, Stephen can overrule any line). About 145 ideas: **2 built, 8 were settings already, 20 parked, about 115 dropped.** A dropped one comes back when somebody asks for it, not because a review thought of it.
 
-New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly. Session E: whether clicking a knob gives it the keys. Session F: how loud a new chain in a rack starts; whether *+ Modulation* adds to the track or the whole song.
+New since the triage (push 2, session D's review): whether Properties start folded, and whether a preset opens its main panel with them (both are remembered, per workspace); following the playhead by page or smoothly. Session E: whether clicking a knob gives it the keys. Session F: how loud a new chain in a rack starts; whether *+ Modulation* adds to the track or the whole song. Away week, Audio: whether taking an offered tempo turns Follow tempo on; how near a tap snaps to whole bars.
 
 New (playtest fixes, 29 December): whether turning Loop on takes the selection or keeps its range; whether a click on a clip moves the edit cursor. The transport (29 December): the order in which controls go behind its » button. The mixer's strips (22.4): the order the parts make way for the fader in, how much fader is wanted first (`size.fader`), when Main's loudness folds, whether a drag copies or moves by default.
 

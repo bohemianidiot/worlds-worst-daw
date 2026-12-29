@@ -14,6 +14,12 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Bitwig:** each sound has an original tempo you can correct; stretch modes come in families, one of them unstretched ([guide](https://www.bitwig.com/userguide/latest/inspecting_audio_clips)).
 - **Borrowed:** the sound's own tempo as a number you can correct, markers pinning sound to beat, a mode by material, off by default for recordings.
 
+
+For 22.4 (looked up 2026-12-29, search summaries; Bitwig and FL 2025 from 22-first-song.md's table):
+- **Tempo from the length:** Live takes a short sample for a well-cut loop of 1, 2, 4, 8 or 16 bars. FL's *Detect tempo* suggests one and has you pick the range, because half and double are the usual mistake ([guide](https://slimegreenbeats.com/blogs/music/how-to-detect-the-tempo-of-a-sample-in-fl-studio-20)). Every guide's cure for a wrong guess: count the bars, or tap.
+- **Reverse:** Live writes a new, reversed file into the song's folder and mirrors the warp markers and the loop with it, so a marker stays on its moment of the sound ([manual](https://www.ableton.com/en/manual/clip-view/)). FL 2025 has it per clip.
+- **Ours differs:** Live applies its guess; ours is a button that says what it would do, both readings when half and double both fit, and nothing without hits that keep time.
+
 ## Behaviour
 ### A clip's tempo and pitch (15.1)
 - **Follow tempo**, a switch on each audio clip. Off (recordings, and any sound with no known tempo): it plays at its own speed, as today. On: it keeps to the song's tempo, tempo changes included, at its own pitch.
@@ -25,6 +31,21 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Stretch by hand** (tools.md, 22.2): dragging a clip's end with the Stretch tool sets its tempo to what makes the same sound fit (`stretchSound`, ClipTime.h).
 - **Session cells** (session.md) use the same settings, but always follow the tempo: the grid counts in beats. A sound whose tempo isn't known is taken as being at the song's when it's put in.
 - As named actions: Follow tempo, Half and Double its tempo, up and down a semitone or an octave, Percussive sound, Clear warp markers. One submenu, *Time and pitch*, holds them wherever an audio clip has a right-click (`addTimeAndPitch`, `handleTimeAndPitch`, src/ui/AudioView.h).
+
+### Finding its tempo (22.4)
+While nobody has said a clip's tempo (not its file, not you), a line under *Its tempo* offers what its length says, as buttons: **4 bars at 92**.
+- **From the length:** what the clip plays (its loop, or its trimmed part) taken as 1, 2, 4, 8 or 16 bars of the song's metre, where that gives 70 to 180 BPM. Half and double can both fit (4 bars at 80, 8 at 160): both are offered, the one nearer the song's tempo first.
+- **Only for a loop:** at least three hits after the start, and three in four of all of them on that tempo's sixteenths, straight or in triplets (DRAFT). A one-shot, a held chord or loose playing gets no offer.
+- **Never by itself.** A click sets the tempo and turns Follow tempo on (DRAFT), one undo step. Until then nothing about the clip changes. The Audio panel's right-click has the offers too.
+- A clip that began to follow with no known tempo, or was put in a cell, plays as at the song's; it still counts as not said, so the offer stays. Warp markers take it away.
+- **Tap** (beside Half and Double; an action, so a key or a pad can do it): tap along as it plays. From the fourth tap its tempo is set, better with each one; two seconds without a tap starts again. If the tapped tempo is within 3% of one that makes the clip whole bars, it's that one exactly; otherwise it's a whole number (DRAFT). What's counted is the sound's own time, so it's right while the clip is already being stretched. Like typing, it leaves Follow tempo as it is.
+- **Limits:** a loop with silence left at its end, as many MP3s have, reads slightly slow or gets no offer: trim it, or tap.
+
+### Reverse (22.4)
+- **Reverse**, a switch on each audio clip: the stretch it plays now is played backwards. Its place, length, tempo, pitch, level, fades and name stay; a loop keeps looping, so a clip that ends part of the way round starts there.
+- **Warp markers** stay on their moments of the sound, mirrored with it, also while Follow tempo is off. Slices, hits, joins and exports take the sound as it's heard.
+- Works on every selected clip, as one undo step; if some are reversed already, the rest join them. In the Audio panel, in *Time and pitch*, and as an action.
+- Off again is the same sound, sample for sample.
 
 ### Warp markers (15.1)
 - **The Audio panel**, a tab beside Notes, shows the audio clip last selected, large. Double-clicking an audio clip opens it. The ruler and grid are the song's, where the clip has them; what the clip doesn't play is dimmed; its hits are ticks under the ruler, found in the background.
@@ -53,6 +74,8 @@ Looked up 2026-12-23 (search summaries, not the full pages).
 - **Markers** are Tracktion's (`WARPTIME`), read and written by `src/engine/ClipTime`. Tracktion's own reader of them can loop for ever on a large read, so a clip with markers uses its block-at-a-time resampler.
 - **Synced preview:** the sound is stretched whole, off the audio thread, before it plays. `BeatClock` (Transport.h) says when the song's next beat is heard, and the preview starts on that sample.
 - **Hits** come from `findOnsets` (src/engine/Onsets.h), which slicing (17) can use too.
+- **Reversed** is a file of its own, `<name> reversed.wav` in the song's `assets`, written before the clip changes (an hour of stereo takes a few seconds, and the window waits). So everything that reads a clip's file needs no special case. Tracktion has a switch for it; it isn't used, because it makes the file in the background and a clip is silent until then, in an export too. The clip remembers which file is the other way round (`wwdOtherWay`) and goes back to it; brought to another song, where that file isn't, it's written again.
+- **The offer and the taps** are `src/engine/LoopTempo.h`, plain sums on a length and the hits the panel has found. `TapTempo` is for anything else that's tapped (the transport's tempo).
 - **Limits:** a clip's picture spreads a tempo change inside it evenly, though it plays right; take lanes draw takes unstretched.
 - An unstretched clip at its own pitch must play bit for bit as it does now.
 
@@ -64,3 +87,5 @@ Key detection, formant controls, slicing (17), repitch mode.
 
 ## Tests
 A tone in a clip that follows a doubled tempo keeps its pitch and halves its length; transpose moves its pitch and not its length; an onset pinned by a marker sounds on its beat; an untouched clip renders the same samples as before; save and reopen; undo; a cell stays in time.
+
+Tempo from the length: loops of 1, 2, 4 and 8 bars from 70 to 180 BPM are offered theirs, first when the song is near it; a one-shot, a held note and loose hits get none; nothing changes until it's taken. Taps give the tempo at any play speed. Reverse: the render is the old one backwards, for a trimmed clip, a loop that ends part of the way round, a followed tempo and a marker; twice is the file it was; undo, and in another song.

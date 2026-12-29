@@ -682,7 +682,7 @@ private:
                     if (auto* audio = dynamic_cast<wwd::te::AudioClipBase*> (clip))
                         found.add (audio);
             return found;
-        });
+        }, [this] (const juce::String& message) { statusBar.showNotice (message); });
         wwd::handleSlicing (a, [this]() -> wwd::te::Clip* { return session != nullptr ? session->arrangement.chosenClip() : nullptr; },
                             [this] (wwd::te::WaveAudioClip& clip, wwd::SliceBy by) { slice (clip, by); });
         // All on, unless every one already loops (Live's Ctrl+L on several clips).
@@ -1413,7 +1413,7 @@ private:
             dockHost.showPanel ("notes");
             focusLater ("notes");
         };
-        session->devicePanel.onNotice = session->beat.onNotice = session->grid.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
+        session->devicePanel.onNotice = session->audio.onNotice = session->beat.onNotice = session->grid.onNotice = session->arrangement.onNotice = [this] (const juce::String& message) { statusBar.showNotice (message); };
         session->devicePanel.soundsOfClips = session->beat.soundsOfClips = [this] (const auto& clips, auto then) { soundsOfClips (clips, std::move (then)); };
         session->selection.addChangeListener (this);   // the browser shows itself for a track with a Sampler
         dockHost.setPanel ("transport", &session->transportPanel, [this]

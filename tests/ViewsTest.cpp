@@ -443,6 +443,19 @@ private:
         press (0.75, 0.75);
         expect (! selection.getRange().has_value() && selection.isSelected (*clip), "a click lets it go");
 
+        auto& sound = *dynamic_cast<te::AudioClipBase*> (clip);
+        edit.getUndoManager().beginNewTransaction();
+        for (int i = 0; i < 7; ++i)
+        {
+            juce::Thread::sleep (60);
+            edit.getUndoManager().beginNewTransaction();   // as Tracktion does by itself between taps
+            actions.run ("clip.tapTempo", &view);
+        }
+        expect (wwd::isTempoSaid (sound), "tapped");
+        wwd::undo (edit);
+        expect (! wwd::isTempoSaid (sound), "all the taps are one step");
+        watcher.flush();
+
         wwd::SongPiece clipboard;
         wwd::ToolOptions toolOptions (nullptr);
         wwd::ArrangementView arrangement (edit, *t.storage, selection, watcher, actions, clipboard, toolOptions);

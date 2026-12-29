@@ -82,7 +82,9 @@ The Session panel is a grid for trying things out: a column for each track, a ro
 ## Audio: a sound up close {audio}
 Double-click an audio clip to see it large here, with its tempo and pitch in Properties at the side.
 - {clip.followTempo} makes a clip keep to the song's tempo without changing its pitch. A file with its tempo in its name, like "120bpm", comes in following already (Settings, Sounds turns that off). Clips in the Session panel always follow.
-- If a loop plays at half or double speed, its tempo was read wrong: press Half its tempo or Double its tempo, or type the right one.
+- If a loop plays at half or double speed, its tempo was read wrong: press Half or Double, or type the right one.
+- When a loop doesn't say its tempo, Properties may offer what its length says, like "4 bars at 92". Click it to set that tempo and have the clip follow the song. Nothing changes until you do. No offer? Play the clip and press Tap on each beat, four times or more.
+- {clip.reverse} plays the clip backwards; press it again to turn it back. Its warp markers stay on their moments of the sound.
 - Transpose moves the pitch in semitones and Fine in hundredths of one. The length stays the same.
 - Percussive keeps the snap of drums; Melodic is smoother on notes and voices.
 - Tools are along the top. {notes.pointerTool}: drag on the sound to select that stretch of the song. {tool.marker}: click to pin a moment with a warp marker, click a marker to remove it. {notes.splitTool}: a click cuts the clip in the song; hold its button to slice the clip to a beat track.
