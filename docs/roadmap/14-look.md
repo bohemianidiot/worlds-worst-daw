@@ -120,7 +120,7 @@ Each preset as shipped, dark or light as it opens, in the optimised build on Ste
 | Signal | 7.4 | 3.7 | 6.7 | 0.7 | 8.1 | 3.9 | 10.6 | |
 | Terminal | 9.2 | **5.5** | 7.7 | 2.0 | 7.6 | 2.1 | 10.2 | |
 
-**The retune costs nothing,** but **playing in the Arrangement costs about 1 ms more than on the 26th in every theme,** with the old themes too: old against new in one build, three rounds each, Graphite 3.9 and 4.0, Lava 5.6 and 5.5, Terminal 5.4 and 5.6. So it came with something built between 5.5 and 6.3, cause not looked for. In five themes, playing in Notes went from about 1 to about 4 as well. Find it by timing builds in between, before touching Lava or Terminal again. *Bug, M.*
+**Playing isn't slower than on the 26th** (looked into 2026-12-29: the old builds run again beside a build of that day, one app at a time on a quiet PC). Playing in the Arrangement, the build of 5.5 (7ffe3a4) against 6.5's: Lava 4.4 and 4.3 ms, Terminal 4.1 and 4.0; the build of 6.1 (eb201b2) against 6.5's: Graphite 3.0 and 3.0, Porcelain 2.7 and 2.6. So the millisecond in the table above came with the PC that day, not with a commit: only old and new *themes* had been compared, in one build. **The Notes columns aren't the same screen:** with the *mixer* group before it, the Notes panel had no room and stayed folded, so until 6.2 they timed the Mixer. Since then a panel you ask for floats when there's no room, and is drawn (Porcelain 0.6 and 2.7). Asked for with the Arrangement only, Notes costs the same before and after 6.1 (2.9 and 2.8). **To compare builds,** run both on the same day in turns, and look at the pictures too.
 
 The limits each preset has to meet are in [graphics.md](../systems/graphics.md) "Cost".
 
