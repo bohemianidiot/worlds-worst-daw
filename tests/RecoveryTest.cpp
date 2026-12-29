@@ -149,6 +149,32 @@ public:
             expect (! journal.exists());
         }
 
+        beginTest ("A punch, or a take with a count-in, comes back only where it was meant to go");
+        {
+            const auto file = t.folder.getChildFile ("Songs/Punched/Punched.wwdsong");
+            te::EditItemID track;
+            {
+                wwd::Song song (t.engine, file);
+                track = te::getAudioTracks (song.getEdit())[0]->itemID;
+                expect (song.save());
+            }
+            wwd::TakeJournal journal (file);
+            const auto keeps = te::TimeRange (te::TimePosition::fromSeconds (3.5), te::TimePosition::fromSeconds (4.5));
+            journal.add (writeKilledTake (file.getSiblingFile ("assets").getChildFile ("Audio 1_1.wav"), 3.0, 1.0, 2.0), track, keeps);
+            journal.add (writeKilledTake (file.getSiblingFile ("assets").getChildFile ("Audio 1_2.wav"), 0.0, 1.0, 2.0), track, keeps);   // killed before the punch
+            wwd::Song song (t.engine, file);
+            expect (song.getLoadError().startsWith ("Recovered 1 take"), song.getLoadError());
+            auto* there = te::findAudioTrackForID (song.getEdit(), track);
+            expect (there != nullptr);
+            if (there == nullptr)
+                return;
+            expectEquals (there->getClips().size(), 1);
+            const auto position = there->getClips()[0]->getPosition();
+            expectWithinAbsoluteError (position.getStart().inSeconds(), 3.5, 0.001);
+            expectWithinAbsoluteError (position.getEnd().inSeconds(), 4.5, 0.001);
+            expectWithinAbsoluteError (position.getOffset().inSeconds(), 0.5, 0.001);
+        }
+
         beginTest ("A temporary file left by a kill mid-autosave is deleted when the song opens");
         {
             const auto file = t.folder.getChildFile ("Temp").getChildFile ("Temp.wwdsong");

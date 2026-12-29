@@ -355,6 +355,110 @@ private:
         clear();
     }
 
+    void countingIn (Song& song, Transport& transport, te::test_utilities::EnginePlayer& player, te::AudioTrack& track)
+    {
+        auto& edit = song.getEdit();
+        // Plays each level up to a time, in time that runs on as a loop goes round.
+        const auto rec = [&] (double from, std::initializer_list<std::pair<double, float>> played)
+        {
+            transport.jumpTo (at (from));
+            {
+                // The device keeps asking for sound as Rec is pressed: Tracktion waits for a block to know where it is.
+                // In small blocks, slower than real time, so a busy computer can't run through the count-in meanwhile.
+                std::atomic<bool> pressed { false };
+                std::thread device ([&] { while (! pressed) { player.process (16); std::this_thread::sleep_for (std::chrono::milliseconds (1)); } });
+                transport.toggleRecord();
+                pressed = true;
+                device.join();
+            }
+            player.process (512);
+            for (const auto& [until, level] : played)
+            {
+                const auto now = edit.getTransport().getCurrentPlaybackContext()->getUnloopedPosition().inSeconds();
+                expect (until > now, "still to come");
+                juce::AudioBuffer<float> input (2, std::max (1, juce::roundToInt ((until - now) * 48000.0)));
+                for (int c = 0; c < 2; ++c)
+                    juce::FloatVectorOperations::fill (input.getWritePointer (c), level, input.getNumSamples());
+                player.process (input);
+            }
+        };
+        edit.setCountInMode (te::Edit::CountIn::oneBar);
+        edit.getTransport().looping = false;
+
+        beginTest ("A count-in doesn't move the take: with nothing played in it, it starts at the playhead");
+        rec (40.0, { { 40.0, 0.001f }, { 41.0, 0.5f } });
+        transport.stop();
+        expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 40.0, 0.01);
+        expectWithinAbsoluteError (levelAt (track, 40.5), 0.5f, 0.01f);
+
+        beginTest ("A pickup played in the count-in is kept, in time, up to what's there already");
+        rec (45.0, { { 44.5, 0.0f }, { 45.0, 0.25f }, { 46.0, 0.5f } });
+        transport.stop();
+        expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 44.45, 0.03);
+        expectWithinAbsoluteError (levelAt (track, 44.7), 0.25f, 0.01f);
+        expectWithinAbsoluteError (levelAt (track, 45.5), 0.5f, 0.01f);
+        rec (46.0, { { 46.0, 0.1f }, { 47.0, 0.75f } });
+        transport.stop();
+        expectWithinAbsoluteError (levelAt (track, 44.7), 0.25f, 0.01f);
+        expectWithinAbsoluteError (levelAt (track, 45.9), 0.5f, 0.01f, "the last take plays up to this one");
+        expectWithinAbsoluteError (levelAt (track, 46.5), 0.75f, 0.01f);
+
+        beginTest ("Stopped in the count-in, nothing is recorded, round a loop or not");
+        for (const auto looping : { false, true })
+        {
+            edit.getTransport().setLoopRange (range (50.0, 53.0));
+            edit.getTransport().looping = looping;
+            const auto clipsBefore = track.getClips().size();
+            rec (50.0, { { 49.0, 0.5f } });
+            transport.stop();
+            expectEquals (track.getClips().size(), clipsBefore);
+        }
+
+        beginTest ("Round a loop, Rec counts in to the loop's start wherever the playhead is; the pickup plays before the last whole pass");
+        setLoop (edit, range (50.0, 53.0));
+        rec (0.0, { { 49.5, 0.0f }, { 50.0, 0.1f }, { 53.0, 0.25f }, { 56.0, 0.5f }, { 57.0, 0.75f } });
+        transport.stop();
+        expectWithinAbsoluteError (levelAt (track, 49.4), -1.0f, 0.01f);
+        expectWithinAbsoluteError (levelAt (track, 49.7), 0.1f, 0.01f);
+        expectWithinAbsoluteError (levelAt (track, 50.5), 0.5f, 0.01f);
+        expectWithinAbsoluteError (levelAt (track, 52.5), 0.5f, 0.01f);
+        expectEquals ((int) takes::lanesOf (track).size(), 3);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (levelAt (track, 50.5), -1.0f, 0.01f, "one undo step");
+
+        beginTest ("Stopped by the engine, a loop with a count-in still has its passes in time");
+        rec (50.0, { { 50.0, 0.0f }, { 53.0, 0.25f }, { 56.0, 0.5f } });
+        edit.getTransport().stop (false, true);
+        for (const auto seconds : { 50.2, 51.5, 52.8 })
+            expectWithinAbsoluteError (levelAt (track, seconds), 0.5f, 0.01f, juce::String (seconds));
+        expectWithinAbsoluteError (levelAt (track, 49.0), -1.0f, 0.01f);
+        wwd::undo (edit);
+        toggleLoop (edit);
+        edit.setCountInMode (te::Edit::CountIn::none);
+
+        beginTest ("Notes in a count-in: a pickup starts the clip on its beat; one only just early counts from the start; none, and it starts at the take");
+        for (const auto pickup : { true, false })
+        {
+            auto song2 = te::createEmptyEdit (edit.engine, {});
+            auto* clip = addMidiTrack (*song2, {})->insertMIDIClip ("r", range (2.0, 7.0), nullptr).get();   // the take starts at 4 s
+            auto& notes = clip->getSequence();
+            const auto note = [&] (int pitch, double beat, double length) { notes.addNote (pitch, te::BeatPosition::fromBeats (beat), te::BeatDuration::fromBeats (length), 100, 0, nullptr); };
+            if (pickup)
+                note (60, 2.5, 0.5);
+            note (61, 3.9, 1.0);
+            note (62, 5.0, 1.0);
+            for (const auto& [beat, value] : { std::pair { 0.5, 100 << 7 }, std::pair { 1.0, 127 << 7 } })   // the pedal, held into the take
+                notes.addControllerEvent (te::BeatPosition::fromBeats (beat), 64, value, nullptr);
+            takes::trimCountIn (*clip, at (4.0));
+            expectWithinAbsoluteError (clip->getPosition().getStart().inSeconds(), pickup ? 3.0 : 4.0, 1.0e-6);
+            expectWithinAbsoluteError (clip->getPosition().getEnd().inSeconds(), 7.0, 1.0e-6);
+            expectWithinAbsoluteError (notes.getNote (pickup ? 1 : 0)->getEditTimeRange (*clip).getStart().inSeconds(), pickup ? 3.95 : 4.0, 1.0e-6);
+            expectWithinAbsoluteError (notes.getNote (pickup ? 2 : 1)->getEditTimeRange (*clip).getStart().inSeconds(), 4.5, 1.0e-6);
+            expectEquals (notes.getNumControllerEvents(), 1);
+            expect (notes.getControllerEvent (0)->getBeatPosition() == te::BeatPosition() && notes.getControllerEvent (0)->getControllerValue() == 127 << 7);
+        }
+    }
+
     void recording (test::TestEngine& t)
     {
         Song song (t.engine, t.folder.getChildFile ("Songs/Rec/Rec.wwdsong"));
@@ -444,11 +548,7 @@ private:
 
         punchingOverAudio (song, transport, player, track);
 
-        beginTest ("A count-in doesn't move the take: it starts at the playhead");
-        edit.setCountInMode (te::Edit::CountIn::oneBar);
-        record (40.0, 4.0, 0.5f);
-        edit.setCountInMode (te::Edit::CountIn::none);
-        expectWithinAbsoluteError (track.getClips().getLast()->getPosition().getStart().inSeconds(), 40.0, 0.01);
+        countingIn (song, transport, player, track);
 
         beginTest ("Rec during a jam: the track goes back to its arrangement, and the take stays there when the jam is written");
         {

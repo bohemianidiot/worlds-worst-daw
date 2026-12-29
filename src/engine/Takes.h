@@ -58,6 +58,12 @@ std::vector<te::TimeRange> playing (te::Track&, const Lane&);
     the end (under half a second, or a tenth of the loop) is left out unless it's all there is. */
 std::vector<juce::ValueTree> splitIntoPasses (te::Clip&, te::TimeRange loop);
 
+/** A recording begun in the count-in, trimmed to where the take starts, or to where the playing began if that was earlier:
+    a pickup. A pickup is a note over earlySeconds before the start, or a sound above a quiet room (DRAFT, -36 dBFS). What
+    is trimmed from audio is still under the clip's edge. */
+void trimCountIn (te::Clip&, te::TimePosition start);
+inline constexpr double earlySeconds = 0.15;   // played this much before the start still counts, at the start
+
 /** The same for a recording Tracktion stopped by itself (a device unplugged, say) and cut up its own way: a file, or a
     note list, per time round, kept inside the clip. Empty if it didn't. */
 std::vector<juce::ValueTree> passesInside (te::Clip&, te::TimeRange loop);

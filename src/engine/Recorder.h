@@ -26,6 +26,8 @@ public:
     void start();
     /** Stops recording (not playback), keeping everything. */
     void stop();
+    /** The part of the song the take being started may replace: a punch's range, or from the end of the count-in on. */
+    te::TimeRange keeps() const;
     /** Recording ended, by stop() or by Tracktion itself (a device unplugged, its settings changed): puts back what
         start() set. For Song, which hears of both. */
     void ended();
@@ -71,6 +73,8 @@ private:
     static double contentBeat (te::MidiClip&, te::TimePosition);
     void setHearClipsUnder (bool);
     void setSilencesUnder (bool);
+    std::optional<te::TimePosition> countedInTo;   // where the take starts, if it's recorded from the count-in on
+    void recordCountIn();
     void timerCallback() override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Recorder)

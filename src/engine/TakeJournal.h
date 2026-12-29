@@ -12,11 +12,14 @@ namespace wwd
 class TakeJournal
 {
 public:
+    static te::TimeRange anywhere() { return { te::TimePosition(), te::Edit::getMaximumEditEnd() }; }
+
     TakeJournal() = default;
     explicit TakeJournal (const juce::File& songFile);
 
-    /** The take now recording from `track` into `wav` (a file inside the song folder). */
-    void add (const juce::File& wav, te::EditItemID track);
+    /** The take now recording from `track` into `wav` (a file inside the song folder). The file may hold more than the
+        take: the count-in, or the edges of a punch. `keeps` is the part of the song it may replace. */
+    void add (const juce::File& wav, te::EditItemID track, te::TimeRange keeps = anywhere());
 
     /** The notes played so far into a cell (session.md "Recording into a cell"), in place of what it had of them. */
     void add (const juce::ValueTree& notes, te::EditItemID slot);
@@ -31,7 +34,7 @@ public:
     /** Deletes the journal. */
     void clear();
 
-    struct Take { juce::File file; te::EditItemID track; juce::ValueTree notes {}; };   // `track`: or a cell. A sound, or notes
+    struct Take { juce::File file; te::EditItemID track; juce::ValueTree notes {}; te::TimeRange keeps = anywhere(); };   // `track`: or a cell. A sound, or notes
 
     /** Every take the journal lists, but a sound only if its file is still there. */
     std::vector<Take> read() const;

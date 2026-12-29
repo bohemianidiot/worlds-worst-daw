@@ -11,6 +11,7 @@ const juce::Identifier lanesID ("WWDTAKES"), laneID ("TAKE"), nameID ("name"), i
                        fromID ("fromTake");   // on a clip the track plays: the lane it came from
 constexpr double joinSeconds = 0.01;         // DRAFT: the crossfade between two takes
 constexpr double nearSeconds = 0.002;
+constexpr double pickupLevel = -36.0;        // DRAFT: dBFS, what counts as playing in a count-in
 
 juce::UndoManager* um (te::Track& t) { return &t.edit.getUndoManager(); }
 
@@ -303,6 +304,46 @@ std::vector<juce::ValueTree> splitIntoPasses (te::Clip& clip, te::TimeRange loop
     return states;
 }
 
+void trimCountIn (te::Clip& clip, te::TimePosition start)
+{
+    const auto from = clip.getPosition().getStart();
+    if (from >= start)
+        return;
+    const auto early = start - te::TimeDuration::fromSeconds (earlySeconds);
+    if (auto* midi = dynamic_cast<te::MidiClip*> (&clip))
+    {
+        auto& list = midi->getSequence();
+        const auto& tempo = clip.edit.tempoSequence;
+        auto begins = start;
+        for (auto* note : list.getNotes())
+            if (const auto played = note->getEditTimeRange (*midi).getStart(); played < std::min (early, begins))
+                begins = std::max (from, tempo.toTime (te::BeatPosition::fromBeats (std::floor (tempo.toBeats (played).inBeats() + 1.0e-6))));   // on the beat before
+        const auto cut = te::BeatPosition() + (tempo.toBeats (begins) - tempo.toBeats (from));
+        auto* undo = &clip.edit.getUndoManager();
+        for (auto* note : list.getNotes())   // only just early ones: they count from the start
+            if (note->getStartBeat() < cut)
+                note->setStartAndLength (cut, std::max (te::BeatDuration::fromBeats (1.0 / 64.0), note->getEndBeat() - cut), undo);
+        std::set<int> held;   // a pedal, wheel or bend set before the cut is still so at it: the last of each stays
+        const auto controllers = list.getControllerEvents();   // a copy, in time order
+        for (int i = controllers.size(); --i >= 0;)
+            if (auto* one = controllers[i]; one->getBeatPosition() < cut)
+                held.insert (one->getType()).second ? one->setBeatPosition (cut, undo) : list.removeControllerEvent (*one, undo);
+        list.moveAllBeatPositions (te::BeatPosition() - cut, undo);
+        clip.setStart (begins, false, false);
+        return;
+    }
+    auto begins = start;
+    if (auto* audio = dynamic_cast<te::WaveAudioClip*> (&clip))
+        if (std::unique_ptr<juce::AudioFormatReader> reader (te::AudioFileUtils::createReaderFor (clip.edit.engine, audio->getCurrentSourceFile())); reader != nullptr)
+        {
+            const auto source = clip.getPosition().getStartOfSource();
+            const auto first = reader->searchForLevel (0, (juce::int64) ((early - source).inSeconds() * reader->sampleRate), juce::Decibels::decibelsToGain (pickupLevel), 1000.0, 1);
+            if (first >= 0)
+                begins = std::max (from, source + te::TimeDuration::fromSeconds ((double) first / reader->sampleRate - 0.05));   // with its attack
+        }
+    clip.setStart (begins, true, false);
+}
+
 std::vector<juce::ValueTree> passesInside (te::Clip& clip, te::TimeRange loop)
 {
     std::vector<juce::ValueTree> states;
@@ -333,11 +374,17 @@ std::vector<juce::ValueTree> passesInside (te::Clip& clip, te::TimeRange loop)
             add (take, range, clip.getPosition().getOffset());
             continue;
         }
-        // Each file is a loop long from where recording began, which may be partway round.
+        // Each file is a loop long from where recording began, which may be partway round, or in a count-in before it.
         const auto length = te::TimeDuration::fromSeconds (te::AudioFile (clip.edit.engine, te::SourceFileReference::findFileFromString (clip.edit, take[te::IDs::source].toString())).getLength());
-        const auto first = std::min (length, loop.getEnd() - range.getStart());
-        add (take, { range.getStart(), first }, {});
-        add (take, { loop.getStart(), std::min (length - first, range.getStart() - loop.getStart()) }, first);
+        const auto round = loop.getLength().inSeconds();
+        auto into = (range.getStart() - loop.getStart()).inSeconds() + (seen.size() - 1) * round;
+        if (into >= round)
+            into = std::fmod (into, round);
+        const auto countIn = te::TimeDuration::fromSeconds (std::max (0.0, -into));
+        const auto from = loop.getStart() + te::TimeDuration::fromSeconds (into);
+        const auto first = std::min (length, loop.getEnd() - from);
+        add (take, { from + countIn, first - countIn }, countIn);
+        add (take, { loop.getStart(), length - first }, first);
     }
     return states;
 }

@@ -7,7 +7,7 @@ namespace wwd
 {
 namespace
 {
-const juce::Identifier takeTag ("take"), fileAttr ("file"), trackAttr ("track");
+const juce::Identifier takeTag ("take"), fileAttr ("file"), trackAttr ("track"), fromAttr ("from"), toAttr ("to");
 }
 
 TakeJournal::TakeJournal (const juce::File& songFile) : journalFile (fileFor (songFile)), folder (songFile.getParentDirectory()) {}
@@ -25,7 +25,8 @@ std::vector<TakeJournal::Take> TakeJournal::read() const
             if (const auto track = te::EditItemID::fromString (e->getStringAttribute (trackAttr.toString())); auto* notes = e->getFirstChildElement())
                 takes.push_back ({ {}, track, juce::ValueTree::fromXml (*notes) });
             else if (const auto file = folder.getChildFile (e->getStringAttribute (fileAttr.toString())); file.existsAsFile())
-                takes.push_back ({ file, track });
+                takes.push_back ({ file, track, {}, { te::TimePosition::fromSeconds (e->getDoubleAttribute (fromAttr.toString())),
+                                                      te::TimePosition::fromSeconds (e->getDoubleAttribute (toAttr.toString(), te::Edit::getMaximumEditEnd().inSeconds())) } });
     return takes;
 }
 
@@ -38,16 +39,20 @@ void TakeJournal::write (const std::vector<Take>& takes) const
         if (take.notes.isValid())
             e->addChildElement (take.notes.createXml().release());
         else
+        {
             e->setAttribute (fileAttr.toString(), take.file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'));
+            e->setAttribute (fromAttr.toString(), take.keeps.getStart().inSeconds());
+            e->setAttribute (toAttr.toString(), take.keeps.getEnd().inSeconds());
+        }
         e->setAttribute (trackAttr.toString(), take.track.toString());
     }
     writeWhole (journalFile, xml.toString());
 }
 
-void TakeJournal::add (const juce::File& wav, te::EditItemID track)
+void TakeJournal::add (const juce::File& wav, te::EditItemID track, te::TimeRange keeps)
 {
     auto takes = read();
-    takes.push_back ({ wav, track });
+    takes.push_back ({ wav, track, {}, keeps });
     write (takes);
 }
 
@@ -196,7 +201,11 @@ int recoverTakes (te::Edit& edit, TakeJournal& journal)
             track = addAudioTrack (edit);
             track->setName ("Recovered");
         }
-        const te::ClipPosition position { { repaired->start, repaired->length } };
+        const auto recorded = te::TimeRange (repaired->start, repaired->length);
+        if (! recorded.overlaps (take.keeps))   // cut off before the punch, or in the count-in
+            continue;
+        const auto kept = recorded.getIntersectionWith (take.keeps);
+        const te::ClipPosition position { kept, kept.getStart() - recorded.getStart() };
         if (auto clip = te::insertWaveClip (*track, "Recovered " + take.file.getFileNameWithoutExtension(), take.file,
                                             position, te::DeleteExistingClips::no))
         {

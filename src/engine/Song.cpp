@@ -430,7 +430,7 @@ void Song::recordingAboutToStart (te::InputDeviceInstance& input, te::EditItemID
     if (wav == juce::File())   // MIDI takes aren't files yet
         return;
     landed.removeAllInstancesOf (target);
-    journal.add (wav, target);
+    journal.add (wav, target, recorder->keeps());
     autosave();   // so the tracks the take belongs to are on disk too
 }
 

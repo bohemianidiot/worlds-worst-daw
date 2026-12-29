@@ -34,7 +34,7 @@ Stephen and his friend use two computers and a shared folder, so a song file can
 - **Unused WAVs in `assets/` aren't offered back.** Takes you recorded over or deleted on purpose are also unused, so scanning for them would resurrect them on every open; only journalled takes come back.
 - **More than 100 MIDI messages while the app is stuck.** Notes played into a cell, and notes added by a loop's rounds, wait in Tracktion's queue of 100 until the app next looks (50 times a second). If the app stalls for a good part of a second while a bend or a wheel is moving, some can be lost. The queue's length is fixed inside Tracktion.
 - **MIDI takes on the timeline** are notes in memory until Stop, so a crash loses them. They're small; journalling them is a later step.
-- **Loop and punch recording** aren't designed yet (arrangement.md); the journal has nothing to say about them.
+- **The passes of a loop recording** aren't cut into takes after a crash: they come back as one long clip, which runs on past the loop. (A punch, and a take with a count-in, come back only in the part of the song they may replace: the journal says which.)
 - The recovered clip has the engine's input-latency compensation already applied (the engine trims it from the file), so it sits where the take would have.
 
 ## Implementation

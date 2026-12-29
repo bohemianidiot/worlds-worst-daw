@@ -6,13 +6,13 @@
 #include "Notes.h"
 #include "Session.h"
 #include "Song.h"
+#include "TakeJournal.h"
 
 namespace wwd
 {
 namespace
 {
 const juce::Identifier addingID ("wwdRecordAdds");
-constexpr double earlySeconds = 0.15;   // a note played this much before recording starts still counts, at its start
 constexpr double overlapSeconds = 0.01;
 constexpr auto punchLeadIn = te::TimeDuration::fromSeconds (1.0);   // DRAFT: how far before the range a punch from past it starts
 
@@ -150,7 +150,13 @@ void Recorder::start()
                     backToArrangement (*track);
                     break;
                 }
+    const auto joins = transport.isPlaying();
     transport.record (false);
+    if (transport.isRecording() && ! joins && ! punch)
+    {
+        recordCountIn();
+        setHearClipsUnder (addsAny);
+    }
     if (! transport.isRecording())
     {
         ended();
@@ -161,6 +167,42 @@ void Recorder::start()
     oneUndoStep = std::make_unique<te::Edit::UndoTransactionInhibitor> (edit);
     if (addsAny)
         startTimerHz (50);
+}
+
+te::TimeRange Recorder::keeps() const
+{
+    return punched.value_or (TakeJournal::anywhere().withStart (countedInTo.value_or (te::TimePosition())));
+}
+
+/** Tracktion records from the end of the count-in. So that a pickup played in it is kept, its recordings are swapped, as
+    the count-in begins, for ones that start now. */
+void Recorder::recordCountIn()
+{
+    auto* context = edit.getTransport().getCurrentPlaybackContext();
+    if (context == nullptr || edit.getNumCountInBeats() <= 0)
+        return;
+    const auto start = loop.has_value() ? loop->getStart() : edit.getTransport().getTimeWhenStarted();
+    const auto now = std::max (te::TimePosition(), edit.getTransport().getPosition());   // where the count-in starts
+    if ((start - now).inSeconds() < takes::earlySeconds)   // nothing before the song's start
+        return;
+    countedInTo = start;
+    for (auto* input : edit.getAllInputDevices())
+        for (const auto id : input->getTargets())
+        {
+            if (isAddingTo (id) || ! input->isRecording (id))
+                continue;
+            te::InputDeviceInstance::StopRecordingParameters params;
+            params.targetsToStop = { id };
+            params.unloopedTimeToEndRecording = context->getUnloopedPosition();
+            params.discardRecordings = true;
+            input->prepareToStopRecording ({ id });
+            [[maybe_unused]] const auto none = input->stopRecording (params);
+            auto [earlier, errors] = te::extract (input->prepareToRecord ({ { now, te::Edit::getMaximumEditEnd() }, { id } }));
+            if (errors.isEmpty())
+                input->startRecording (std::move (earlier));
+            else   // its file was opened a moment ago, so only a disk that has just gone gets here
+                edit.engine.getUIBehaviour().showWarningAlert (TRANS ("Recording"), errors[0]);
+        }
 }
 
 void Recorder::stop()
@@ -220,6 +262,7 @@ void Recorder::ended()
     adding.clear();
     loop.reset();
     punched.reset();
+    countedInTo.reset();
     before.clear();
     setHearClipsUnder (false);
     setSilencesUnder (false);
@@ -263,6 +306,11 @@ juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::Refere
             clip->removeFromParent();
             continue;
         }
+        if (countedInTo.has_value() && clip->getPosition().getEnd() <= *countedInTo)   // stopped in the count-in: nothing was recorded
+        {
+            clip->removeFromParent();
+            continue;
+        }
         if (punched.has_value() && ! keepInside (*clip, *punched))
         {
             clip->removeFromParent();
@@ -271,12 +319,26 @@ juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::Refere
         if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
             thinControllers (*midi);   // dense recorded bends and CCs, as automation passes are (midi-tools.md)
 
-        auto passes = loop.has_value() ? takes::passesInside (*clip, *loop) : std::vector { clip->state.createCopy() };
-        if (passes.empty())
-            passes = takes::splitIntoPasses (*clip, *loop);
+        auto passes = loop.has_value() ? takes::passesInside (*clip, *loop) : std::vector<juce::ValueTree>();
+        const auto inParts = ! passes.empty();   // stopped by Tracktion: cut each loop length from where recording began, so a time round may be in two
+        if (! inParts)
+        {
+            if (countedInTo.has_value())
+                takes::trimCountIn (*clip, *countedInTo);
+            passes = loop.has_value() ? takes::splitIntoPasses (*clip, *loop) : std::vector { clip->state.createCopy() };
+        }
         auto range = takes::pieceOf (passes.front()).range;
         for (const auto& state : passes)
             range = range.getUnionWith (takes::pieceOf (state).range);
+        // A pickup plays only where nothing did: it never replaces what comes before the take. It's all in the lane.
+        if (countedInTo.has_value() && range.getStart() < *countedInTo)
+        {
+            auto free = range.getStart();
+            for (const auto& state : before[id])
+                if (const auto there = takes::pieceOf (state).range; there.getStart() < *countedInTo)
+                    free = std::max (free, std::min (there.getEnd(), *countedInTo));
+            range = range.withStart (free);
+        }
 
         // What was there and no take holds, which this would replace.
         std::vector<juce::ValueTree> under;
@@ -292,6 +354,7 @@ juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::Refere
         {
             if (loop.has_value())   // cut at the loop's end
                 clip->setEnd (range.getEnd(), true);
+            clip->setStart (range.getStart(), true, false);
             overwriteUnder (*clip);
             result.add (clip);
             continue;
@@ -304,14 +367,19 @@ juce::Array<te::Clip*> Recorder::finished (te::EditItemID id, const juce::Refere
         std::vector<takes::Lane> lanes;
         for (const auto& state : passes)
             lanes.push_back (takes::keep (*track, state));
+        const auto whole = (loop.has_value() ? *loop : range).getLength().inSeconds();
         auto best = passes.size() - 1;
         for (size_t i = passes.size(); i-- > 0;)
-            if (takes::pieceOf (passes[i]).range.getLength().inSeconds() >= 0.9 * range.getLength().inSeconds())
+            if (takes::pieceOf (passes[i]).range.getLength().inSeconds() >= 0.9 * whole)
             {
                 best = i;
                 break;
             }
-        result.addArray (takes::use (*track, lanes[best], takes::pieceOf (passes[best]).range));
+        for (size_t i = 0; inParts && i < best; ++i)
+            takes::use (*track, lanes[i], takes::pieceOf (passes[i]).range);
+        result.addArray (takes::use (*track, lanes[best], takes::pieceOf (passes[best]).range.getIntersectionWith (range)));
+        if (best != 0 && countedInTo.has_value() && range.getStart() < *countedInTo)   // the pickup, from the pass it was played in
+            result.addArray (takes::use (*track, lanes.front(), range.withEnd (*countedInTo)));
         if (passes.size() > 1)
             takes::setShown (*track, true);
     }
@@ -445,7 +513,7 @@ void Recorder::timerCallback()
         {
             auto time = te::TimePosition::fromSeconds (m.getTimeStamp()) - latency;
             const auto early = (start - time).inSeconds();
-            if (track == nullptr || early > earlySeconds)   // in the count-in, or before the punch
+            if (track == nullptr || early > takes::earlySeconds)   // in the count-in, or before the punch
                 continue;
             time = std::max (time, start);
             if (isPunchOn() && ! m.isNoteOff() && time >= range.getEnd())

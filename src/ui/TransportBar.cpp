@@ -85,7 +85,7 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     numerator.onChange = denominator.onChange = [this] { applyTimeSignature(); };
     showSignature();
 
-    // Item ID = Edit::CountIn value + 1. Saved with the song.
+    // Item ID = Edit::CountIn value + 1. The app keeps it, for every song.
     countIn.addItem ("No count-in", (int) te::Edit::CountIn::none + 1);
     countIn.addItem ("Count-in 1 bar", (int) te::Edit::CountIn::oneBar + 1);
     countIn.addItem ("Count-in 2 bars", (int) te::Edit::CountIn::twoBar + 1);

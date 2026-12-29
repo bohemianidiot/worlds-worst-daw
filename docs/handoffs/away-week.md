@@ -186,7 +186,7 @@ Fix these before going on with section 6. Reproduce each first; if it turns out 
 **P1, costliest first** (one commit and test each):
 1. *(built 2026-12-29, to playtest)* Command palette crash (below).
 2. *(built 2026-12-29, to playtest)* *Punch over existing audio leaves a hole* (10-daily-driver.md).
-3. *Recording with Loop on, and pickups* (10-daily-driver.md).
+3. *(built 2026-12-29, to playtest)* *Recording with Loop on, and pickups* (10-daily-driver.md).
 
 **P2, small ones:**
 1. *The loop should take in what's selected* and *The loop range's ends can't be dragged* (10-daily-driver.md, "Arrangement, for its revisit").
@@ -249,6 +249,11 @@ A simplify session ([process/simplify.md](../process/simplify.md)), the reviewer
 Questions and DRAFT taste calls, newest last. Nobody waits for these.
 - **The Mac's crash report for Lava** (and the AirPods one): the newest `WorldsWorstDAW` files in `~/Library/Logs/DiagnosticReports`. *The AirPods one came; Lava's hasn't.*
 - **AirPods, on your Mac:** with this branch, pick them as output, then as input, and take them out of the case and put them back with Settings open. It shouldn't close, and an input that can't be used should say so and leave you on what worked. Nobody has tried it with a real pair.
+- **Recording (29 December).** The two faults you found are built; both need the Scarlett:
+  1. **Rec with Loop on that "played from 0":** was the count-in (the list in the transport) on? It's the only way I found to get that.
+  2. **A pickup** (what you play in the count-in) is now kept and heard. Loud enough to count is -36 dBFS: does a breath or a chair set it off?
+  3. **Punch from past the range** goes back one second (two beats at 120) before it. A bar instead?
+  4. **To try:** a quiet and a loud pickup before a loop; punch over a vocal while the song plays, from before, inside and after the marked stretch, with Loop on too.
 - **The look (session 3).** Open `prototypes/graphics-page/index.html`. Everything on it is a draft; these are the calls worth your eye:
   1. **The ten controls on *Adjust*.** Is one missing that you'd reach for, or one you never would?
   2. **Rounder or squarer?** Panels are 16 px in Porcelain (20 today), 18 in Lava (22 today), square in Graphite. Everything inside follows from that one number.
