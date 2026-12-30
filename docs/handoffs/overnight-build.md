@@ -63,5 +63,5 @@ Stephen's request, in his words' sense: save where we are, then build out the bi
 
 ## What's left
 - **Waits for Stephen:** CLAP (a dependency), sampled piano and strings (licences), the 14.0, 20.0 and 21 talks, Auto grid, Lava's and the glass floats' frame cost, merging to `main`.
-- **The next session, and every leftover:** [after-overnight.md](after-overnight.md).
-- **The playtest:** [overnight-playtest.md](overnight-playtest.md).
+- **The next session, and every leftover:** [after-away-week.md](after-away-week.md).
+- **The playtest:** [away-week-playtest.md](away-week-playtest.md), which replaced its own.

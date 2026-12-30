@@ -2,7 +2,7 @@
 
 Stephen hasn't playtested yet and wants the build to carry on first (decisions.md 2026-12-23 "Building goes on before the playtest"). One **conductor** chat starts each session below in turn and gives it a one-line prompt. Each session does its own section, then stops. They run **one at a time**, in this folder, on branch `overnight-build`, because most touch the same files.
 
-Background and leftovers: [after-overnight.md](after-overnight.md). What the overnight run built: [overnight-build.md](overnight-build.md).
+Background and leftovers: [after-away-week.md](after-away-week.md). What the overnight run built: [overnight-build.md](overnight-build.md).
 
 ## Status
 | # | Session | Model | State |
@@ -37,18 +37,18 @@ Each with the session that asks and what was done meanwhile.
 - Look inside anything you didn't make before deleting it; if it holds something Stephen didn't mention, leave it and write the question down. `build/` has loose scripts from the overnight run: leave them.
 - **CI takes about 23 minutes, and a new push cancels the run before it.** At your start, look at the last session's run on `overnight-build`: while it's going, commit but don't push, and when it ends fix anything it found first. At your end, push your last commit and finish without waiting: name the commit and say its CI is still running. The next session takes it from there, so no time is lost. The last session (G) waits for its own.
 - Stop at about 150k tokens: commit what works, write what's left in your section, say so.
-- **Finish by** setting your row's State above (built, or what's left), removing what you finished from after-overnight.md, adding what Stephen should try to [overnight-playtest.md](overnight-playtest.md), and committing. Your last message: what was built, calls made (DRAFT), what isn't verified, CI's result, net lines.
+- **Finish by** setting your row's State above (built, or what's left), removing what you finished from after-away-week.md, adding what Stephen should try to [away-week-playtest.md](away-week-playtest.md), which replaced its own, and committing. Your last message: what was built, calls made (DRAFT), what isn't verified, CI's result, net lines.
 
 ## A. Tests side by side, missing tests, guide and docs owed
 **Purpose:** every later session runs the tests many times, so make that quick first; then close the gaps the overnight run left. **Pillars:** 8. **Files:** `tests/`, `build.ps1`, `build.sh`, `CMakePresets.json`, `resources/help/`, `docs/`.
 1. `.\build.ps1 -Test` and `./build.sh --test` run the test app's parts at the same time through CTest (`--part=n/m` is in `tests/TestMain.cpp`), each with its own temporary folder, still ending in one PASS/FAIL line, and CI does the same. Prove that the parts together run exactly the tests that one whole run does. If a timing-sensitive test gets flaky, run fewer parts or keep that test apart; don't loosen it. build.md says how.
-2. *Missing tests* in after-overnight.md: a test for each, or a line saying why not. A real bug it turns up: fix it if small, else file it under B.
-3. *Guide lines owed* and *Docs owed* in after-overnight.md.
+2. *Missing tests* in after-away-week.md: a test for each, or a line saying why not. A real bug it turns up: fix it if small, else file it under B.
+3. *Guide lines owed* and *Docs owed* in after-away-week.md.
 **Backlog:** "Rendering tests fail now and then on CI" (10-daily-driver.md): note anything you learn. **Prior art:** none needed. **Spec:** build.md, help.md. **Done:** both lists empty, CI green on both. **Out of scope:** new features.
 
 ## B. The "may be wrong" list
 **Purpose:** ten suspected faults were never confirmed, some of which could lose a take or a sound. Settle each before Stephen meets it. **Pillars:** 8, 6.
-Take *May be wrong, not confirmed* in after-overnight.md one by one, those that could lose work first (undo and hosted devices, a jam turned off mid-take, presets losing modulation). For each: write a test that shows the fault, name its root cause, fix it; or show that it's fine and say how. Then read the code for *Check with real hardware* (a Scarlett unplugged mid-take, Capture on beat and frozen tracks) and test what can be tested without the interface; what's left stays on the playtest list.
+Take *May be wrong, not confirmed* in after-away-week.md one by one, those that could lose work first (undo and hosted devices, a jam turned off mid-take, presets losing modulation). For each: write a test that shows the fault, name its root cause, fix it; or show that it's fine and say how. Then read the code for *Check with real hardware* (a Scarlett unplugged mid-take, Capture on beat and frozen tracks) and test what can be tested without the interface; what's left stays on the playtest list.
 **Read:** recovery.md, takes.md, modulation.md, racks.md, session.md, the parts each item needs. **Prior art:** in the specs. **Spec:** DRAFT; fix the doc if it's stale. **Done:** every item fixed with a test, shown to be fine, or left with the reason. **Out of scope:** new features. Call out audio-thread changes in the commit.
 
 ## C. Settings as data
@@ -62,14 +62,14 @@ Take *May be wrong, not confirmed* in after-overnight.md one by one, those that 
 **Purpose:** Notes and Audio have the side panel for what you're doing; the other main panels scatter the same things over menus. **Pillars:** 1, 5, 4.
 **Read:** properties-portal.md (all; "Other windows" has first drafts), arrangement.md, beat.md, session.md, `src/ui/Portal`, `src/ui/PortalRows`, `src/ui/NotesPortal.cpp`, and how the Audio panel uses them; settings.md from C. **Backlog:** the portal items in 14-look.md and 10-daily-driver.md; "Every panel and side panel resizes by its edges".
 **Prior art:** in properties-portal.md; add Live's clip view, Bitwig's inspector and Cubase's info line for clips and tracks, only where it lacks them.
-**Steps:** first, a check that the app itself starts, at the end of `-Test`, `--test` and in CI (after-overnight.md says why; every session after you leans on it). Then a *Properties* section in each window's spec, then Arrangement, Beat and Session, a commit each. Several things selected show mixed values and change together. Options that move into the panel leave their old menu (properties-portal.md "Panel menu").
+**Steps:** first, a check that the app itself starts, at the end of `-Test`, `--test` and in CI (after-away-week.md says why; every session after you leans on it). Then a *Properties* section in each window's spec, then Arrangement, Beat and Session, a commit each. Several things selected show mixed values and change together. Options that move into the panel leave their old menu (properties-portal.md "Panel menu").
 4. **The Notes panel in the shipped workspaces** (Stephen, 2026-12-23: it isn't in them). Some list it as a tab behind Devices (`src/ui/Workspace.cpp`, docking.md "Shipped presets"), so find out why he doesn't see it: tabs saved before it was added, or hidden behind another tab. Then make it easy to find in every shipped workspace where notes are written, Session included, and give tabs opened earlier a way to get it without losing his layout changes.
 
 **Done:** each panel looked at in Graphite, Lava and Porcelain at 150%, in full size; every change is one undo step. **Out of scope:** Mixer and Devices (Devices waits for 14.0); new adjustments beyond the drafts.
 
 ## E. Racks, sources and takes you can select; a jam that survives a crash
 **Purpose:** rack, modulation-source and take commands work only by right-click, so they have no shortcut and aren't in the palette; and a jam lost to a crash breaks pillar 8. **Pillars:** 9, 8, 2.
-**Read:** racks.md, modulation.md, takes.md, session.md, recovery.md, actions.md, `src/ui/Selection.*`. **Backlog:** "Rack commands are mouse-only" (13-modulation.md); *Not named actions yet* (after-overnight.md); "knobs that take focus and typed values, and moving a device along the chain" and "A rename key" (10-daily-driver.md). From B: a jam turned off mid-take waits in memory until the take ends, so the journal should cover that wait too.
+**Read:** racks.md, modulation.md, takes.md, session.md, recovery.md, actions.md, `src/ui/Selection.*`. **Backlog:** "Rack commands are mouse-only" (13-modulation.md); *Not named actions yet* (after-away-week.md); "knobs that take focus and typed values, and moving a device along the chain" and "A rename key" (10-daily-driver.md). From B: a jam turned off mid-take waits in memory until the take ends, so the journal should cover that wait too.
 **Prior art:** how Live and Bitwig select racks, chains and modulators, and what Delete and Rename act on.
 **Steps:** (1) selection and the actions; (2) the jam's events journalled as takes are (`src/engine/TakeJournal`), brought back after a crash, tested by killing it mid-jam.
 **Done:** every command in those backlog items is a named action in the right focus, selection looks and behaves as elsewhere, the jam test passes. **Out of scope:** legato, follow actions, recording into cells.
@@ -120,7 +120,7 @@ Make one page in `prototypes/device-looks/` with two or three clearly different 
 
 ## G. Simplify, consistency sweep, docs check, playtest list
 **Purpose:** the overdue tidy-up, so Stephen playtests something coherent. **Pillars:** 8, 1.
-Follow [../process/simplify.md](../process/simplify.md) over M10 to M19 and this push: finish *Simplify* and *Never looked at on screen* in after-overnight.md, and tighten the two weak tests session A left (the devices' *More* controls, and `laneColour`). Run the reviewer's full pass (Opus) on this push's whole diff, `90f1442..HEAD`, and fix what it finds. Then make overnight-playtest.md one short list, most important first, and triage every milestone file.
-**Prior art:** none needed. **Spec:** all. **Done:** nothing left in after-overnight.md but what needs Stephen, his ears or hardware; CI green on both. **Out of scope:** rebuilds (propose them), new features.
+Follow [../process/simplify.md](../process/simplify.md) over M10 to M19 and this push: finish *Simplify* and *Never looked at on screen* in after-away-week.md, and tighten the two weak tests session A left (the devices' *More* controls, and `laneColour`). Run the reviewer's full pass (Opus) on this push's whole diff, `90f1442..HEAD`, and fix what it finds. Then make overnight-playtest.md one short list, most important first, and triage every milestone file.
+**Prior art:** none needed. **Spec:** all. **Done:** nothing left in after-away-week.md but what needs Stephen, his ears or hardware; CI green on both. **Out of scope:** rebuilds (propose them), new features.
 
 From the chat that no other file holds: checked, nothing else missing from the repo.
