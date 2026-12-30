@@ -75,13 +75,13 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 | Delay | picture | *Built.* **Repeats in time**: the first is dragged for time and Mix, the second for Feedback; Timing two-way; note list; ping-pong switch | picture, Mix |
 | Reverb | picture | *Built.* **The tail** over twenty seconds, stretched so a short one has room, with one handle halfway down it: across for decay, up for size; Space as a list; Hold switch | picture, Mix |
 | Chorus | dial | *Built.* **Depth**; type list; sweep beside it; Voices stepper | Depth, Mix |
-| Phaser | dial | **Depth**; the sweep beside it; Stages stepper | Depth, Mix |
+| Phaser | dial | *Built.* **Depth**; the sweep beside it; Stages stepper | Depth, Mix |
 | Tremolo | picture | *Built.* **The wave**, a handle for shape and depth; Timing two-way; Stereo and Mix dials | picture |
 | Saturator | dial | *Built.* **Drive**; its curve beside it; type list; Output fader | Drive, Mix |
-| Crusher | picture | **The wave in its steps**, dragged for rate and bits | picture, Mix |
-| Pitch | dial | **Semitones** as a large stepper; Fine from the middle; Window number | Semitones, Mix |
+| Crusher | picture | *Built.* **The wave in its steps**, dragged for rate and bits | picture, Mix |
+| Pitch | dial | *Built.* **Semitones** as a large stepper; Fine from the middle; Window number | Semitones, Mix |
 | Vocoder | picture | **The voice's bands**; Bands stepper; Formant from the middle | picture, Formant |
-| Utility | dial | **Gain** as a fader with a meter; Pan and Width from the middle; Mono and flips as switches | Gain |
+| Utility | dial | *Built.* **Gain** as a fader with a meter; Pan from the middle, Width from 0; flips as switches (no Mono switch: Width at 0% is mono) | Gain |
 | Sampler | picture | **The sound**, with start, end, loop and fades as handles; Tune stepper | picture, Level |
 | Synth | picture | *Built, but for the window.* **Envelope** with three handles, the oscillators as blocks (wave pictures, octave stepper) before it, filter after, Volume a fader with a meter; its own window with every control | picture, Cutoff |
 | Wavetable | picture | **The two tables**; a block each (table list, position on the picture, copies stepper); its own window | picture, Cutoff |

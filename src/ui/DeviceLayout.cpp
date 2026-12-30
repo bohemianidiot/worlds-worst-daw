@@ -3,6 +3,7 @@
 #include "engine/Instruments.h"
 #include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
+#include "engine/UtilityPlugin.h"
 #include "theme/ThemeText.h"
 
 namespace wwd
@@ -479,6 +480,29 @@ Arrangement arrange (ChorusPlugin& c)
                         { {}, 2, { { c.sync, {}, {}, 2 }, { c.speed, number }, { c.note }, { c.feedback, number }, { c.width, number }, { c.keepLows, number } } } } };
 }
 
+/** Depth first, its sweep beside it. */
+Arrangement arrange (PhaserPlugin& p)
+{
+    return { p.depth, { { {}, 2, { { p.stages }, { p.mix }, { p.centre, number }, { p.feedback, number } } },
+                        { {}, 2, { { p.sync, {}, {}, 2 }, { p.speed, number }, { p.note }, { p.width, number } } } } };
+}
+
+Arrangement arrange (CrusherPlugin& c)
+{
+    return { nullptr, { { {}, 2, { { c.sampleRate, number }, { c.bits, number }, { c.jitter }, { c.mix } } } }, nullptr, 4 };
+}
+
+/** The semitones are what you reach for: large, first. */
+Arrangement arrange (PitchPlugin& p)
+{
+    return { p.semitones, { { {}, 2, { { p.cents }, { p.mix }, { p.detune, number }, { p.feedback, number }, { p.window, number } } } } };
+}
+
+Arrangement arrange (UtilityPlugin& u)
+{
+    return { nullptr, { { {}, 2, { { u.pan }, { u.width } } }, { {}, 1, { { u.invertL }, { u.invertR } } } }, u.gain };
+}
+
 Arrangement arrange (FilterPlugin& f)
 {
     return { nullptr, { { {}, 2, { { f.mode, {}, {}, 2 }, { f.cutoff, number }, { f.resonance, number }, { f.drive }, { f.mix } } },
@@ -542,6 +566,6 @@ std::unique_ptr<DeviceLayout> DeviceLayout::forPlugin (te::Plugin& plugin, Devic
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin); eq != nullptr && face != nullptr)
         return std::make_unique<EqLayout> (*eq, *face);
-    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin> (plugin));
+    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, PhaserPlugin, CrusherPlugin, PitchPlugin, UtilityPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin> (plugin));
 }
 } // namespace wwd

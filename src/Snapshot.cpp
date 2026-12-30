@@ -245,7 +245,9 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
                                        std::pair ("device-kinds-effects", juce::StringArray ("wwdCompressor", "wwdSaturator", "wwdDelay")),
                                        std::pair ("device-kinds-moving", juce::StringArray ("wwdFilter", "wwdTremolo", "wwdSampler")),
                                        std::pair ("device-kinds-dynamics", juce::StringArray ("wwdLimiter", "wwdGate")),
-                                       std::pair ("device-kinds-space", juce::StringArray ("wwdReverb", "wwdChorus")) })
+                                       std::pair ("device-kinds-space", juce::StringArray ("wwdReverb", "wwdChorus")),
+                                       std::pair ("device-kinds-colour", juce::StringArray ("wwdPhaser", "wwdCrusher")),
+                                       std::pair ("device-kinds-tools", juce::StringArray ("wwdPitch", "utility")) })
     {
         group = "device-kinds";
         add ([this, editFirst, types]

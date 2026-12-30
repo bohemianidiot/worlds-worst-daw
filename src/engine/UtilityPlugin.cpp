@@ -58,5 +58,6 @@ void UtilityPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         left[i] = (mid + side) * leftGain.getNextValue();
         right[i] = (mid - side) * rightGain.getNextValue();
     }
+    levelOut.write (left, right, fc.bufferNumSamples);
 }
 } // namespace wwd

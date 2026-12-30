@@ -647,7 +647,7 @@ private:
         return parametersState (limiter) + (showing ? (double) next + 1.0 : 0.0);
     }
 
-    Drag dragFor (juce::Point<float>) override { return { { limiter.release.get(), {}, {} }, handles.front().up }; }
+    Drag dragFor (juce::Point<float>) override { return { {}, handles.front().up }; }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
@@ -910,11 +910,12 @@ std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
         constexpr float longest = 20.0f;
         const auto pre = [=] { return baseValue (*reverb->preDelay) / 1000.0f; };
         const auto tall = [] (float size) { return 0.5f + 0.5f * (size - 20.0f) / 180.0f; };
-        // The handle is halfway down the tail.
+        // The handle is halfway down the tail; with Hold on there's no way down, so it sits on the level line.
+        const auto along = [=] { return value (reverb->hold) >= 0.5f ? 1.0f : 0.5f; };
         const DeviceFace::Axis length { reverb->decay.get(), [=] (float s) { return std::sqrt ((pre() + s / 2.0f) / longest); },
                                         [=] (float place) { return 2.0f * (longest * juce::square (std::max (0.0f, place)) - pre()); } };
-        const DeviceFace::Axis room { reverb->size.get(), [=] (float size) { return tall (size) / 2.0f; },
-                                      [] (float place) { return 20.0f + 360.0f * (2.0f * place - 0.5f); } };
+        const DeviceFace::Axis room { reverb->size.get(), [=] (float size) { return tall (size) * along(); },
+                                      [=] (float place) { return 20.0f + 360.0f * (place / along() - 0.5f); } };
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
         {
             const auto after = x * x * longest - value (reverb->preDelay) / 1000.0f;
