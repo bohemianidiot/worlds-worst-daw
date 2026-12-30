@@ -136,7 +136,8 @@ This panel shows what's on the selected track, in the order the sound passes thr
 - The Compressor's picture is the sound over the last few seconds: the bright part is what it takes away. Drag the line across it for Threshold.
 - The Limiter's picture shows what it takes off the peaks: drag the line for Ceiling; the fader beside it is Boost. The Gate's shows the sound coming in and what it shuts out: drag the Threshold line, or the fainter Range line. On the Reverb's, drag the dot sideways for how long the tail rings and up for how big the space is. Utility's Gain is a fader beside a meter of what comes out; on Pitch, the wide number between - and + is the semitones.
 - On the Delay's picture, drag the first repeat sideways for the time and up for how loud, and the second repeat for how long they go on. The Filter, Tremolo and Synth have dots to drag too.
-- Chord shows a small keyboard with the notes it plays; the key you press has a ring. Click other keys to build a chord of your own.
+- Chord shows a small keyboard with the notes it plays; the key you press has a ring. Click other keys to build a chord of your own. Scale shows its notes the same way: click a key to make it the home note.
+- The Arpeggiator's picture is the pattern it plays from three held keys: drag across for how long each note is held and up for more octaves. Note echo's is the repeats: drag up or down to move each one's pitch, and sideways for how fast they fade.
 - Pull the Devices panel tall and the pictures move above the knobs.
 - Click a group's name on a device, like More, to fold or unfold its knobs. More holds the deeper controls, and each does nothing until you turn it.
 - Presets, beside a device's name, sets all its knobs at once to a ready-made sound. "Save as preset..." there keeps your own. To save a whole track's devices, right-click the track and choose "Save devices as preset...".

@@ -434,6 +434,24 @@ private:
             expectGreaterThan (delay.note->getCurrentValue(), before, "in the song's time it takes the nearest note");
         }
 
+        beginTest ("The Arpeggiator's order, which its picture and its notes share; Scale: a click on a key makes it the home note");
+        const auto order = [] (int style) { juce::String all; for (int i = 0; i < 6; ++i) all << wwd::ArpPlugin::placeOf (style, i, 4); return all; };
+        expectEquals (order (wwd::ArpPlugin::up), juce::String ("012301"));
+        expectEquals (order (wwd::ArpPlugin::down), juce::String ("321032"));
+        expectEquals (order (wwd::ArpPlugin::upDown), juce::String ("012321"));
+        expectEquals (wwd::ArpPlugin::placeOf (wwd::ArpPlugin::upDown, 5, 1), 0, "one note");
+        {
+            auto scalePlugin = create (wwd::ScalePlugin::xmlTypeName);
+            auto& scale = dynamic_cast<wwd::ScalePlugin&> (*scalePlugin);
+            auto keys = wwd::DeviceFace::forPlugin (scale);
+            keys->setSize (320, 100);
+            edit.getUndoManager().beginNewTransaction();
+            click (*keys, { 320.0f * 8.5f / 15.0f, 86.0f });   // the second octave's D
+            expectEquals (juce::roundToInt (scale.root->getCurrentValue()), 2);
+            wwd::undo (edit);
+            expectEquals (juce::roundToInt (scale.root->getCurrentValue()), 0);
+        }
+
         beginTest ("Chord: a click on a key adds it or takes it out, one undo step");
         auto& chord = dynamic_cast<wwd::ChordPlugin&> (*chordPlugin);   // Major: 0, 4, 7
         auto face = wwd::DeviceFace::forPlugin (chord);

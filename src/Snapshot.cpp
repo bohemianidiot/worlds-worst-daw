@@ -247,9 +247,11 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
                                        std::pair ("device-kinds-dynamics", juce::StringArray ("wwdLimiter", "wwdGate")),
                                        std::pair ("device-kinds-space", juce::StringArray ("wwdReverb", "wwdChorus")),
                                        std::pair ("device-kinds-colour", juce::StringArray ("wwdPhaser", "wwdCrusher")),
-                                       std::pair ("device-kinds-tools", juce::StringArray ("wwdPitch", "utility")) })
+                                       std::pair ("device-kinds-tools", juce::StringArray ("wwdPitch", "utility")),
+                                       std::pair ("device-kinds-notes", juce::StringArray ("wwdArp", "wwdNoteEcho")),
+                                       std::pair ("device-kinds-keys", juce::StringArray ("wwdScale", "wwdRandomiser")) })
     {
-        group = "device-kinds";
+        group = name;
         add ([this, editFirst, types]
         {
             editFirst (false);
@@ -262,7 +264,8 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
             for (const auto& type : types)
             {
                 auto plugin = insert (type);
-                for (const auto& [id, value] : { std::pair ("threshold", -30.0f), std::pair ("follow", 45.0f), std::pair ("shape", 40.0f) })
+                for (const auto& [id, value] : { std::pair ("threshold", -30.0f), std::pair ("follow", 45.0f), std::pair ("shape", 40.0f),
+                                                 std::pair ("octaves", 2.0f), std::pair ("swing", 40.0f), std::pair ("accent", 60.0f), std::pair ("pitch", 5.0f), std::pair ("root", 2.0f) })
                     if (auto param = plugin->getAutomatableParameterByID (id))
                         wwd::setValue (*param, value);
             }

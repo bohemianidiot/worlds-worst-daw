@@ -70,18 +70,26 @@ public:
     juce::String getPluginType() override { return xmlTypeName; }
 
     te::AutomatableParameter::Ptr style, step, gate, octaves, swing, hold, accent, chance;
+    enum Style { up, down, upDown, asPlayed, anyOrder, together };
+
+    // What it plays, for its picture too.
+    /** Which of `total` notes, low to high, a style that goes in order plays at step `index` of its pattern. */
+    static int placeOf (int style, int index, int total);
+    /** How loud a step is (0..1), and how late, as a part of a step. */
+    float levelAt (juce::int64 step) const;
+    double lateAt (juce::int64 step) const;
 
 private:
     struct Key { int note = 0; float velocity = 0.0f; };
     std::array<Key, 32> keys;   // in the order they were played
-    int numKeys = 0, down = 0, index = 0, channel = 1;
+    int numKeys = 0, numDown = 0, index = 0, channel = 1;
     double clock = 0.0;
     bool waitingForFirst = false;
 
     void keyDown (int, int, int, float) override;
     void keyUp (int, int, int) override;
     void run (int) override;
-    void forget() override { numKeys = down = index = 0; waitingForFirst = false; }
+    void forget() override { numKeys = numDown = index = 0; waitingForFirst = false; }
     void fire (int sample, juce::int64 stepNumber, double samplesPerStep);
 };
 

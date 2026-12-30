@@ -204,14 +204,14 @@ ArpPlugin::ArpPlugin (te::PluginCreationInfo info) : MidiEffectPlugin (info)
 void ArpPlugin::keyDown (int sample, int ch, int note, float velocity)
 {
     juce::ignoreUnused (sample);
-    if (down == 0)   // a new phrase: Hold's old keys go
+    if (numDown == 0)   // a new phrase: Hold's old keys go
     {
         waitingForFirst = numKeys == 0;
         numKeys = 0;
         if (waitingForFirst)
             index = 0;
     }
-    ++down;
+    ++numDown;
     channel = ch;
     if (numKeys < (int) keys.size())
         keys[(size_t) numKeys++] = { note, velocity };
@@ -219,7 +219,7 @@ void ArpPlugin::keyDown (int sample, int ch, int note, float velocity)
 
 void ArpPlugin::keyUp (int sample, int ch, int note)
 {
-    down = std::max (0, down - 1);
+    numDown = std::max (0, numDown - 1);
     if (on (hold))
         return;
     for (int i = 0; i < numKeys; ++i)
@@ -233,18 +233,32 @@ void ArpPlugin::keyUp (int sample, int ch, int note)
     passEnd (sample, ch, note);
 }
 
+int ArpPlugin::placeOf (int style, int index, int total)
+{
+    if (style == upDown && total > 1)
+    {
+        const auto at = index % (2 * total - 2);
+        return at < total ? at : 2 * total - 2 - at;
+    }
+    const auto at = index % total;
+    return style == down ? total - 1 - at : at;
+}
+
+float ArpPlugin::levelAt (juce::int64 number) const { return number % 4 == 0 ? 1.0f : 1.0f - 0.6f * share (accent); }
+double ArpPlugin::lateAt (juce::int64 number) const { return number & 1 ? share (swing) * 0.66 : 0.0; }
+
 void ArpPlugin::fire (int sample, juce::int64 number, double samplesPerStep)
 {
     if (random.nextFloat() > share (chance))
         return;
     const auto length = std::max (1, (int) (samplesPerStep * share (gate)));
-    const auto level = number % 4 == 0 ? 1.0f : 1.0f - 0.6f * share (accent);
+    const auto level = levelAt (number);
     const auto which = stepOf (style), range = stepOf (octaves);
 
     std::array<Key, 32> order = keys;
-    if (which != 3)   // by pitch, unless as played
+    if (which != asPlayed)   // else by pitch
         std::sort (order.begin(), order.begin() + numKeys, [] (auto& a, auto& b) { return a.note < b.note; });
-    if (which == 5)
+    if (which == together)
     {
         const auto octave = index++ % range;
         for (int i = 0; i < numKeys; ++i)
@@ -253,16 +267,7 @@ void ArpPlugin::fire (int sample, juce::int64 number, double samplesPerStep)
     }
 
     const auto total = numKeys * range;
-    int at = index % total;
-    if (which == 1)
-        at = total - 1 - at;
-    else if (which == 2 && total > 1)
-    {
-        at = index % (2 * total - 2);
-        at = at < total ? at : 2 * total - 2 - at;
-    }
-    else if (which == 4)
-        at = random.nextInt (total);
+    const auto at = which == anyOrder ? random.nextInt (total) : placeOf (which, index, total);
     ++index;
     const auto& key = order[(size_t) (at % numKeys)];
     play (sample, channel, key.note + 12 * (at / numKeys), key.velocity * level, key.note, length);
@@ -270,7 +275,7 @@ void ArpPlugin::fire (int sample, juce::int64 number, double samplesPerStep)
 
 void ArpPlugin::run (int samples)
 {
-    if (down == 0 && ! on (hold))
+    if (numDown == 0 && ! on (hold))
         numKeys = 0;
     const auto beats = rhythm::at (step->getCurrentValue()).beats;
     const auto perSample = bpm / 60.0 / rate;
@@ -289,8 +294,7 @@ void ArpPlugin::run (int samples)
 
     // Steps whose start falls in this block. A phrase begun just after a step (played by hand) starts at once.
     const auto end = clock + samples * perSample;
-    const auto late = share (swing) * 0.66 * beats;
-    const auto startOf = [&] (juce::int64 n) { return (double) n * beats + (n & 1 ? late : 0.0); };
+    const auto startOf = [&] (juce::int64 n) { return ((double) n + lateAt (n)) * beats; };
     auto n = (juce::int64) std::floor (clock / beats);
     if (waitingForFirst && startOf (n) < clock && clock - startOf (n) < beats * 0.35)
         fire (0, n, samplesPerStep);

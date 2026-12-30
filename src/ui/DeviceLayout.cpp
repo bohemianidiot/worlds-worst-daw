@@ -547,6 +547,28 @@ Arrangement arrange (ChordPlugin& c)
                         { "Your own", 2, { { c.added[0] }, { c.added[1] }, { c.added[2] }, { c.added[3] } } } }, nullptr, 4 };
 }
 
+Arrangement arrange (ScalePlugin& s)
+{
+    return { nullptr, { { {}, 2, { { s.root }, { s.transpose }, { s.scale, {}, {}, 2 }, { s.others, {}, {}, 2 } } } }, nullptr, 4 };
+}
+
+Arrangement arrange (ArpPlugin& a)
+{
+    return { nullptr, { { {}, 2, { { a.style, {}, {}, 2 }, { a.step }, { a.octaves }, { a.gate, number }, { a.hold } } },
+                        { {}, 1, { { a.swing, number }, { a.accent, number }, { a.chance, number } } } }, nullptr, 4 };
+}
+
+/** Chance first: how often a note plays at all. */
+Arrangement arrange (RandomiserPlugin& r)
+{
+    return { r.chance, { { {}, 2, { { r.velocity }, { r.late } } }, { {}, 1, { { r.pitchChance, number }, { r.pitchRange }, { r.pitchStep } } } } };
+}
+
+Arrangement arrange (NoteEchoPlugin& e)
+{
+    return { nullptr, { { {}, 2, { { e.sync }, { e.note }, { e.time, number }, { e.repeats }, { e.pitch }, { e.fade, number }, { e.gate, number } } } } };
+}
+
 /** The table of the device, if it's one of these. */
 template <typename... Types>
 Arrangement arrangementOf (te::Plugin& plugin)
@@ -566,6 +588,6 @@ std::unique_ptr<DeviceLayout> DeviceLayout::forPlugin (te::Plugin& plugin, Devic
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin); eq != nullptr && face != nullptr)
         return std::make_unique<EqLayout> (*eq, *face);
-    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, PhaserPlugin, CrusherPlugin, PitchPlugin, UtilityPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin> (plugin));
+    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, PhaserPlugin, CrusherPlugin, PitchPlugin, UtilityPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin, ScalePlugin, ArpPlugin, RandomiserPlugin, NoteEchoPlugin> (plugin));
 }
 } // namespace wwd

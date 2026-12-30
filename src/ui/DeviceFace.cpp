@@ -6,6 +6,7 @@
 #include "engine/Devices.h"
 #include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
+#include "engine/Notes.h"
 #include "engine/Sampler.h"
 #include "theme/ThemeText.h"
 #include "theme/Elements.h"
@@ -405,26 +406,28 @@ private:
     }
 };
 
-/** The keys from the one you play up, with those the Chord adds lit; the one you play has a ring. A click on another adds
-    it or takes it out, which makes the chord your own. */
-class ChordFace final : public DeviceFace
+/** Piano keys from a C to a C, some of them lit and some with a ring. A click on one is the device's to use. */
+class KeyboardFace : public DeviceFace
 {
-public:
-    explicit ChordFace (ChordPlugin& p) : chord (p) {}
+protected:
+    /** In semitones from a C. */
+    virtual juce::Range<int> shown() const { return { 0, 25 }; }
+    virtual bool isLit (int step) const = 0;
+    virtual bool hasRing (int step) const = 0;
+    virtual bool takesClick (int /*step*/) const { return true; }
+    virtual void click (int step) = 0;
+    /** The key under the mouse, if a click there does something. */
+    std::optional<int> keyAt (juce::Point<float> p) const
+    {
+        for (const auto black : { true, false })
+            for (int step = shown().getStart(); step < shown().getEnd(); ++step)
+                if (isBlack (step) == black && keyArea (step).contains (p))
+                    return takesClick (step) ? std::optional (step) : std::nullopt;
+        return std::nullopt;
+    }
 
 private:
-    ChordPlugin& chord;
-
-    double state() override { return parametersState (chord); }
-
     static bool isBlack (int step) { return juce::MidiMessage::isMidiNoteBlack (60 + step); }
-    /** From a C to a C: two octaves, or as many as hold the notes there are. */
-    juce::Range<int> shown() const
-    {
-        const auto notes = chord.notes();
-        const auto lowest = notes.steps[0], highest = notes.steps[notes.count - 1];
-        return { -12 * ((11 - std::min (0, lowest)) / 12), 12 * std::max (2, (highest + 11) / 12) + 1 };
-    }
     juce::Rectangle<float> keyArea (int step) const
     {
         const auto a = screenArea();
@@ -435,20 +438,10 @@ private:
         return isBlack (step) ? juce::Rectangle<float> (x - width * 0.3f, a.getY(), width * 0.6f, a.getHeight() * 0.6f)
                               : juce::Rectangle<float> (x, a.getY(), width - (float) themeOf (*this).line, a.getHeight());
     }
-    std::optional<int> keyAt (juce::Point<float> p) const
-    {
-        for (const auto black : { true, false })
-            for (int step = shown().getStart(); step < shown().getEnd(); ++step)
-                if (isBlack (step) == black && keyArea (step).contains (p))
-                    return step;
-        return std::nullopt;
-    }
 
     void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
-        const auto notes = chord.notes();
-        const auto lit = [&] (int step) { return std::find (notes.steps.begin(), notes.steps.begin() + notes.count, step) != notes.steps.begin() + notes.count; };
         const auto range = shown();
         for (const auto black : { false, true })
         {
@@ -459,47 +452,85 @@ private:
             for (int step = range.getStart(); step < range.getEnd(); ++step)
                 if (isBlack (step) == black)
                 {
-                    g.setColour (lit (step) ? ink : black ? faint.withMultipliedAlpha (0.5f) : faint);
-                    if (step != 0)
+                    g.setColour (isLit (step) ? ink : black ? faint.withMultipliedAlpha (0.5f) : faint);
+                    if (hasRing (step))
+                        paintRinged (g, step, ink);
+                    else
                         g.fillRect (keyArea (step));
                 }
         }
-        // The one you play: a ring, cut out of the key while it's lit.
-        const auto played = keyArea (0);
-        const auto d = (float) t.space.s;
-        const auto ring = juce::Rectangle<float> (d, d).withCentre ({ played.getCentreX(), played.getBottom() - d });
+    }
+
+    /** Its ring is cut out of the key while that's lit. */
+    void paintRinged (juce::Graphics& g, int step, juce::Colour ink) const
+    {
+        const auto& t = themeOf (*this);
+        const auto area = keyArea (step);
+        const auto d = std::min ((float) t.space.s, area.getWidth() - 2.0f * (float) t.line);
+        const auto ring = juce::Rectangle<float> (d, d).withCentre ({ area.getCentreX(), area.getBottom() - (float) t.space.s });
         juce::Path key;
         key.setUsingNonZeroWinding (false);
-        key.addRectangle (played);
+        key.addRectangle (area);
         key.addEllipse (ring);
         key.addEllipse (ring.reduced ((float) t.line * 1.5f));
-        g.excludeClipRegion (keyArea (1).expanded ((float) t.line).toNearestInt());
-        g.setColour (lit (0) ? ink : faint);
         g.fillPath (key);
-        if (! lit (0))
+        if (! isLit (step))
         {
             g.setColour (ink);
             g.drawEllipse (ring, (float) t.line * 1.5f);
         }
     }
 
-    juce::String getTooltip() override
-    {
-        const auto key = keyAt (getMouseXYRelative().toFloat());
-        return key.value_or (0) == 0 ? "The key you play has a ring. Click another to add it to the chord or take it out." : "Click to add this note to the chord, or take it out.";
-    }
-
     void mouseMove (const juce::MouseEvent& e) override
     {
-        setMouseCursor (keyAt (e.position).value_or (0) != 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        setMouseCursor (keyAt (e.position).has_value() ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        const auto key = keyAt (e.position).value_or (0);
-        if (e.mods.isPopupMenu() || key == 0)
-            return DeviceFace::mouseDown (e);
+        if (const auto key = keyAt (e.position); key.has_value() && ! e.mods.isPopupMenu())
+            click (*key);
+        else
+            DeviceFace::mouseDown (e);
+    }
+};
 
+/** The keys from the one you play up, with those the Chord adds lit; the one you play has a ring. A click on another adds
+    it or takes it out, which makes the chord your own. */
+class ChordFace final : public KeyboardFace
+{
+public:
+    explicit ChordFace (ChordPlugin& p) : chord (p) {}
+
+private:
+    ChordPlugin& chord;
+
+    double state() override { return parametersState (chord); }
+
+    /** Two octaves, or as many as hold the notes there are. */
+    juce::Range<int> shown() const override
+    {
+        const auto notes = chord.notes();
+        const auto lowest = notes.steps[0], highest = notes.steps[notes.count - 1];
+        return { -12 * ((11 - std::min (0, lowest)) / 12), 12 * std::max (2, (highest + 11) / 12) + 1 };
+    }
+    bool isLit (int step) const override
+    {
+        const auto notes = chord.notes();
+        const auto end = notes.steps.begin() + notes.count;
+        return std::find (notes.steps.begin(), end, step) != end;
+    }
+    bool hasRing (int step) const override { return step == 0; }
+    bool takesClick (int step) const override { return step != 0; }
+
+    juce::String getTooltip() override
+    {
+        return keyAt (getMouseXYRelative().toFloat()).has_value() ? "Click to add this note to the chord, or take it out."
+                                                                 : "The key you play has a ring. Click another to add it to the chord or take it out.";
+    }
+
+    void click (int key) override
+    {
         // What's lit becomes the chord, with no Inversion left to move what's clicked: only the key you play comes back
         // down if it had been moved up.
         const auto heard = chord.notes();
@@ -540,6 +571,116 @@ private:
             put (chord.added[i], own[i]);
         put (chord.chord, 0);
         put (chord.inversion, 0);
+    }
+};
+
+/** The scale's notes lit over two octaves, with a ring on its home note. A click on a key makes that the home note. */
+class ScaleFace final : public KeyboardFace
+{
+public:
+    explicit ScaleFace (ScalePlugin& p) : scale (p) {}
+
+private:
+    ScalePlugin& scale;
+
+    int root() const { return juce::roundToInt (scale.root->getCurrentValue()); }
+    double state() override { return parametersState (scale); }
+    bool isLit (int step) const override { return inScale (60 + step, root(), juce::roundToInt (scale.scale->getCurrentValue())); }
+    bool hasRing (int step) const override { return step % 12 == root(); }
+    juce::String getTooltip() override { return "The notes of the scale; its home note has a ring. Click a key to make it the home note."; }
+    void click (int key) override
+    {
+        ParameterGesture turn (*scale.root);
+        turn.begin();
+        turn.set (scale.root->valueRange.convertTo0to1 ((float) (key % 12)));
+        turn.end();
+    }
+};
+
+/** Sixteen steps of the Arpeggiator as it plays three held keys: how high, how long, how late and how loud each is; paler
+    all over the less often a step plays. Drag across for Gate, up for Octaves. */
+class ArpFace final : public DeviceFace
+{
+public:
+    explicit ArpFace (ArpPlugin& p) : arp (p) {}
+
+private:
+    static constexpr int steps = 16, keys = 3;
+    ArpPlugin& arp;
+
+    double state() override { return parametersState (arp); }
+    Drag dragFor (juce::Point<float>) override { return { { arp.gate.get(), {}, {} }, { arp.octaves.get(), {}, {} } }; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto style = juce::roundToInt (arp.style->getCurrentValue()), octaves = juce::roundToInt (arp.octaves->getCurrentValue());
+        const auto total = keys * octaves;
+        const auto wide = a.getWidth() / (float) steps, high = a.getHeight() / (float) std::max (2 * keys, total);
+        const auto lowest = a.getCentreY() + high * (float) total / 2.0f;
+        if (t.parts.screenGuides)
+        {
+            g.setColour (faint);
+            for (int beat = 1; beat < steps / 4; ++beat)
+                g.fillRect (a.getX() + wide * (float) (4 * beat), a.getY(), (float) t.line, a.getHeight());
+        }
+        const auto often = 0.3f + 0.7f * arp.chance->getCurrentValue() / 100.0f;
+        juce::Random any (3);   // the same picture every time
+        for (int step = 0; step < steps; ++step)
+        {
+            const auto x = a.getX() + wide * (float) (step + arp.lateAt (step));
+            const auto length = std::max ((float) t.line, wide * arp.gate->getCurrentValue() / 100.0f - (float) t.line);
+            g.setColour (ink.withMultipliedAlpha (often * arp.levelAt (step)));
+            const auto bar = [&] (int place)
+            {
+                g.fillRect (juce::Rectangle<float> (x, lowest - high * (float) (place + 1), length, high - (float) t.line).getIntersection (a));
+            };
+            if (style == ArpPlugin::together)
+                for (int key = 0; key < keys; ++key)
+                    bar (keys * (step % octaves) + key);
+            else
+                bar (style == ArpPlugin::anyOrder ? any.nextInt (total) : ArpPlugin::placeOf (style, step, total));
+        }
+    }
+};
+
+/** The note, then its repeats side by side: each as high as it's moved, as tall as it's loud and as long as Gate holds it.
+    Drag up for Pitch, across for Fade. */
+class NoteEchoFace final : public DeviceFace
+{
+public:
+    explicit NoteEchoFace (NoteEchoPlugin& p) : echo (p) {}
+
+private:
+    NoteEchoPlugin& echo;
+
+    double state() override { return parametersState (echo); }
+    Drag dragFor (juce::Point<float>) override { return { { echo.fade.get(), {}, {} }, { echo.pitch.get(), {}, {} } }; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto repeats = juce::roundToInt (echo.repeats->getCurrentValue());
+        const auto pitch = echo.pitch->getCurrentValue();
+        const auto tallest = a.getHeight() * 0.3f, wide = a.getWidth() / (float) (repeats + 1);
+        const auto last = pitch * (float) repeats;
+        const auto perStep = (a.getHeight() - tallest) / std::max (24.0f, std::abs (last));   // two octaves, or as far as they go
+        const auto played = a.getCentreY() + perStep * last / 2.0f;
+        if (t.parts.screenGuides)
+        {
+            g.setColour (faint);
+            g.fillRect (a.getX(), played, a.getWidth(), (float) t.line);
+        }
+        auto level = 1.0f;
+        for (int i = 0; i <= repeats; ++i)
+        {
+            const auto length = (wide - (float) t.line) * echo.gate->getCurrentValue() / 100.0f;
+            const auto tall = tallest * level;
+            g.setColour (ink.withMultipliedAlpha (0.4f + 0.6f * level));
+            if (tall > 0.0f)
+                g.fillRect (a.getX() + wide * (float) i, played - perStep * pitch * (float) i - tall / 2.0f, length, tall);
+            level *= 1.0f - echo.fade->getCurrentValue() / 100.0f;
+        }
     }
 };
 
@@ -970,6 +1111,12 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<DelayFace> (*delay);
     if (auto* chord = dynamic_cast<ChordPlugin*> (&plugin))
         return std::make_unique<ChordFace> (*chord);
+    if (auto* scale = dynamic_cast<ScalePlugin*> (&plugin))
+        return std::make_unique<ScaleFace> (*scale);
+    if (auto* arp = dynamic_cast<ArpPlugin*> (&plugin))
+        return std::make_unique<ArpFace> (*arp);
+    if (auto* echo = dynamic_cast<NoteEchoPlugin*> (&plugin))
+        return std::make_unique<NoteEchoFace> (*echo);
     return plotFor (plugin);
 }
 

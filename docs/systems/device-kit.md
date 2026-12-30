@@ -86,11 +86,11 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 | Synth | picture | *Built, but for the window.* **Envelope** with three handles, the oscillators as blocks (wave pictures, octave stepper) before it, filter after, Volume a fader with a meter; its own window with every control | picture, Cutoff |
 | Wavetable | picture | **The two tables**; a block each (table list, position on the picture, copies stepper); its own window | picture, Cutoff |
 | Keys | dial | **Tone**; Type as a row of pictures of the instruments; Pedal and Tremolo behind it | Type, Tone |
-| Arpeggiator | picture | **The pattern as steps**, as it will play; Mode list; Octaves stepper; Step list | picture |
+| Arpeggiator | picture | *Built.* **The pattern as steps**, sixteen of them as it plays three held keys, with their length, lateness and loudness (paler all over the less often a step plays; Random is one example); dragged for Gate and Octaves; Style list; Octaves stepper; Step list | picture |
 | Chord | picture | *Built.* **A small keyboard** with the notes it plays lit and a ring on the key you play; a click adds a note or takes it out, which makes what is lit a chord of your own, with Inversion back at 0; Shape list; Inversion stepper | picture |
-| Scale | picture | **A small keyboard** with the scale's notes lit; Root and Scale lists | picture |
-| Randomiser | dial | **Chance**; the rest as amounts | Chance |
-| Note echo | picture | **The repeats**, rising or falling with their pitch and loudness | picture |
+| Scale | picture | *Built.* **A small keyboard** (the Chord's, `KeyboardFace`) with the scale's notes lit and a ring on its home note; a click on a key makes it the home note; Key and Scale lists; Transpose stepper | picture |
+| Randomiser | dial | *Built.* **Chance**; Velocity and Late as dials; the three for pitch together, its range and step as steppers | Chance |
+| Note echo | picture | *Built.* **The repeats** side by side, as many as there are: as high as they're moved, as tall as they're loud, as long as Gate holds them; dragged for Pitch and Fade | picture |
 
 **Left open** (14-look.md 14.0): whether every device keeps to the theme's one accent (drawn so), and what else than the two synths opens a window.
 
@@ -112,5 +112,5 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 Plugins' own faces. Dragging a source onto a handle. The smaller cards and A/B (above). Your own choice of essentials.
 
 ## Tests
-`tests/DeviceKitTest.cpp`: which form each kind of parameter gets, and for every stock device that switches and wave and filter lists get theirs; clicks, drags, steps and Enter, and one undo step (typing a value: `SelectedPartsTest`); the tall and low layouts keep inside the card, never overlap and reach every control; a handle picks, drags, wheels and switches; every stock device's card, low and tall, with everything unfolded; each built picture's handles stay under the mouse; keys clicked on the Chord. `MixDevicesTest`: the EQ's Output, and an EQ saved before it sounds as it did.
+`tests/DeviceKitTest.cpp`: which form each kind of parameter gets, and for every stock device that switches and wave and filter lists get theirs; clicks, drags, steps and Enter, and one undo step (typing a value: `SelectedPartsTest`); the tall and low layouts keep inside the card, never overlap and reach every control; a handle picks, drags, wheels and switches; every stock device's card, low and tall, with everything unfolded; each built picture's handles stay under the mouse; keys clicked on the Chord and the Scale; the Arpeggiator's order. `MixDevicesTest`: the EQ's Output, and an EQ saved before it sounds as it did.
 **Playtest:** set up an EQ on a vocal from the picture alone, then from the numbers. Is anything harder to find than before? Pull the Devices panel tall.
