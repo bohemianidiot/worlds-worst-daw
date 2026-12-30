@@ -23,7 +23,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 12 | [Track like Pro Tools](roadmap/12-tracking.md) | built 2026-12-23, to playtest | Punch, takes, comping, organising tracks, monitoring, freeze |
 | | **Checkpoint 4** | held 2026-12-23, together | Reviews 11–12 |
 | 13 | [Modulation and racks](roadmap/13-modulation.md) | built 2026-12-23, to playtest | LFOs, envelopes, macros, racks, note expressions |
-| 14 | [The look](roadmap/14-look.md) | **in progress** in the away week: graphics (14.4), devices (14.1, 14.2) | Device panels and kit, icons, headers, the Graphics revisit |
+| 14 | [The look](roadmap/14-look.md) | graphics (14.4) and devices (14.1, 14.2) built 2026-12-29, to playtest; left: icons, the two synths' own windows | Device panels and kit, icons, headers, the Graphics revisit |
 | | **Checkpoint 5** | held 2026-12-23, together | Reviews 13–14 |
 | 15 | [Time and pitch](roadmap/15-time-and-pitch.md) | built 2026-12-23, to playtest | Warping, clip tempo and transpose, live input transpose |
 | 16 | [Effects, deep](roadmap/16-effects.md) | built 2026-12-23, to playtest; CLAP waits for Stephen | Our delay, reverb, saturator, chorus, vocoder; CLAP |
@@ -32,7 +32,7 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 | 18 | [Jam](roadmap/18-jam.md) | built 2026-12-23, to playtest | Clip-launch grid, recording a jam |
 | | **Checkpoint 7** | held 2026-12-23, together | Reviews 17–18 |
 | 19 | [Instruments, deep](roadmap/19-instruments.md) | 19.1-19.3 built 2026-12-23, to playtest; 19.4 waits for samples | The deep synth, piano and strings, fleshed-out presets |
-| 22 | [First song](roadmap/22-first-song.md) | **next, begun in the away week** | Songs safe on two computers, tools, copying that takes everything, the windows, workspaces; then the playtest gate |
+| 22 | [First song](roadmap/22-first-song.md) | 22.2 to 22.5 built 2026-12-29; **next: the playtest gate (22.6)** | Songs safe on two computers, tools, copying that takes everything, the windows, workspaces; then the playtest gate |
 | 23 | [Version 1](roadmap/23-version-1.md) | planned: **the finish line** | What the first song showed, the first ten minutes, an app you can install |
 | | **Checkpoint 8** | after 23 | What's next, from what two people used |
 | 20 | [Extend with code](roadmap/20-extend.md) | parked until after version 1 | Device format and add-ons, one language |
@@ -47,8 +47,8 @@ Baby steps. Each **step** is one system or slice, small enough to build, open an
 
 | When | What | Whose |
 |---|---|---|
-| **This week** | [The away week](handoffs/away-week.md): graphics, tools, devices, and most of [22](roadmap/22-first-song.md) | Claude, one session at a time |
-| **When Stephen is back** | The playtest gate, 22.6: recording and saving, the Mac, then the rest | Stephen, with a session to fix what he finds |
+| **Done 2026-12-29** | [The away week](handoffs/away-week.md): graphics, tools, devices, and most of [22](roadmap/22-first-song.md); on the branch `away-week` | Claude |
+| **Now** | The playtest gate, 22.6, with [its list](handoffs/away-week-playtest.md): recording and saving, the Mac, then the rest | Stephen, with a session to fix what he finds |
 | **Then** | His first whole song; 22.7 to 22.9 as he misses them | Stephen |
 | **Finish line** | [23 Version 1](roadmap/23-version-1.md) | both |
 

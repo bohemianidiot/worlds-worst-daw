@@ -1,6 +1,6 @@
 # M22 — First song
 
-**Status:** planned 2026-12-26 (away week, session 2; DRAFT order), built in the away week as far as it gets · **Needs:** [14](14-look.md)'s containers and graphics (away week 5 and 6) · **Feeds:** [23 Version 1](23-version-1.md). Milestone numbers aren't the order: 22 and 23 come before 20 and 21 ([roadmap.md](../roadmap.md)).
+**Status:** planned 2026-12-26 (away week, session 2; DRAFT order), 22.2 to 22.5 built in the away week, to playtest; **next: the playtest gate, 22.6**, with [the list](../handoffs/away-week-playtest.md) · **Needs:** [14](14-look.md)'s containers and graphics (away week 5 and 6) · **Feeds:** [23 Version 1](23-version-1.md). Milestone numbers aren't the order: 22 and 23 come before 20 and 21 ([roadmap.md](../roadmap.md)).
 
 **Goal, in plain words:** the everyday basics that would send Stephen back to Pro Tools, or his friend back to Live or FL, halfway through a song. No new kinds of feature. **Done when Stephen has made one whole song in the app,** recording to export, on both computers, and written down every time he wanted another DAW.
 
@@ -16,8 +16,8 @@ Walked through in the code by the `director` (2026-12-26); each gap below was fo
 - [ ] 22.1 **A song is safe on two computers, and goes in and out whole** (away week, 1b). *All but stereo inputs, 2026-12-27.*
 - [x] 22.2 **Tools:** one tool row, in the Arrangement, Audio and Notes ([tools.md](../systems/tools.md); away week, 7).
 - [x] 22.3 **One piece of song:** copying takes everything along (below; away week, 10; [editing.md](../systems/editing.md), 2026-12-29).
-- [ ] 22.4 **The windows revisited** (below; away week, 10). *The room rule and the arrangement's rows, 2026-12-29.*
-- [ ] 22.5 **Workspaces** ([workspaces.md](../systems/workspaces.md); away week, 11).
+- [x] 22.4 **The windows revisited** (below; away week, 10). *Built 2026-12-29, to playtest.*
+- [x] 22.5 **Workspaces** ([workspaces.md](../systems/workspaces.md); away week, 11). *Built 2026-12-29, to playtest.*
 - [ ] 22.6 ★ **The playtest gate** (Stephen): recording and saving on the Scarlett, then the Mac, then the rest. **No new system starts until this is done.** Then [23](23-version-1.md).
 
 After the gate, in this order unless the playtest says otherwise:
@@ -69,6 +69,8 @@ From the week's full review (29 December), found by reading, not built:
 - **A device moved to another track probably loses its MIDI mapping** (`placeDevices`, SongPiece.cpp, gives it a new id; automation and modulation go along). Check, then carry it or say so in mixer.md.
 - **Tap has no menu home:** `clip.tapTempo` belongs beside Half and Double in the audio clip's *Time and pitch*, `transport.tapTempo` in a menu. A key for either is Stephen's call.
 - **A named song's folder can keep a safety copy's sounds** when the app that made it is the last to close; harmless, only disk space.
+- **Save over your preset** (`workspace.saveOver`) is missing from *View, Workspaces*, where the other workspace commands are; it's on a tab's right-click. *S.*
+- **A take that came out 2 seconds long instead of 8** (away-7, 2026-12-29): seen only in a test, in about a quarter of runs with 28 copies going at once, straight after 40 takes stopped in their count-in while the test fed the recorder one sample at a time, which no sound card does. The clip Tracktion made ended before the count-in did, so our "stopped in the count-in" rule (`Recorder::finished`) removed it. Never seen without that. Not explained; the file was not looked at. If a take ever goes missing after a count-in, start here: log the file's length in `finished`. *Bug, S.*
 
 ## Open questions
 - The room rule's 60%, and the order things fold in: DRAFT.

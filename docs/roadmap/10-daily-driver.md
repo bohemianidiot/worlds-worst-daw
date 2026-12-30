@@ -96,7 +96,7 @@ A Settings plan (Stephen, 2026-12-17; proposed as its own step before Checkpoint
 - **AirPods as input and output** (Stephen, 2026-12-24, low priority). *Built 2026-12-26, to playtest on his Mac with the AirPods:* **the crash** was JUCE's input-and-output device being closed by Core Audio's thread while Settings was replacing it (his crash report; not reproduced, as nothing here has Bluetooth); changes now reach it on the message thread only ([audio-engine.md](../systems/audio-engine.md) "Devices on the Mac"). **An input that can't open beside the output** says so, and the app stays on the devices that worked. *Left:* say which rates don't match, and show a Bluetooth device's delay (poor for playing or recording live). *Spec gap, S.*
 
 ### Health check, 26 December 2026 (away week, session 1)
-What four read-only reviews of the code found that wasn't small enough to fix on the spot, most serious first. Drawing cost is in [14-look.md](14-look.md) "Health check". File names and lines are as of that day. **Placed 2026-12-26:** 1, 2, 3, 5, 6 and 10 are roadmap 22.1 (away week, 1b); 4 waits for the playtest gate; 7, 8, 9 and 11 to 13 are for a simplify session (away week 12 takes what fits).
+What four read-only reviews of the code found that wasn't small enough to fix on the spot, most serious first. Drawing cost is in [14-look.md](14-look.md) "Health check". File names and lines are as of that day. **Placed 2026-12-26:** 1, 2, 3, 5, 6 and 10 are roadmap 22.1 (away week, 1b); 4 waits for the playtest gate; 7, 8, 9, 12 and 13 are for a simplify session (away week 12 took 11).
 
 **Can lose work**
 1. *Fixed 2026-12-27 (recovery.md "Two versions of a song").* **The same song open twice:** two copies of the app, or two computers, can both save it; the last save wins without a word, and the first to close takes the other's crash protection with it. On a network folder the second also takes a live autosave for a crash's (Song.cpp, `isOpenElsewhere`). Say it's open elsewhere and offer to open a copy. *Bug, M.*
@@ -113,7 +113,7 @@ What four read-only reviews of the code found that wasn't small enough to fix on
 
 **One thing done two ways**
 10. *Fixed 2026-12-27.* **Tooltips say *Ctrl* on the Mac** in nine places (TimelineRuler, AudioView, MixerView, NotesPortal, Portal, Actions, ArrangementView, BeatView, CurveLaneEditor). DockHost.cpp's `commandKey()` is right: share it. *Bug, S.*
-11. **Four copies of the "type a name" window** beside `askForName` (Portal ×2, BeatView, GrooveButton). *S.*
+11. *Fixed 2026-12-29.* **Four copies of the "type a name" window** beside `askForName` (Portal ×2, BeatView, GrooveButton).
 12. **The ruler has a rename field of its own** beside `InlineName`. *M.*
 13. **dB and kHz are written out in three places** (ClipRows, BrowserPanel, StatusBar), and the list of root notes in two (NoteAdjustmentTabs, NotesPortal). *S.*
 

@@ -35,9 +35,9 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 9 | Devices 2: every other stock device | Opus | done 2026-12-29, to playtest: every stock device has its look ("8 and 9. Devices"; "For Stephen"). Left: the synths' own windows |
 | 10 | One piece of song, and the major windows revisited | Opus | **done** 2026-12-29, items 1 to 7 (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | **done** 2026-12-29, the four steps (section 11, "How it went"). Porcelain at 1,280 by 720 shows 2 whole tracks, not 3 |
-| 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
+| 12 | Close: simplify, full review, guide, one playtest list | Opus | **done** 2026-12-29 (section 12, "How it went") |
 
-**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
+**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **Nothing is left (29 December); next is [the playtest](away-week-playtest.md).** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
 - **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
 - **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
 - **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
@@ -314,6 +314,11 @@ Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in
 
 ## 12. Close
 A simplify session ([process/simplify.md](../process/simplify.md)), the reviewer's full pass on the week's diff, the in-app guide, triage, and one new playtest list that replaces `overnight-playtest.md`: recording and saving still first, short, each step standing alone, for Windows and the Mac. Say plainly what no one has heard or touched yet.
+
+**How it went** (29 December)
+- **The full review** and its fixes: `677ab63` (songs and editing), `3abd820` (themes and workspaces). What it found and didn't fix is in the Backlogs of 22 and 14.
+- **The playtest list:** [away-week-playtest.md](away-week-playtest.md). It holds the eleven calls that need Stephen; "For Stephen" below keeps them all. The brief for the session that fixes what it finds: [after-away-week.md](after-away-week.md).
+- **Simplify:** one merge, the four copies of the "type a name" window into `askForName`. No rebuild is proposed. Kept for later, as they're bigger than a tidy: the ruler's rename field and `InlineName` (10-daily-driver.md 12), dB and kHz written in three places (13), theme files read again for each action (14-look.md). `Portal.cpp` and `Theme.cpp` have passed 2,400 lines; put them in parts, as the Notes panel was, the next time either is worked on.
 
 ## For Stephen
 Questions and DRAFT taste calls, newest last. Nobody waits for these.
