@@ -324,7 +324,7 @@ A **pack** is a zip, `.lookpack` (DRAFT name; `.zip` opens too): one or more `.l
 | A font or a mark can't be read | It's left out and named; the main font, or no mark, stands in |
 | Not a zip, no `.look` in it, or a file cut short | Nothing is installed, and it says which of these |
 | Anything else in it | Not unpacked, and named: *3 files that aren't part of a theme were left out* |
-| Any path that climbs out of the folder or names a drive, over 50 MB unpacked, over 500 files, over 24 themes, a `.look` over 1 MB | Refused, before anything is written |
+| Any path that climbs out of the folder or names a drive, over 50 MB unpacked, over 500 files, over 24 themes, a `.look` over 256 KB | Refused, before anything is written |
 | It says it's smaller than it is | Only as much as it says is ever unpacked |
 
 A theme from a stranger is read by our parser and nothing else. SVG marks give their shapes only: links, scripts, style sheets and pictures in them are ignored, and one with over 1,000 tags is refused. A mark's path stays inside the themes folder, for every theme. Fonts are the one part another program reads (the system's font code), so the sheet names them.

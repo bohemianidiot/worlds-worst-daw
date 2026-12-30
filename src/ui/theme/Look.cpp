@@ -11,6 +11,7 @@ const juce::StringArray& functions()
 
 namespace
 {
+constexpr size_t longestLine = 2000;   // DRAFT; a file can come from anyone, and reading a line takes longer the longer it is
 struct Wrong { juce::String text; };   // thrown inside this file only: a value that can't be worked out
 
 /** Words with a meaning already: a name can't be one. */
@@ -105,7 +106,9 @@ private:
         auto end = at;
         while (end > start && juce::CharacterFunctions::isWhitespace ((juce::juce_wchar) chars[end - 1]))
             --end;
-        const auto text = sheet.text.substring ((int) start, (int) end);
+        if (end - start > longestLine)
+            return bad ("This line is too long: " + juce::String (longestLine) + " characters at most");
+        const juce::String text (juce::CharPointer_UTF32 (chars.data() + start), end - start);
         if (at < chars.size() && chars[at] == '{')
         {
             ++at;
@@ -501,13 +504,21 @@ private:
         return v.number;
     }
 
+    /** Past what a number holds, the next sum isn't a number at all, and that passes every range check. */
+    static Value finite (double n)
+    {
+        if (! std::isfinite (n))
+            throw Wrong { "This number is too big" };
+        return number (n);
+    }
+
     Value sum()
     {
         auto v = product();
         for (;;)
         {
-            if (take ('+'))      v = number (num (v, "+") + num (product(), "+"));
-            else if (take ('-')) v = number (num (v, "-") - num (product(), "-"));
+            if (take ('+'))      v = finite (num (v, "+") + num (product(), "+"));
+            else if (take ('-')) v = finite (num (v, "-") - num (product(), "-"));
             else                 return v;
         }
     }
@@ -518,13 +529,13 @@ private:
         for (;;)
         {
             if (take ('*'))
-                v = number (num (v, "*") * num (factor(), "*"));
+                v = finite (num (v, "*") * num (factor(), "*"));
             else if (take ('/'))
             {
                 const auto by = num (factor(), "/");
                 if (by == 0.0)
                     throw Wrong { "Nothing can be divided by 0" };
-                v = number (num (v, "/") / by);
+                v = finite (num (v, "/") / by);
             }
             else
                 return v;
@@ -550,7 +561,7 @@ private:
         const auto start = at;
         while (at < source.length() && (juce::CharacterFunctions::isDigit (source[at]) || (source[at] == '.' && source[at + 1] != '.')))
             ++at;
-        const auto n = source.substring (start, at).getDoubleValue();
+        const auto n = finite (source.substring (start, at).getDoubleValue()).number;
         if (at < source.length() && source[at] == '%')
         {
             ++at;
@@ -923,6 +934,8 @@ Value Look::name (const juce::String& word, const juce::String& panel) const
         const Asked id { n->second.first, panel };
         if (const auto done = memo.find (id); done != memo.end() && done->second.has_value())
             return *done->second;
+        if (const auto known = failed.find (id); known != failed.end())
+            throw Wrong { known->second };
         if (! busy.insert (id).second)
             throw Wrong { "This value is worked out from itself" };
         const juce::ScopeGuard free { [&] { busy.erase (id); } };
@@ -941,7 +954,18 @@ Value Look::name (const juce::String& word, const juce::String& panel) const
             add (from, line->line, w.text);
             for (int i = from; --i >= 0;)
                 if (const auto* older = sheets[(size_t) i].findName (word))
-                    return Evaluator (older->value, *this, panel, i).run();
+                    try
+                    {
+                        const auto v = Evaluator (older->value, *this, panel, i).run();
+                        memo[id] = v;
+                        return v;
+                    }
+                    catch (const Wrong& also)
+                    {
+                        failed[id] = also.text;
+                        throw;
+                    }
+            failed[id] = w.text;
             throw;
         }
     }

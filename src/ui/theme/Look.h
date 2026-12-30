@@ -122,6 +122,7 @@ private:
     mutable int depth = 0;        // values being worked out inside each other
     using Asked = std::pair<const void*, juce::String>;   // a Line or a Name, and the panel it was worked out for
     mutable std::map<Asked, std::optional<Value>> memo;
+    mutable std::map<Asked, juce::String> failed;   // names that can't be worked out, and why: each is tried once
     mutable std::set<Asked> busy;
     mutable std::vector<std::vector<Problem>> found;
 

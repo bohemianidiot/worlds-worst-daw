@@ -35,6 +35,13 @@ inline juce::String portableName (const juce::String& name)
     return clean;
 }
 
+/** A file of the user's that can't be read steps aside, "name (unreadable).json", so the next save doesn't write over it.
+    False: it couldn't, and nothing may be written there. */
+inline bool setUnreadableAside (const juce::File& file)
+{
+    return ! file.existsAsFile() || file.moveFileTo (file.getSiblingFile (file.getFileNameWithoutExtension() + " (unreadable)" + file.getFileExtension()).getNonexistentSibling());
+}
+
 inline bool writeWhole (const juce::File& file, const juce::String& text)
 {
     return writeWhole (file, [&text] (juce::OutputStream& out) { return out.writeText (text, false, false, "\r\n"); });

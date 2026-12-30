@@ -44,6 +44,8 @@ About readAbout (const juce::File& folder);
 
 /** An SVG's shapes and nothing else in it (no pictures, links, scripts or style sheets); nullptr if it has none to read. */
 std::unique_ptr<juce::Drawable> shapesOf (const juce::String& svg);
+/** The same as text, for sharing: no comments, names or paths a drawing program wrote into it. "" if it can't be read. */
+juce::String cleanMark (const juce::String& svg);
 
 /** Whether the font's own file says it may not be passed on. */
 bool isRestricted (const juce::MemoryBlock& font);

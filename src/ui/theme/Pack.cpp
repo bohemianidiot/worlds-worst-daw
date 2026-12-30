@@ -8,7 +8,7 @@ namespace wwd::pack
 namespace
 {
 constexpr juce::int64 megabyte = 1024 * 1024;
-constexpr juce::int64 mostUnpacked = 50 * megabyte, mostOfALook = megabyte, mostOfText = 256 * 1024;
+constexpr juce::int64 mostUnpacked = 50 * megabyte, mostOfALook = 256 * 1024, mostOfText = 256 * 1024;
 constexpr int mostFiles = 500, mostLooks = 24;   // each look is worked out and drawn before you say yes
 
 enum class Kind { look, font, mark, about, licence, other };
@@ -98,7 +98,7 @@ juce::String add (Pack& pack, const juce::String& name, juce::MemoryBlock data)
     const auto shown = shortLine (name, 60);
     const auto size = (juce::int64) data.getSize();
     if (kind == Kind::look && size > mostOfALook)
-        return "\"" + shown + "\" in it is over 1 MB, far more than a theme needs.";
+        return "\"" + shown + "\" in it is over 256 KB, far more than a theme needs.";
     if (kind != Kind::font && kind != Kind::look && size > mostOfText)
     {
         pack.broken.add (shown);
@@ -214,7 +214,7 @@ juce::String open (const juce::File& file, Pack& out)
     else if (! file.hasFileExtension ("look"))
         problem = "It isn't a theme pack.";
     else if (juce::MemoryBlock data; file.getSize() > mostOfALook)
-        problem = "It's over 1 MB, far more than a theme needs.";
+        problem = "It's over 256 KB, far more than a theme needs.";
     else if (! file.loadFileAsData (data))
         problem = "The file can't be read.";
     else
@@ -265,7 +265,7 @@ About readAbout (const juce::File& folder)
 }
 
 //==============================================================================
-std::unique_ptr<juce::Drawable> shapesOf (const juce::String& svg)
+static std::unique_ptr<juce::XmlElement> shapesIn (const juce::String& svg)
 {
     // From the drawing itself, so nothing declared before it counts. Few enough parts that none can be nested deep.
     const auto start = svg.indexOf ("<svg");
@@ -274,7 +274,7 @@ std::unique_ptr<juce::Drawable> shapesOf (const juce::String& svg)
         parts += *c == '<';
     if (start < 0 || parts > 1000 || svg.length() > mostOfText)
         return nullptr;
-    const auto xml = juce::parseXML (svg.substring (start));
+    auto xml = juce::parseXML (svg.substring (start));
     if (xml == nullptr)
         return nullptr;
 
@@ -300,7 +300,23 @@ std::unique_ptr<juce::Drawable> shapesOf (const juce::String& svg)
         }
     };
     clean (*xml);
-    return any ? juce::Drawable::createFromSVG (*xml) : nullptr;
+    return any ? std::move (xml) : nullptr;
+}
+
+std::unique_ptr<juce::Drawable> shapesOf (const juce::String& svg)
+{
+    const auto xml = shapesIn (svg);
+    return xml != nullptr ? juce::Drawable::createFromSVG (*xml) : nullptr;
+}
+
+juce::String cleanMark (const juce::String& svg)
+{
+    const auto xml = shapesIn (svg);
+    if (xml == nullptr)
+        return {};
+    if (! xml->hasAttribute ("xmlns"))
+        xml->setAttribute ("xmlns", "http://www.w3.org/2000/svg");   // so other programs open it too
+    return xml->toString (juce::XmlElement::TextFormat().withoutHeader());
 }
 
 bool isRestricted (const juce::MemoryBlock& font)

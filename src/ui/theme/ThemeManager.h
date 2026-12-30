@@ -152,6 +152,7 @@ public:
         std::optional<pack::About> replaces;      // the pack of this name you have
         juce::String before;                      // the theme you wore, while you're
         bool trying = false;
+        juce::StringArray tried;                  // what you change in these waits for your yes
     };
     const std::optional<Offer>& offered() const { return offer; }
     /** What installing this theme of the pack would mean, a line each: its cost, whether it reads, what won't work here. */
@@ -261,6 +262,7 @@ private:
 
     juce::StringArray names;          // themeNames()
     ColourLibrary colours;
+    bool mayWriteColours = true;   // not over a file that couldn't be read or moved aside
     std::vector<Stamp> watched;       // the selected theme's own files and your changes to it
     juce::String pendingNotice;
     bool started = false;             // false until the first load: an unreadable file then falls back to Graphite

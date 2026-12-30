@@ -100,15 +100,16 @@ std::vector<ThemeManager::UserTheme> ThemeManager::scanUserThemes() const
 
     juce::StringArray taken;
     for (const auto& s : look::shipped())
-        taken.add (s.name);
+        taken.add (portableName (s.name));
     std::vector<UserTheme> themes;
     const auto add = [&] (const juce::File& file, const juce::String& said, const juce::File& pack)
     {
         const auto base = said.isNotEmpty() ? said : file.getFileNameWithoutExtension();
         auto name = base;
-        for (int n = 2; taken.contains (name); ++n)
+        // Names that differ only in capitals, or in what a file can't be called, would share one file of changes.
+        for (int n = 2; taken.contains (portableName (name), true); ++n)
             name = base + " (" + juce::String (n) + ")";
-        taken.add (name);
+        taken.add (portableName (name));
         themes.push_back ({ name, file, base, pack });
     };
 
@@ -553,7 +554,7 @@ ThemeManager::Changes& ThemeManager::changesTo (const juce::String& theme) const
 void ThemeManager::writeChanges()
 {
     for (auto& [theme, c] : changes)
-        if (c.unsaved && ! (offer.has_value() && offer->themes.contains (theme)))   // those wait for your yes
+        if (c.unsaved && ! (offer.has_value() && offer->tried.contains (theme)))   // those wait for your yes
         {
             const auto file = changesFile (theme);
             const auto ok = c.text.trim().isEmpty() ? ! file.existsAsFile() || file.deleteFile()
@@ -799,8 +800,8 @@ void ThemeManager::deleteSelected()
     }
     else if (user.has_value())
         for (const auto* ending : { "look", "json" })   // both, or the old one would come back
-            if (const auto file = user->file.withFileExtension (ending); file.existsAsFile())
-                file.moveToTrash();
+            if (const auto file = user->file.withFileExtension (ending); file.existsAsFile() && ! file.moveToTrash())
+                return notice ("\"" + name + "\" couldn't be removed.");   // DRAFT wording
     changes[name] = { {}, true };
     writeChanges();
     forgetSteps (name);
@@ -999,6 +1000,11 @@ void ThemeManager::tryOffered (const juce::String& theme)
         offer->before = getSelectedTheme();
         writeWhole (beforeFile(), offer->before);
     }
+    if (! offer->tried.contains (theme))
+    {
+        writeChanges();   // what you changed before trying it is yours
+        offer->tried.add (theme);
+    }
     beginTrial (theme);   // also when it has the name of the one you're wearing
     storage.setThemeName (theme);
     reload();
@@ -1053,7 +1059,7 @@ void ThemeManager::declineOffered()
     fonts::forgetFilesIn (offerFolder());
     offerFolder().deleteRecursively();
     rescan();
-    for (const auto& theme : gone.themes)   // what you changed while trying it goes with it: the file has what was there before
+    for (const auto& theme : gone.tried)   // what you changed while trying it goes with it: the file has what was there before
     {
         changes.erase (theme);
         forgetSteps (theme);
@@ -1126,9 +1132,9 @@ juce::String ThemeManager::packSelected (pack::Pack& out, juce::StringArray& not
             auto file = folder.getChildFile (sheet.marksIn + fileName);
             if (sheet.marksIn.isEmpty() || ! file.existsAsFile())
                 file = folder.getChildFile (said);
-            const auto shapes = file.isAChildOf (folder) ? file.loadFileAsString() : juce::String();
+            const auto shapes = pack::cleanMark (file.isAChildOf (folder) ? file.loadFileAsString() : juce::String());
             const auto known = std::find_if (out.marks.begin(), out.marks.end(), [&] (const pack::Part& p) { return p.name.equalsIgnoreCase (fileName); });
-            if (pack::shapesOf (shapes) == nullptr)
+            if (shapes.isEmpty())
                 notes.addIfNotAlreadyThere ("The corner mark \"" + fileName + "\" can't be read, so it's left out.");
             else if (known == out.marks.end())
                 out.marks.push_back ({ fileName, bytes (shapes) });
@@ -1191,7 +1197,10 @@ void ThemeManager::migrateFontChoice()
 
 void ThemeManager::loadColourLibrary()
 {
-    const auto json = juce::JSON::parse (storage.getAppPrefsFolder().getChildFile ("colours.json").loadFileAsString());
+    const auto file = storage.getAppPrefsFolder().getChildFile ("colours.json");
+    const auto json = juce::JSON::parse (file.loadFileAsString());
+    if (! json.isObject())   // never written over: they may be your saved colours
+        mayWriteColours = setUnreadableAside (file);
     const auto strings = [] (const juce::var& v)
     {
         juce::StringArray out;
@@ -1228,7 +1237,7 @@ void ThemeManager::saveColourLibrary()
         groups.add (juce::var (o));
     }
     root->setProperty ("groups", groups);
-    if (! writeWhole (storage.getAppPrefsFolder().getChildFile ("colours.json"), juce::JSON::toString (juce::var (root)) + "\n"))
+    if (! mayWriteColours || ! writeWhole (storage.getAppPrefsFolder().getChildFile ("colours.json"), juce::JSON::toString (juce::var (root)) + "\n"))
         notice ("Your colours couldn't be saved: is the disk full?");   // DRAFT wording
 }
 

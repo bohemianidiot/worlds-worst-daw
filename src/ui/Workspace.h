@@ -259,6 +259,8 @@ public:
     /** *Save over "Mine"*: the user's preset the tab was made from takes its layout; false for a shipped one. */
     bool saveOver (int index);
     /** The file held tabs from before this set of shipped layouts: say so once (the next save remembers). */
+    /** The file with your tabs couldn't be read: it's kept under another name, and the tabs are the app's own. */
+    bool wasUnreadable() const { return unreadable; }
     bool hasNewLayouts() const { return newLayouts; }
 
     /** A panel the current tab has never had gets a place in `layout`: where its preset has it, or else Arrange's, beside
@@ -291,6 +293,7 @@ private:
     std::vector<Tab> tabs;
     int current = 0;
     bool newLayouts = false;
+    bool unreadable = false, mayWrite = true;   // workspaces.json, as it was at the start
     std::vector<LayoutPreset> user;   // the user's presets, A to Z
 
     static Layout withHome (Layout, const juce::String& id, const std::optional<Layout>& own);

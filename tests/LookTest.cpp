@@ -353,6 +353,22 @@ public:
             sheets.back().mine = true;
             expectWithinAbsoluteError (Look (std::move (sheets)).get (*findThing ("button"), "glow")->number, 0.6, 0.001);
         }
+        {
+            juce::String chain;   // each name in both themes, and the last can't be read: every one is tried once
+            for (int i = 1; i < 45; ++i)
+                chain << "let n" << i << " = n" << (i + 1) << "\n";
+            chain << "let n45 = nonsense";
+            auto sheets = theme (chain);
+            sheets.push_back (read (chain + "\ncorners: n1"));
+            expect (! Look (std::move (sheets)).problems().back().empty());
+        }
+        {
+            juce::String big = "let a0 = 1000000000\n";
+            for (int i = 1; i < 8; ++i)
+                big << "let a" << i << " = a" << (i - 1) << " * a" << (i - 1) << "\n";
+            says (big + "corners: a7 - a7", 7, "This number is too big");
+        }
+        expect (! look ("corners: " + juce::String::repeatedString ("1", 5000)).problems().back().empty());
         says ("corners: 4 / 0", 2, "Nothing can be divided by 0");
         is ("card.corners: 4\nstrip.corners: 99", "strip.corners", "4");   // the next line that applies stands in
         is ("nonsense\ncard.corners: 4", "card.corners", "4");

@@ -162,11 +162,14 @@ private:
                 return;
             // A copy in the fonts folder beside your themes, registered now and at every start.
             const auto name = fonts::registerFile (file);
-            if (name.isNotEmpty())
+            if (name.isNotEmpty() && ! file.isAChildOf (folder))
             {
-                folder.createDirectory();
-                if (const auto copy = folder.getChildFile (file.getFileName()); copy != file)
-                    file.copyFileTo (copy);
+                auto copy = folder.getChildFile (file.getFileName());
+                if (copy.existsAsFile() && ! copy.hasIdenticalContentTo (file))   // another family's Regular.ttf
+                    copy = copy.getNonexistentSibling();
+                if (! copy.existsAsFile() && ! (folder.createDirectory().wasOk() && file.copyFileTo (copy)))
+                    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Load a font file",   // DRAFT wording
+                                                            "\"" + name + "\" works until you close the app, but couldn't be kept: is the disk full?");
             }
             if (name.isEmpty())
                 juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Load a font file",

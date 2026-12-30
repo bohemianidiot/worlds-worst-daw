@@ -1282,6 +1282,8 @@ Workspaces::Workspaces (juce::File f, std::function<bool()> large) : folder (std
     newLayouts = ! tabs.empty() && (int) v["layouts"] < layoutsVersion;
     if (tabs.empty())
     {
+        unreadable = folder.getChildFile ("workspaces.json").existsAsFile();
+        mayWrite = setUnreadableAside (folder.getChildFile ("workspaces.json"));
         for (const auto& p : presets())
             if (p.isTab && isShipped (p.name))
                 tabs.push_back ({ p.name, p.name, p.layout });
@@ -1558,6 +1560,6 @@ bool Workspaces::save() const
     root->setProperty ("current", current);
     root->setProperty ("layouts", layoutsVersion);
     root->setProperty ("tabs", list);
-    return folder.createDirectory() && writeWhole (folder.getChildFile ("workspaces.json"), juce::JSON::toString (juce::var (root)));
+    return mayWrite && folder.createDirectory() && writeWhole (folder.getChildFile ("workspaces.json"), juce::JSON::toString (juce::var (root)));
 }
 } // namespace wwd

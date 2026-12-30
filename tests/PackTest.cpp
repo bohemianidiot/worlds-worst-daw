@@ -120,8 +120,8 @@ public:
             looks.push_back ({ juce::String (i) + ".look", deep });
         refused (zip ("looks.lookpack", looks), "24 themes");
         const auto long1 = bytes ("theme \"Long\"\n" + juce::String::repeatedString ("// more\n", 140000));
-        refused (zip ("long.lookpack", { { "a.look", long1 } }), "1 MB");
-        refused (write ("long.look", long1), "1 MB");
+        refused (zip ("long.lookpack", { { "a.look", long1 } }), "256 KB");
+        refused (write ("long.look", long1), "256 KB");
         refused (write ("picture.look", { "\x89PNG\r\n\x1a\n\xff\xfe", 10 }), "text file");
 
         beginTest ("A file of strange text doesn't bring the app down");
@@ -136,6 +136,10 @@ public:
         }
 
         beginTest ("A mark gives its shapes and nothing else");
+        {
+            const auto shared = wwd::pack::cleanMark ("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" export-filename=\"/home/ann/x.png\"><!-- ann --><metadata>ann</metadata><path id=\"ann\" d=\"M0 0H8V2Z\"/></svg>");
+            expect (! shared.contains ("ann") && wwd::pack::shapesOf (shared) != nullptr, shared);
+        }
         const auto shapes = [] (const juce::String& svg) { return wwd::pack::shapesOf (svg); };
         expect (shapes (mark) != nullptr);
         const auto with = shapes (R"(<!DOCTYPE svg PUBLIC "a" "b"><svg viewBox="0 0 16 16"><script>x</script><style>a{}</style><image href="file:///c:/x.png" width="99" height="99"/><use href="#a"/><g><path d="M0 0H8V2H2V8H0Z"/></g></svg>)");
@@ -214,6 +218,11 @@ public:
             expectEquals (manager.installOffered(), juce::String());
             expectEquals (manager.packOf ("Night")->version, juce::String ("3"));
             expect (manager.getTheme().material (wwd::MaterialRole::panel).radius == 7.0f && manager.hasChanges ("Night"));
+            expectEquals (manager.offerPack (folder.getChildFile ("newer.lookpack")), juce::String());
+            manager.set ("corners", "8");
+            manager.declineOffered();
+            manager.reload();
+            expectEquals (manager.getTheme().material (wwd::MaterialRole::panel).radius, 8.0f, "changed while on offer but not tried: it's yours");
             manager.dropChanges();
 
             beginTest ("A newcomer's names give way, whatever the packs are called");

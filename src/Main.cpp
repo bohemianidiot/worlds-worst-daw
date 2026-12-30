@@ -232,6 +232,9 @@ public:
         if (const auto notice = themeManager.takeNotice(); notice.isNotEmpty())   // a theme problem at startup
             statusBar.showNotice (notice);
 
+        if (workspaces.wasUnreadable())   // DRAFT wording
+            statusBar.showNotice ("Your workspaces couldn't be read, so these are the app's own. The file is kept beside the new one as \"workspaces (unreadable)\".");
+
         wwd::Song::tidyUntitled (audioEngine.getEngine());
         // A song that wasn't closed properly opens first, recovered (export.md); then what the setting says.
         if (song != juce::File())
@@ -1505,7 +1508,8 @@ private:
         session->song.onNotice = [this] (const juce::String& message)
         {
             statusBar.showNotice (message);
-            audioEngine.getStorage().addRecentSong (session->song.getFile());
+            if (! session->song.isUntitled())
+                audioEngine.getStorage().addRecentSong (session->song.getFile());
         };
         resized();
         timerCallback();

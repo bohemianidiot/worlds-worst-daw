@@ -543,6 +543,17 @@ public:
             expect (again.layout().where ("mixer") == wwd::Layout::Where::floating);
         }
 
+        beginTest ("workspaces: a workspaces.json that can't be read is kept, not written over");
+        {
+            const auto place = folder.getChildFile ("unreadable");
+            const auto file = place.getChildFile ("workspaces.json");
+            expect (place.createDirectory() && file.replaceWithText ("{ \"tabs\": ["));
+            wwd::Workspaces w (place);
+            expect (w.wasUnreadable() && w.save());
+            expectEquals (place.getChildFile ("workspaces (unreadable).json").loadFileAsString(), juce::String ("{ \"tabs\": ["));
+            expect (! wwd::Workspaces (place).wasUnreadable());
+        }
+
         beginTest ("workspaces: opening a preset adds a tab and leaves the current one untouched");
         {
             wwd::Workspaces w (folder);
