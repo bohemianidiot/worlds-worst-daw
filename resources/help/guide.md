@@ -11,7 +11,7 @@ Right-click almost anything to see what you can do with it. {view.palette} finds
 {file.openRecent} lists the last songs you worked on. {edit.undo} undoes and {edit.redo} redoes. {file.save} saves, and asks for a name the first time. A song is a folder: copy the folder and you've copied the song. If the song was also changed on another computer, or is open twice, saving never replaces the other one: yours goes beside it as a copy, and the app says so. If there's unsaved work from before the last save, the app asks which to open and keeps the other beside it. Files named (copy), (unsaved), (saved) or (before update) are those: open one like any song, or delete it when you're sure. If a song uses plugins this computer doesn't have, the app lists them once. If you close a song you never named and choose not to save it, it goes; one with sounds or recordings in it waits and goes to the bin the next time the app starts.
 {edit.rename} renames whatever you've selected. To change a shortcut, or give a command a button on your MIDI keyboard, choose {options.keys}. Its last group lets knobs and faders move things like the selected track's volume, the same in every song.
 On Windows, {menu.file}, {menu.edit} and the others open the menus from the keyboard.
-No sound? Open {options.settings} and pick your speakers or interface under Audio.
+No sound? Open {options.settings} and pick your speakers or interface under Audio. If two devices can't work together, the app says so and stays on what worked.
 
 ## The transport {transport}
 The strip across the top plays and records. Its buttons are pictures: hold the mouse over one to see its name.
@@ -48,7 +48,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - {notes.drawTool}: drag on a MIDI or beat track to make an empty clip, or click for one a bar long. In an automation lane it draws the line; its shapes, such as Sine and Square, are in Properties ({view.properties}), and the wheel changes their step while you draw.
 - {notes.mute} silences the selected clips, or just a selected stretch of time, and brings them back. Slicing a clip mutes it: this is how to hear it again.
 - {notes.glue}, called Join here, makes a track's selected clips, and what lies between them, one clip. Audio is written to a new file with its fades and levels in it; notes stay notes. With a stretch of time selected, the new clip is exactly that long.
-- Click empty space to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
+- Click empty space, or a clip, to choose where {edit.paste} goes. Drag across empty space to select a stretch of time: copying, deleting and splitting then work on just that stretch. Click the bar numbers to move the playhead: it lands on the grid, or exactly there with Alt.
 - Point at an audio clip and drag a square at its top corner to fade it in or out. Drag up or down as well to change the fade's shape.
 - Shift-click adds a clip to the ones selected, or takes it out, and Shift-drag on empty space draws a box round whole clips. Notes, automation points and Session cells work the same way.
 - After recording several takes, use the take lanes to pick the best parts. To keep different versions of a pattern in one clip, use its variations. To try parts against each other live, put them in the Session grid.
@@ -57,7 +57,7 @@ Each row is a track. Time runs left to right, and the blocks on a track are clip
 - Sections, markers and tempo changes each get a row over the bar numbers once there is one. Right-click the bar numbers to add the first.
 - In a small panel, Properties, lanes and tools fold so the clips or notes keep most of it. Open one and it stays open.
 - Properties, folded down the side at first ({view.properties} opens it), has the exact numbers for what's selected: a clip's start, length, repeat, level, pitch and fades, or a track's name, colour, input and output. With several selected, a typed value goes to all of them and a drag moves each by the same amount. Its Settings tab has the grid, the tempo at the playhead, what shows over the bar numbers, how tall the tracks are and whether the view follows the playhead.
-- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips. Copies and moves take the track's automation along; Settings, *Automation follows clips*, turns that off for clips. A selected stretch of time always takes it.
+- {edit.duplicate}, {edit.split} and {edit.delete} work on the selected clips; {edit.split} cuts them at the playhead. Copies and moves take the track's automation along; Settings, *Automation follows clips*, turns that off for clips. A selected stretch of time always takes it.
 - With a stretch of time selected, {time.insert} puts that much empty time in and {time.delete} takes it out of the whole song: everything after moves, on every track.
 - {track.duplicate} copies a track with everything on it; {track.duplicateEmpty} copies only its devices and mixer settings. Both are in a track's right-click.
 - {clip.loop} makes a clip repeat its content to its end.
@@ -232,7 +232,7 @@ One strip per track, and Main (everything together) on the right.
 2. Choose "+ Track", then "MIDI track", then "Keys" or "Synth" (or any instrument plugin you have).
 3. Turn a few of its knobs in the Devices panel. On Keys, Type changes the instrument.
 4. No MIDI keyboard? Turn on {options.computerKeyboard} in the Options menu: the A to ; keys play notes, and Z and X change octave. While it is on, no letter, number or sign works as a shortcut (Space, Delete and the arrows still do), so turn it off when you have finished playing.
-5. Choose a count-in, click Record and play. Press {transport.play} to stop.
+5. Click the small button beside the metronome and choose a count-in, then click Record and play. Press {transport.play} to stop.
 6. Double-click the new clip. In the Notes panel, select all the notes and use {edit.quantize} if the timing wobbles. Add or fix notes by hand.
 
 ## 4. Record a sound (optional)
