@@ -3,6 +3,7 @@
 #include "Panel.h"
 #include "theme/Material.h"
 #include "theme/ThemeText.h"
+#include "theme/ThemeLookAndFeel.h"
 
 namespace wwd
 {
@@ -10,6 +11,69 @@ namespace
 {
 constexpr auto tabText = TextStyle::body;
 int tabWidth (const Theme& t, const juce::String& name) { return ThemeText::fitWidth (t, tabText, name) + 2 * t.space.m + t.space.xs; }   // and the gap to the next
+/** A preset in the + list: a small drawing of its layout, made from the layout itself, its name and what it's for. */
+struct PresetItem final : juce::PopupMenu::CustomComponent
+{
+    PresetItem (Layout l, juce::String n, juce::String a) : layout (std::move (l)), name (std::move (n)), about (std::move (a))
+    {
+        tagElement (*this, "window/workspace-drawing");
+    }
+
+    void getIdealSize (int& width, int& height) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        width = 3 * t.size.field;
+        height = 2 * t.size.row + t.space.m;
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        if (isItemHighlighted())
+        {
+            g.setColour (t.roles.accent.withAlpha (0.2f));
+            g.fillRect (getLocalBounds().reduced (t.space.xxs));
+        }
+        auto area = getLocalBounds().reduced (t.space.m, t.space.s);
+        const auto drawing = area.removeFromLeft (area.getHeight() * 16 / 9);
+        area.removeFromLeft (t.space.m);
+        drawLayout (g, t, drawing);
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::body, name, area.removeFromTop (area.getHeight() / 2).toFloat(), juce::Justification::centredLeft);
+        g.setColour (t.roles.textMuted);
+        ThemeText::draw (g, t, TextStyle::small, about, area.toFloat(), juce::Justification::centredLeft);
+    }
+
+private:
+    void drawLayout (juce::Graphics& g, const Theme& t, juce::Rectangle<int> area)
+    {
+        if (! layout.docked.has_value())
+            return;
+        // Arranged as in a window, then shrunk, so its fixed sizes keep their proportions.
+        const auto window = juce::Rectangle<int> (largeWidth * 4 / 5, largeHeight * 4 / 5);
+        const auto gap = window.getWidth() / 80;
+        const auto drawn = arrange (*layout.docked, window, gap, layout.collapsed, [&] (const juce::String& id)
+        {
+            PanelInfo info;
+            info.known = true;
+            info.minimum = { gap, gap };
+            info.collapsedDepth = 4 * gap;
+            if (id == "transport")
+                info.measuredHeight = 3 * gap;
+            return info;
+        });
+        const auto shrink = juce::RectanglePlacement (juce::RectanglePlacement::stretchToFit).getTransformToFit (window.toFloat(), area.toFloat());
+        for (const auto& group : drawn.groups)
+        {
+            PaintContext context { t, this };
+            context.outline = t.roles.textMuted;
+            paintMaterial (g, group.bounds.toFloat().transformedBy (shrink), t.material (MaterialRole::raised, "window/workspace-drawing"), context, 0.0f);
+        }
+    }
+
+    Layout layout;
+    juce::String name, about;
+};
 } // namespace
 
 WorkspaceBar::WorkspaceBar (Workspaces& w) : workspaces (w) {}
@@ -171,6 +235,14 @@ const char* WorkspaceBar::elementAt (juce::Point<int> p) const
     return tabAt (p) >= 0 ? "window/tab" : nullptr;
 }
 
+juce::String WorkspaceBar::getTooltip()
+{
+    const auto tab = tabAt (getMouseXYRelative());
+    return tab >= 0 && workspaces.differsFromPreset (tab)
+             ? "Changed from \"" + workspaces.getTabs()[(size_t) tab].preset + "\". Right-click to reset it or save it as a preset."
+             : juce::String();
+}
+
 void WorkspaceBar::changed()
 {
     repaint();
@@ -215,6 +287,12 @@ void WorkspaceBar::showTabMenu (int index)
             changed();
         });
     }
+    if (workspaces.hasUserPreset (tab.preset))
+        menu.addItem ("Save over \"" + tab.preset + "\"", workspaces.differsFromPreset (index), false, [this, index]
+        {
+            workspaces.saveOver (index);
+            changed();
+        });
     menu.addItem ("Save as preset...", [this, index] { saveAsPreset (index); });
     menu.addSeparator();
     menu.addItem ("Rename...", [this, index]
@@ -262,10 +340,15 @@ void WorkspaceBar::saveAsPreset (int index)
 void WorkspaceBar::showPresetMenu()
 {
     juce::PopupMenu menu, rename, remove;
+    auto itemID = 0;
     for (const auto& p : workspaces.presets())
     {
         const auto name = p.name;
-        menu.addItem (name, [this, name] { workspaces.openPreset (name); changed(); });
+        juce::PopupMenu::Item item (name);
+        item.itemID = ++itemID;
+        item.customComponent = new PresetItem (p.layout, name, workspaces.hasUserPreset (name) ? juce::String ("Yours") : p.about);
+        item.action = [this, name] { workspaces.openPreset (name); changed(); };
+        menu.addItem (std::move (item));
         if (! workspaces.hasUserPreset (name))
             continue;
         rename.addItem (name, [this, name]

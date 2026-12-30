@@ -36,7 +36,8 @@ Sources: [Bitwig: views and display profiles](https://www.bitwig.com/userguide/l
 Pick a MIDI clip and *Notes* comes forward; an audio clip, *Audio*; a track or a device, *Devices*. That answers "I can't find Notes" (2026-12-23) without holding a place for it.
 - It only switches tabs, and only where the tab showing is itself an editor, so nothing opens, closes or covers the arrangement. A tab you picked by hand stays until you pick another thing in the song.
 - A setting: *Editors follow what you pick* (on, DRAFT). Double-click still opens the editor wherever it is.
-- **Show editor** (`view.editor`, Shift+Tab, DRAFT) folds the area to its tabs, and back.
+- **Show editor** (`view.editor`, Shift+Tab, DRAFT) folds the area to its tabs, and back: every group showing an editor, and none that is showing something else.
+- Clips going away (deleted, or a marker picked instead) are no pick, and nor is a clip being dragged.
 
 ### What ships
 In this order, on Ctrl+1 to 6. **Small** is under 1,600 points wide or 880 tall; **Large** is the rest.
@@ -81,6 +82,8 @@ In this order, on Ctrl+1 to 6. **Small** is under 1,600 points wide or 880 tall;
 As docking.md: changes stick by themselves, *Reset* goes back, *Save as preset* keeps your own. New:
 - A tab that differs from its preset says so in its tooltip and offers *Reset to "Mixing"* and *Save as preset…*. **Save over "Mine"** updates a preset of yours from its tab.
 - **Your open tabs are never rearranged by an update.** After this one, the status bar says once: *Workspaces have new layouts: right-click a tab ▸ Reset*. The new *Recording* is in the **+** list for anyone with tabs already.
+
+**As built:** the pin is in the Devices header and its menu (`view.pinDevices`); showing a mixer strip's device lets it go, as does deleting its track. A tab's tooltip compares panels, places and sizes: the tab shown in a group, what's inside a panel, Sounds, Guide and Look don't count. A fresh start picks small or large by the screen, as the window has no size yet.
 
 ## Connections
 Named actions: `view.editor`, the pin, *Save over*. Settings: *Editors follow what you pick*. Styles: the drawings in the list are an element. Saving: `workspaces.json` and presets read as before; *Essentials* tabs keep working and reset to *Everything*. Song: nothing about layouts goes in it. Guide: its workspace section is rewritten. Properties: opens in the main panel only where the table says.

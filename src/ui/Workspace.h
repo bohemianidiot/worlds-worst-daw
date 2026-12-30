@@ -253,6 +253,13 @@ public:
     void move (int from, int to);
     /** Back to the preset it was made from, floats and pop-outs included; false if that preset is gone. */
     bool reset (int index);
+    /** Tab `index` isn't as its preset has it, in either size: panels, places or sizes (which tab of a group shows, what's
+        inside a panel and Sounds, which shows by itself, aside). False with its preset gone. */
+    bool differsFromPreset (int index) const;
+    /** *Save over "Mine"*: the user's preset the tab was made from takes its layout; false for a shipped one. */
+    bool saveOver (int index);
+    /** The file held tabs from before this set of shipped layouts: say so once (the next save remembers). */
+    bool hasNewLayouts() const { return newLayouts; }
 
     /** A panel the current tab has never had gets a place in `layout`: where its preset has it, or else Arrange's, beside
         whichever of its neighbours there is docked here. Unchanged if it has one, or neither has it (Settings). */
@@ -283,6 +290,7 @@ private:
     std::function<bool()> isLarge;
     std::vector<Tab> tabs;
     int current = 0;
+    bool newLayouts = false;
     std::vector<LayoutPreset> user;   // the user's presets, A to Z
 
     static Layout withHome (Layout, const juce::String& id, const std::optional<Layout>& own);

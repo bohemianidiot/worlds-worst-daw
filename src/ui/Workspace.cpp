@@ -1100,16 +1100,23 @@ Layout followEditor (const Layout& layout, const juce::String& editor, bool on)
 
 std::optional<Layout> toggleEditorArea (const Layout& layout)
 {
+    // Every group showing an editor, so Devices and Notes side by side fold together, and a group an editor only shares
+    // (with the arrangement, say) is left alone while it shows something else.
+    juce::StringArray area;
+    auto fold = false;
     for (const auto* id : { "devices", "notes", "audio" })
         if (const auto* group = layout.groupOf (id))
-        {
-            const auto fold = layout.collapsed.count (group->panels[group->selected]) == 0;
-            auto out = layout;
-            for (const auto& panel : group->panels)
-                out = out.collapse (panel, fold);
-            return out;
-        }
-    return std::nullopt;
+            if (const auto shown = group->panels[group->selected]; shown == "devices" || shown == "notes" || shown == "audio")
+            {
+                area.addArray (group->panels);
+                fold = fold || layout.collapsed.count (shown) == 0;
+            }
+    if (area.isEmpty())
+        return std::nullopt;
+    auto out = layout;
+    for (const auto& panel : area)
+        out = out.collapse (panel, fold);
+    return out;
 }
 
 const std::vector<LayoutPreset>& shippedPresets()
@@ -1207,6 +1214,59 @@ const std::vector<LayoutPreset>& shippedPresets()
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+constexpr int layoutsVersion = 2;   // up when the shipped layouts change (workspaces.md "Keeping one")
+
+/** A layout as far as the user's changes to it go: which tab shows, what's inside a panel and Sounds aside. */
+Layout shapeOf (const Layout& from)
+{
+    auto l = from;
+    for (const auto* id : { "sounds", "guide", "look", "settings" })   // no workspace's own
+        l = l.close (id);
+    l.lastPlace.clear();
+    l.inner.clear();
+    const std::function<void (LayoutNode&)> first = [&first] (LayoutNode& n)
+    {
+        n.selected = 0;
+        for (auto& child : n.children)
+            first (child);
+    };
+    if (l.docked.has_value())
+        first (*l.docked);
+    for (auto* placed : { &l.floats, &l.popOuts })
+        for (auto& p : *placed)
+            first (p.node);
+    return l;
+}
+} // namespace
+
+bool Workspaces::differsFromPreset (int index) const
+{
+    if (index < 0 || index >= (int) tabs.size())
+        return false;
+    const auto& tab = tabs[(size_t) index];
+    const auto shape = shapeOf (tab.layout);
+    auto found = false;
+    for (const auto& p : presets())
+        if (keyOf (p.name) == keyOf (tab.preset))
+        {
+            found = true;
+            if (shape == shapeOf (p.layout))
+                return false;
+        }
+    for (const auto& p : shippedPresets())   // either size's
+        if (keyOf (p.name) == keyOf (tab.preset) && ! hasUserPreset (p.name))
+            if (shape == shapeOf (p.layout) || (p.large.has_value() && shape == shapeOf (*p.large)))
+                return false;
+    return found;
+}
+
+bool Workspaces::saveOver (int index)
+{
+    return index >= 0 && index < (int) tabs.size() && hasUserPreset (tabs[(size_t) index].preset) && saveAsPreset (tabs[(size_t) index].preset, index);
+}
+
 Workspaces::Workspaces (juce::File f, std::function<bool()> large) : folder (std::move (f)), isLarge (std::move (large))
 {
     const auto v = juce::JSON::parse (folder.getChildFile ("workspaces.json"));
@@ -1219,6 +1279,7 @@ Workspaces::Workspaces (juce::File f, std::function<bool()> large) : folder (std
         if (const auto name = p["name"].toString().trim(); name.isNotEmpty() && ! hasUserPreset (name))
             addUser ({ name, orArrange (layoutFile::fromVar (p["layout"])) });
     }
+    newLayouts = ! tabs.empty() && (int) v["layouts"] < layoutsVersion;
     if (tabs.empty())
     {
         for (const auto& p : presets())
@@ -1495,6 +1556,7 @@ bool Workspaces::save() const
     }
     auto* root = new juce::DynamicObject();
     root->setProperty ("current", current);
+    root->setProperty ("layouts", layoutsVersion);
     root->setProperty ("tabs", list);
     return folder.createDirectory() && writeWhole (folder.getChildFile ("workspaces.json"), juce::JSON::toString (juce::var (root)));
 }

@@ -42,6 +42,7 @@ std::vector<ElementInfo> build()
     const ElementInfo named[] = {
         { "window/tab", "Panel tab", Zone::window, std::nullopt, "tab", "box, outline, focus line" },
         { "window/float", "Floating panel", Zone::window, std::nullopt, "float", "outline, shadow" },
+        { "window/workspace-drawing", "Workspace drawings", Zone::window, MaterialRole::raised, nullptr, "fill, outline" },
         { "window/drop", "Drop places", Zone::window, std::nullopt, "drop", "outlines, fill, landing place" },
         { "window/icon", "Icons", Zone::window, std::nullopt, "icon", "lines, letters, fold marks" },
         { "transport/position", "Position display", Zone::transport, MaterialRole::screen, nullptr, "fill, outline, text" },

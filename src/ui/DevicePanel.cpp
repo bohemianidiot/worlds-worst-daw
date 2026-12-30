@@ -1203,6 +1203,8 @@ void DevicePanel::showSourceMenu (const ModSource& source)
 
 void DevicePanel::songChanged()
 {
+    if (held && ! track->isMasterTrack() && te::findTrackForID (selection.getEdit(), track->itemID) != track.get())
+        setHeld (false);   // the track it was on is gone
     refresh();
     for (auto& card : cards)
         card->songChanged();
@@ -1443,8 +1445,8 @@ juce::String DevicePanel::innerLayout() const
 
 void DevicePanel::setHeld (bool on)
 {
-    held = on;
-    if (! on)
+    held = on && track != nullptr;
+    if (! held)
         setTrack (selection.getTrack());
     if (auto* header = getParentComponent())
         header->repaint();
@@ -1466,8 +1468,11 @@ void DevicePanel::setInnerLayout (const juce::String& text)
         held = true;
         setTrack (&mainTrack (selection.getEdit()));
     }
-    else if (std::exchange (held, false))
+    else if (held && (track == nullptr || track->isMasterTrack()))   // a hold on a song's own track outlives a change of layout
+    {
+        held = false;
         setTrack (selection.getTrack());
+    }
     if (auto* header = getParentComponent())
         header->repaint();
     if (const auto width = std::max (0, (int) parts["rail"]); std::exchange (railWidth, width) != width)

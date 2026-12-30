@@ -368,6 +368,7 @@ public:
         screens();
         editorArea();
         everyPanel();
+        keeping();
         oldTabs();
     }
 
@@ -411,8 +412,46 @@ public:
         for (const auto* id : { "devices", "notes", "audio" })
             expect (folded.collapsed.count (id) == 1, id);
         expect (folded.collapsed.count ("arrangement") == 0);
+        const auto both = *wwd::toggleEditorArea (*presets.front().large);
+        expect (both.collapsed.count ("devices") == 1 && both.collapsed.count ("notes") == 1, "side by side, they fold together");
         expect (*wwd::toggleEditorArea (folded) == arrange);
         expect (! wwd::toggleEditorArea (arrange.close ("devices").close ("notes").close ("audio")).has_value());
+    }
+
+    void keeping()
+    {
+        beginTest ("workspaces: a tab says when it differs from its preset; Save over takes a preset of yours; an old file is told once");
+        const juce::TemporaryFile temp;
+        const auto folder = temp.getFile();
+        auto large = false;
+        wwd::Workspaces w (folder, [&] { return large; });
+        expect (! w.hasNewLayouts(), "a fresh start");
+        expect (! w.differsFromPreset (0));
+        w.setLayout (w.layout().select ("mixer").close ("sounds"));
+        expect (! w.differsFromPreset (0), "the tab showing and Sounds aside");
+        large = true;
+        expect (! w.differsFromPreset (0), "either size's");
+        large = false;
+        w.setLayout (w.layout().close ("mixer"));
+        expect (w.differsFromPreset (0));
+        expect (! w.saveOver (0), "a shipped one");
+        expect (w.saveAsPreset ("Mine", 0));
+        w.openPreset ("Mine");
+        const auto at = w.getCurrent();
+        expect (! w.differsFromPreset (at));
+        w.setLayout (w.layout().close ("devices"));
+        expect (w.differsFromPreset (at) && w.saveOver (at) && ! w.differsFromPreset (at));
+        expect (*w.preset ("Mine") == w.layout());
+
+        expect (w.save());
+        expect (! wwd::Workspaces (folder).hasNewLayouts());
+        const auto file = folder.getChildFile ("workspaces.json");
+        auto v = juce::JSON::parse (file);
+        v.getDynamicObject()->removeProperty ("layouts");
+        file.replaceWithText (juce::JSON::toString (v));
+        wwd::Workspaces old (folder);
+        expect (old.hasNewLayouts());
+        expect (old.save() && ! wwd::Workspaces (folder).hasNewLayouts(), "told once");
     }
 
     void everyPanel()

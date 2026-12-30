@@ -112,6 +112,11 @@ public:
         dockHost.floatOnly = { "settings" };
         dockHost.withHome = [this] (const wwd::Layout& layout, const juce::String& id) { return workspaces.withHome (layout, id); };
         workspaceBar.onChanged = [this] { showWorkspace(); };
+        if (workspaces.hasNewLayouts() && e.getStorage().get (wwd::settings::keepWorkspaces))   // once: the save remembers
+        {
+            statusBar.showNotice (juce::String::fromUTF8 ("Workspaces have new layouts: right-click a tab \xe2\x96\xb8 Reset"));
+            workspaces.save();
+        }
         dockHost.setLayout (withoutPopUps (workspaces.layout()));
         dockHost.onLayoutChanged = [this]
         {
@@ -1193,6 +1198,8 @@ private:
         a.handle ("workspace.new", [this] { workspaceBar.showPresetMenu(); });
         a.handle ("workspace.reset", [this] { workspaces.reset (workspaces.getCurrent()); showWorkspace(); },
                   [this] { return workspaces.preset (workspaces.getTabs()[(size_t) workspaces.getCurrent()].preset).has_value(); });
+        a.handle ("workspace.saveOver", [this] { workspaces.saveOver (workspaces.getCurrent()); },
+                  [this] { return workspaces.hasUserPreset (workspaces.getTabs()[(size_t) workspaces.getCurrent()].preset); });
         a.handle ("workspace.savePreset", [this] { workspaceBar.saveAsPreset (workspaces.getCurrent()); });
         a.handle ("workspace.close", [this] { workspaces.close (workspaces.getCurrent()); showWorkspace(); },
                   [this] { return workspaces.getTabs().size() > 1; });
@@ -1254,7 +1261,8 @@ private:
         juce::ChangeBroadcaster& broadcaster;
         std::function<void()> onChange;
     } shortcutsChanged { shortcuts }, midiMapChanged { midiMap };
-    juce::String lastPicked;   // for followPick
+    juce::String lastClip, lastTrack;   // for followPick
+    bool lastTracksPicked = false;
     wwd::SettingsWatcher settingsChanged { audioEngine.getStorage(), { &wwd::settings::knobsWait, &wwd::settings::computerKeyboard }, [this] { followSettings(); } };
 
     void applyShortcuts()
@@ -1399,6 +1407,9 @@ private:
     void closeSession()
     {
         stopRender();   // it renders the song
+        lastClip.clear();
+        lastTrack.clear();
+        lastTracksPicked = false;
         palette.close();   // its actions would run on the views that go
         juce::PopupMenu::dismissAllActiveMenus();   // so would a right-click menu's
         for (const auto* id : songPanels)   // the session's panels go with it
@@ -1928,25 +1939,30 @@ private:
     }
 
     /** A new pick in the song brings its editor forward (workspaces.md "The editor area follows what you pick"): the
-        picked clip's, else the picked track's devices. */
+        picked clip's, else the devices of a track that was picked. Clips merely going (deleted, or a marker picked
+        instead) are no pick, and neither is a clip in the hand, which may be on its way to a panel showing. */
     void followPick()
     {
+        if (session->selection.isHoldingClip())
+            return;
         const auto clips = session->selection.getClips();
         auto* track = session->selection.getTrack();
-        juce::String picked, editor;
-        if (auto* clip = clips.getFirst())
+        const auto clipNow = clips.isEmpty() ? juce::String() : clips.getFirst()->itemID.toString();
+        const auto trackNow = track != nullptr ? track->itemID.toString() : juce::String();
+        const auto tracksNow = clips.isEmpty() && session->selection.areTracksPicked();
+        juce::String editor;
+        if (clipNow.isNotEmpty() && clipNow != lastClip)
         {
-            picked = "clip " + clip->itemID.toString();
-            auto* on = clip->getTrack();
-            editor = dynamic_cast<wwd::te::AudioClipBase*> (clip) != nullptr ? "audio"
+            auto* on = clips.getFirst()->getTrack();
+            editor = dynamic_cast<wwd::te::AudioClipBase*> (clips.getFirst()) != nullptr ? "audio"
                    : on != nullptr && wwd::isBeatTrack (*on) ? "beat" : "notes";
         }
-        else if (track != nullptr)
-        {
-            picked = "track " + track->itemID.toString();
+        else if (clipNow.isEmpty() && trackNow.isNotEmpty() && (trackNow != lastTrack || (tracksNow && ! lastTracksPicked)))
             editor = "devices";
-        }
-        if (std::exchange (lastPicked, picked) != picked && editor.isNotEmpty())
+        lastClip = clipNow;
+        lastTrack = trackNow;
+        lastTracksPicked = tracksNow;
+        if (editor.isNotEmpty())
             dockHost.changeTo (wwd::followEditor (dockHost.getLayout(), editor, audioEngine.getStorage().get (wwd::settings::editorsFollow)));
     }
 

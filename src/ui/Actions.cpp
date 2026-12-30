@@ -290,6 +290,7 @@ std::vector<ActionInfo> makeList()
     list.insert (list.end(), {
         { "workspace.new", "New workspace from preset...", "Workspaces", "Opens a preset as a new workspace tab", {} },
         { "workspace.reset", "Reset workspace to its preset", "Workspaces", "Puts the current workspace back as its preset has it", {} },
+        { "workspace.saveOver", "Save over your preset", "Workspaces", "Your preset this tab was made from takes its layout", {} },
         { "workspace.savePreset", "Save workspace as preset...", "Workspaces", "Saves the current workspace's layout as a preset", {} },
         { "workspace.close", "Close workspace", "Workspaces", "Closes the current workspace tab", {} },
         { "options.computerKeyboard", "Computer keyboard as MIDI keyboard", "Options", "Plays notes from the letter keys (A to ; with the row above as black keys; Z and X move the octave, C and V the velocity) into the Computer keyboard input, for a machine with no MIDI keyboard", {} },

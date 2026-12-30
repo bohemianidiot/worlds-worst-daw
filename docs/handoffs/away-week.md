@@ -34,7 +34,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | done 2026-12-29, to playtest: the kit and EQ, then Compressor, Filter, Delay, Saturator, Tremolo, Synth, Chord ("8 and 9. Devices"; "For Stephen") |
 | 9 | Devices 2: every other stock device | Opus | not started |
 | 10 | One piece of song, and the major windows revisited | Opus | **done** 2026-12-29, items 1 to 7 (section 10, "How it went") |
-| 11 | Workspaces and their presets | Sonnet | not started |
+| 11 | Workspaces and their presets | Sonnet | **done** 2026-12-29, the four steps (section 11, "How it went"). Porcelain at 1,280 by 720 shows 2 whole tracks, not 3 |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
 **Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 8, 11, 9, 6.4, 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
@@ -300,6 +300,11 @@ Roadmap 22.5. Build [workspaces.md](../systems/workspaces.md), its four steps in
 - **Look:** all six at 1,920×1080 at 150%, and at 2,560×1440, in Graphite, Porcelain and Lava.
 **Done:** the spec's tests; docking.md's old list deleted and pointing there; the Guide's part on workspaces.
 
+**How it went** (29 December)
+- All four steps of workspaces.md are built. **Measured** at 1,280 by 720 points, from the laid-out panels (tests/WorkspaceFitTest.cpp): Graphite 3 whole tracks, a whole octave of Notes, 16 steps by 8 rows, faders 240 points; Porcelain the same but **2 tracks (64 points short of a third)** and faders 160.
+- **Looked at:** all six in Graphite at 1,920x1080 and 2,560x1440 at 150%, some in Porcelain and Lava. **Not tried by hand:** the + list's drawings, the pin's click, a tooltip, a pick bringing a tab forward, Shift+Tab, a mixer strip releasing the pin (the logic is tested in code).
+- **CI for the devices commit (run 52637837379):** Windows passed; GitHub never gave the Mac job a machine, so the Mac hasn't run it.
+
 ## 12. Close
 A simplify session ([process/simplify.md](../process/simplify.md)), the reviewer's full pass on the week's diff, the in-app guide, triage, and one new playtest list that replaces `overnight-playtest.md`: recording and saving still first, short, each step standing alone, for Windows and the Mac. Say plainly what no one has heard or touched yet.
 
@@ -432,3 +437,9 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   6. **The Compressor's picture** is now the sound over the last four seconds, with what it takes away bright. The old curve is faint over it. Clearer, or too much at once?
   7. **Click keys on the Chord's picture** to build a chord. A click changes the picked chord to *Your own*.
   8. **The Synth** reads left to right as the sound goes: oscillators, volume, filter, LFO. It's still wide when the panel is low. Fold what you don't use, or should some start folded?
+- **Workspaces (29 December).** DRAFT calls, say if any is wrong:
+  - *Sounds* has a place at the left of Arrange, Beatmaking and Session, but still shows itself only for sample work (your rule of 2 December). Should those three show it always?
+  - On a small screen Arrange starts with the Notes panel's velocity lane folded and its tools down the side; the Beat view's pads get smaller before fewer than 8 rows show; a narrow mixer shows Main alone.
+  - In Porcelain at your screen's size Arrange shows 2 whole tracks, not 3. A shorter transport in that theme would give the third.
+  - Editors follow what you pick is on; Show editor is Shift+Tab.
+  - *Playtest:* a day on each workspace: which tab is never used?

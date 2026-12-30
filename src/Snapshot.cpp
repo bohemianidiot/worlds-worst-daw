@@ -1,5 +1,6 @@
 #include "Snapshot.h"
 #include "DemoSong.h"
+#include "ui/WorkspaceBar.h"
 
 void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
 {
@@ -112,6 +113,23 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         add ([this, i, shoot] { shoot ("workspace-" + workspaces.getTabs()[(size_t) i].name.toLowerCase(), *getTopLevelComponent()); });
     }
     add ([this, was = workspaces.getCurrent()] { workspaces.switchTo (was); showWorkspace(); });
+    add ([this, shoot]   // the + list, with its drawings; shot at once, as a popover
+    {
+        const std::function<wwd::WorkspaceBar* (juce::Component&)> find = [&find] (juce::Component& in) -> wwd::WorkspaceBar*
+        {
+            for (auto* c : in.getChildren())
+                if (auto* bar = dynamic_cast<wwd::WorkspaceBar*> (c); bar != nullptr || (bar = find (*c)) != nullptr)
+                    return bar;
+            return nullptr;
+        };
+        if (auto* bar = find (*getTopLevelComponent()))
+        {
+            bar->showPresetMenu();
+            if (auto* open = juce::ModalComponentManager::getInstance()->getModalComponent (0))
+                shoot ("workspace-list", *open);
+            juce::PopupMenu::dismissAllActiveMenus();
+        }
+    });
     // The Beat view edits the demo's drum clip, the Notes panel its chords.
     const auto editFirst = [this] (bool beat)
     {

@@ -184,7 +184,7 @@ const std::vector<Thing>& things()
         { "topic", "Guide cards", "card", true, {}, { "browser/guide" }, "help" },
         { "properties", "Properties", "card", true, {}, { "arrangement/notes/portal" }, "inspector" },
 
-        { "button", "Buttons", "all", true, {}, { "window/button", "window/menu" }, "drop-down" },
+        { "button", "Buttons", "all", true, {}, { "window/button", "window/menu", "window/workspace-drawing" }, "drop-down" },
         { "button.on", "Buttons that are on", "button", true, {}, {}, "active lit" },
         { "scene", "Scenes", "button", true, {}, { "arrangement/session/scene" }, "session" },
         { "source", "Modulation sources", "button", true, {}, { "devices/source" }, "lfo" },
