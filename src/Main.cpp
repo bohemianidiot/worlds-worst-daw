@@ -1147,6 +1147,13 @@ private:
             look.showCode (show);
         }, nullptr, [this] { return look.isCodeShown() && dockHost.isOpen ("look"); });
         a.handle ("look.saveAs", [this] { look.saveAs(); });
+        a.handle ("view.editor", [this]
+        {
+            if (const auto folded = wwd::toggleEditorArea (dockHost.getLayout()))
+                dockHost.changeTo (*folded);
+            else
+                dockHost.showPanel ("devices");
+        });
         a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
         a.handle ("view.maximise", [this]
         {
@@ -1245,6 +1252,7 @@ private:
         juce::ChangeBroadcaster& broadcaster;
         std::function<void()> onChange;
     } shortcutsChanged { shortcuts }, midiMapChanged { midiMap };
+    juce::String lastPicked;   // for followPick
     wwd::SettingsWatcher settingsChanged { audioEngine.getStorage(), { &wwd::settings::knobsWait, &wwd::settings::computerKeyboard }, [this] { followSettings(); } };
 
     void applyShortcuts()
@@ -1916,6 +1924,29 @@ private:
         return track != nullptr && ! track->pluginList.getPluginsOfType<wwd::SamplerPlugin>().isEmpty();
     }
 
+    /** A new pick in the song brings its editor forward (workspaces.md "The editor area follows what you pick"): the
+        picked clip's, else the picked track's devices. */
+    void followPick()
+    {
+        const auto clips = session->selection.getClips();
+        auto* track = session->selection.getTrack();
+        juce::String picked, editor;
+        if (auto* clip = clips.getFirst())
+        {
+            picked = "clip " + clip->itemID.toString();
+            auto* on = clip->getTrack();
+            editor = dynamic_cast<wwd::te::AudioClipBase*> (clip) != nullptr ? "audio"
+                   : on != nullptr && wwd::isBeatTrack (*on) ? "beat" : "notes";
+        }
+        else if (track != nullptr)
+        {
+            picked = "track " + track->itemID.toString();
+            editor = "devices";
+        }
+        if (std::exchange (lastPicked, picked) != picked && editor.isNotEmpty())
+            dockHost.changeTo (wwd::followEditor (dockHost.getLayout(), editor, audioEngine.getStorage().get (wwd::settings::editorsFollow)));
+    }
+
     /** Shows or hides the browser by the remembered choice for this kind of work. */
     void updateBrowser()
     {
@@ -1954,6 +1985,7 @@ private:
         if (session != nullptr && source == &session->selection)
         {
             updateBrowser();
+            followPick();
             return;
         }
 

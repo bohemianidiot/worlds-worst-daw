@@ -1088,6 +1088,30 @@ Layout fromVar (const juce::var& v)
 } // namespace layoutFile
 
 // ---------------------------------------------------------------------------------------------------------------------
+Layout followEditor (const Layout& layout, const juce::String& editor, bool on)
+{
+    static const juce::StringArray editors { "devices", "notes", "audio", "beat" };
+    const auto* group = layout.groupOf (editor);
+    if (! on || group == nullptr)
+        return layout;
+    const auto shown = group->panels[group->selected];
+    return shown != editor && editors.contains (shown) ? layout.select (editor) : layout;
+}
+
+std::optional<Layout> toggleEditorArea (const Layout& layout)
+{
+    for (const auto* id : { "devices", "notes", "audio" })
+        if (const auto* group = layout.groupOf (id))
+        {
+            const auto fold = layout.collapsed.count (group->panels[group->selected]) == 0;
+            auto out = layout;
+            for (const auto& panel : group->panels)
+                out = out.collapse (panel, fold);
+            return out;
+        }
+    return std::nullopt;
+}
+
 const std::vector<LayoutPreset>& shippedPresets()
 {
     // DRAFT contents (docs/systems/workspaces.md "What ships"). Sizes in logical px; grow sizes are proportions.

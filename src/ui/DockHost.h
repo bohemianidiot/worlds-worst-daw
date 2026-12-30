@@ -59,6 +59,8 @@ public:
         main window's (View ▸ Bring all panels on screen). */
     void bringAllOnScreen();
     void toggleCollapsed (const juce::String& id);
+    /** A layout the app worked out from this one (the editor area following, Show editor): kept, as the user's changes are. */
+    void changeTo (Layout l) { change (std::move (l)); }
     /** The panel fills the whole docking area, or goes back (docking.md "Collapse and maximise"). The layout
         doesn't change. */
     void toggleMaximised (const juce::String& id);

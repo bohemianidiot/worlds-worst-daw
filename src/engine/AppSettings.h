@@ -66,6 +66,10 @@ inline const AppSetting<OpensWith> opensWith { { .id = "opensWith", .group = ope
 inline const AppSetting<bool> keepWorkspaces { { .id = "keepWorkspaces", .group = opening, .name = "Open workspaces as I left them",
     .help = "Off, every launch puts the tabs back to the presets they were made from.", .words = "launch layout panels tabs reset start" }, true };
 
+inline const AppSetting<bool> editorsFollow { { .id = "editorsFollow", .group = opening, .name = "Editors follow what you pick",
+    .help = "Pick a MIDI clip and Notes comes forward, an audio clip Audio, a track Devices, wherever an editor is showing. Off, the tabs stay as you set them.",
+    .words = "notes audio devices tab piano roll show switch automatically" }, true };
+
 // Arrangement
 inline const AppSetting<bool> sectionsMoveMusic { { .id = "sections.moveMusic", .group = arrangement, .name = "Moving a section moves its music",
     .help = "Dragging, copying or duplicating a section takes the clips, automation and markers under it. Off, only the section's label moves and the music stays.",

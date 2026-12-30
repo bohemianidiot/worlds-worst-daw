@@ -211,6 +211,13 @@ constexpr int largeWidth = 1600, largeHeight = 880;
 /** The shipped presets, in order (DRAFT contents): Arrange, Recording, Beatmaking, Session, Mixing, Mastering, Everything. */
 const std::vector<LayoutPreset>& shippedPresets();
 
+/** The editor area (workspaces.md "The editor area follows what you pick"): the group the Devices panel is in, with
+    Notes and Audio. `editor` (devices, notes, audio or beat) comes forward in the group that has it, only where that group
+    is showing another editor: nothing opens, closes or covers anything else. Unchanged when `on` is false. */
+Layout followEditor (const Layout&, const juce::String& editor, bool on);
+/** *Show editor*: the editor area folded to its tabs, and back. Nothing when no panel of it is open. */
+std::optional<Layout> toggleEditorArea (const Layout&);
+
 /** The workspace tabs and the preset library (docking.md "Workspaces and presets"). Each tab is a live layout whose
     changes stick, kept in `<folder>/workspaces.json`; a missing or unreadable file opens one tab per shipped preset.
     The user's presets are `<folder>/presets/<name>.json`; one named as a shipped preset stands in for it, and shipped

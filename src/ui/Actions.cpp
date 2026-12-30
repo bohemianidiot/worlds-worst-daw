@@ -264,6 +264,7 @@ std::vector<ActionInfo> makeList()
         { "look.pick", "Pick a part to style", "Look", "Then click anything in the app: the Look panel shows what it's made of", {} },
         { "look.code", "The look as code", "Look", "Your changes and the theme as text, beside the controls", {} },
         { "look.saveAs", "Save the look as a theme...", "Look", "A theme of your own, from this one and your changes", {} },
+        { "view.editor", "Show editor", "View", "Folds the editor area (Devices, Notes and Audio) to its tabs, and back", { key (juce::KeyPress::tabKey, shift) } },
         { "view.routing", "Routing...", "View", "Opens the routing matrix", {} },
         { "view.maximise", "Maximise panel", "View", "The focused panel fills the window; again to put it back", { key (juce::KeyPress::tabKey) } },
         { "view.popOut", "Pop out to window", "View", "Moves the focused panel into a window of its own", { key ('w', ctrl | shift) } },

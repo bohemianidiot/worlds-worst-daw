@@ -366,6 +366,7 @@ public:
 
         workspacesAndPresets();
         screens();
+        editorArea();
         everyPanel();
         oldTabs();
     }
@@ -387,6 +388,31 @@ public:
         large = true;
         w.openPreset ("Arrange");
         expect (w.layout() == *w.preset ("Arrange") && w.layout() != small);
+    }
+
+    void editorArea()
+    {
+        beginTest ("the editor area follows a pick: only where an editor is showing, and not with the setting off");
+        const auto& presets = wwd::shippedPresets();
+        const auto arrange = presets.front().layout;
+        const auto shown = [] (const Layout& l) { const auto* g = l.groupOf ("notes"); return g->panels[g->selected]; };
+        const auto notes = wwd::followEditor (arrange, "notes", true);
+        expectEquals (shown (notes), juce::String ("notes"));
+        expect (notes.panelIds() == arrange.panelIds() && notes.collapsed == arrange.collapsed, "nothing opens or closes");
+        expectEquals (shown (wwd::followEditor (notes, "audio", true)), juce::String ("audio"));
+        expectEquals (shown (wwd::followEditor (notes, "devices", true)), juce::String ("devices"));
+        expect (wwd::followEditor (arrange, "notes", false) == arrange, "off");
+        const auto mixerShown = arrange.dock ({ "notes" }, "arrangement", DockSide::centre)->select ("arrangement");
+        expect (wwd::followEditor (mixerShown, "notes", true) == mixerShown, "never over the arrangement");
+        expect (wwd::followEditor (arrange, "beat", true) == arrange, "not open: nothing");
+
+        beginTest ("Show editor folds the editor area to its tabs, and back");
+        const auto folded = *wwd::toggleEditorArea (arrange);
+        for (const auto* id : { "devices", "notes", "audio" })
+            expect (folded.collapsed.count (id) == 1, id);
+        expect (folded.collapsed.count ("arrangement") == 0);
+        expect (*wwd::toggleEditorArea (folded) == arrange);
+        expect (! wwd::toggleEditorArea (arrange.close ("devices").close ("notes").close ("audio")).has_value());
     }
 
     void everyPanel()
