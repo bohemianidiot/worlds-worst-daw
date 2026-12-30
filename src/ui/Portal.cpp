@@ -1,4 +1,5 @@
 #include "Portal.h"
+#include "AskForName.h"
 #include "Container.h"
 #include "DragFeel.h"
 #include "MapSpot.h"
@@ -2247,14 +2248,10 @@ juce::PopupMenu Portal::presetMenu (const juce::String& tabId)
         m.addItem (name, [this, tabId, name] { applyPreset (tabId, name); });
         rename.addItem (name, [this, key, name]
         {
-            auto* w = new juce::AlertWindow ("Rename preset", {}, juce::MessageBoxIconType::NoIcon);
-            w->addTextEditor ("name", name);
-            w->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
-            w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-            w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w, key, name] (int result)
+            askForName ("Rename preset", name, [this, key, name] (const juce::String& typed)
             {
-                const auto to = w->getTextEditorContents ("name").trim();
-                if (result == 1 && to.isNotEmpty() && to != name)
+                const auto to = typed.trim();
+                if (to.isNotEmpty() && to != name)
                 {
                     auto presets = presetsOf (Saved::get (*this, key));
                     auto* o = presets.getDynamicObject();
@@ -2262,7 +2259,7 @@ juce::PopupMenu Portal::presetMenu (const juce::String& tabId)
                     o->removeProperty (name);
                     Saved::set (*this, key, juce::JSON::toString (presets, true));
                 }
-            }), true);
+            }, "Rename");
         });
         remove.addItem (name, [this, key, name]
         {
@@ -2274,15 +2271,11 @@ juce::PopupMenu Portal::presetMenu (const juce::String& tabId)
     m.addSeparator();
     m.addItem ("Save as preset...", [this, tabId]
     {
-        auto* w = new juce::AlertWindow ("Save as preset", "A name for this tab's settings", juce::MessageBoxIconType::NoIcon);
-        w->addTextEditor ("name", {});
-        w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w, tabId] (int result)
+        askForName ("Save as preset", {}, [this, tabId] (const juce::String& typed)
         {
-            if (const auto name = w->getTextEditorContents ("name").trim(); result == 1 && name.isNotEmpty())
+            if (const auto name = typed.trim(); name.isNotEmpty())
                 savePreset (tabId, name);
-        }), true);
+        }, "Save", "A name for this tab's settings");
     });
     m.addSubMenu ("Rename", rename, ! names.isEmpty());
     m.addSubMenu ("Delete", remove, ! names.isEmpty());

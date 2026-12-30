@@ -1,4 +1,5 @@
 #include "BeatView.h"
+#include "AskForName.h"
 #include "DragFeel.h"
 #include "GrooveShape.h"
 #include "Panel.h"
@@ -362,18 +363,14 @@ public:
 
     void rename()
     {
-        auto* window = new juce::AlertWindow ("Rename row", {}, juce::MessageBoxIconType::NoIcon, this);
-        window->addTextEditor ("name", sampler->getSampleName());
-        window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
-        window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-        window->enterModalState (true, juce::ModalCallbackFunction::create ([window, s = sampler] (int result)
+        askForName ("Rename row", sampler->getSampleName(), [s = sampler] (const juce::String& typed)
         {
-            if (const auto name = window->getTextEditorContents ("name").trim(); result == 1 && name.isNotEmpty())
+            if (const auto name = typed.trim(); name.isNotEmpty())
             {
                 s->edit.getUndoManager().beginNewTransaction();
                 s->setSampleName (name);
             }
-        }), true);
+        }, "Rename", {}, this);
     }
 
     void chooseSample()

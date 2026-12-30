@@ -1,4 +1,5 @@
 #include "GrooveButton.h"
+#include "AskForName.h"
 #include "OperationCard.h"
 #include "PortalRows.h"
 #include "theme/Material.h"
@@ -223,20 +224,15 @@ void GrooveButton::showAmounts()
 
 void GrooveButton::rename (const juce::String& name)
 {
-    juce::Component::SafePointer<GrooveButton> safe (this);
-    auto* window = new juce::AlertWindow ("Rename groove", {}, juce::MessageBoxIconType::NoIcon, this);
-    window->addTextEditor ("name", name);
-    window->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    window->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    window->enterModalState (true, juce::ModalCallbackFunction::create ([window, safe, name] (int result)
+    askForName ("Rename groove", name, [safe = juce::Component::SafePointer (this), name] (const juce::String& typed)
     {
         auto* c = safe != nullptr ? safe->clipOf() : nullptr;
-        if (result != 1 || c == nullptr)
+        if (c == nullptr)
             return;
         c->edit.getUndoManager().beginNewTransaction();
-        renameGroove (c->edit, name, window->getTextEditorContents ("name"));
+        renameGroove (c->edit, name, typed);
         safe->refresh();
-    }), true);
+    }, "Rename", {}, this);
 }
 
 PortalRow grooveRow (const juce::String& id, std::function<te::MidiClip*()> clipOf, Actions& actions, ActionScope& scope, std::function<void()> onAmounts)
