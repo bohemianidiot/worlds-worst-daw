@@ -221,6 +221,11 @@ SamplerPlugin::Status SamplerPlugin::getStatus() const { return shared->status.l
 void SamplerPlugin::setRowNote (int n)              { state.setProperty (rowNoteID, n, getUndoManager()); }
 int SamplerPlugin::getRowNote() const               { return rowNote.load(); }
 
+double SamplerPlugin::getSecondsTuned() const
+{
+    return shared->seconds.load() / std::exp2 ((tune->getCurrentValue() + fineTune->getCurrentValue() / 100.0) / 12.0);
+}
+
 std::shared_ptr<const Waveform> SamplerPlugin::getWaveform() const
 {
     const std::scoped_lock lock (shared->waveLock);
@@ -620,6 +625,7 @@ void SamplerPlugin::applyToBuffer (const te::PluginRenderContext& fc)
         if (voice.stage != Voice::Stage::off && (newest == nullptr || voice.age > newest->age))
             newest = &voice;
     playPosition = newest != nullptr && sample != nullptr ? (float) (newest->position / sample->audio.getNumSamples()) : -1.0f;
+    levelOut.write (left, right, fc.bufferNumSamples);
 
     shared->sample.release();
 }

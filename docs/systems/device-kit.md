@@ -80,12 +80,12 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 | Saturator | dial | *Built.* **Drive**; its curve beside it; type list; Output fader | Drive, Mix |
 | Crusher | picture | *Built.* **The wave in its steps**, dragged for rate and bits | picture, Mix |
 | Pitch | dial | *Built.* **Semitones** as a large stepper; Fine from the middle; Window number | Semitones, Mix |
-| Vocoder | picture | **The voice's bands**; Bands stepper; Formant from the middle | picture, Formant |
+| Vocoder | picture | *Built.* **The voice's bands** as they sound (nothing on it to drag); Formant from the middle, first; Bands stepper; its own sound's note, chord and noise together; Output a fader with a meter | picture, Formant |
 | Utility | dial | *Built.* **Gain** as a fader with a meter; Pan from the middle, Width from 0; flips as switches (no Mono switch: Width at 0% is mono) | Gain |
-| Sampler | picture | **The sound**, with start, end, loop and fades as handles; Tune stepper | picture, Level |
+| Sampler | picture | *Built.* **The sound**, with start, end, loop and the fade in (Attack: a line the wave grows along, from End with Reverse) as handles. Release isn't on it: it runs from when the key is let go, wherever the sound is by then. Tune stepper; Volume a fader with a meter | picture, Level |
 | Synth | picture | *Built, but for the window.* **Envelope** with three handles, the oscillators as blocks (wave pictures, octave stepper) before it, filter after, Volume a fader with a meter; its own window with every control | picture, Cutoff |
-| Wavetable | picture | **The two tables**; a block each (table list, position on the picture, copies stepper); its own window | picture, Cutoff |
-| Keys | dial | **Tone**; Type as a row of pictures of the instruments; Pedal and Tremolo behind it | Type, Tone |
+| Wavetable | picture | *Built, but for the window.* **The two tables**; a block each (table list, position on the picture, Pitch stepper), then copies, filter and volume; the second envelope, LFOs and links start folded; Volume a fader with a meter; its own window | picture, Cutoff |
+| Keys | dial | *Built.* **Tone**; Type as a row of pictures of the five instruments (`piano`, `electricPiano`, `organ`, `clav`, `mallets` in Icons.cpp, so a theme can redraw them); how it's struck and rings under it, then Movement; Volume a fader with a meter (there is no Pedal setting: the pedal is played) | Type, Tone |
 | Arpeggiator | picture | *Built.* **The pattern as steps**, sixteen of them as it plays three held keys, with their length, lateness and loudness (paler all over the less often a step plays; Random is one example); dragged for Gate and Octaves; Style list; Octaves stepper; Step list | picture |
 | Chord | picture | *Built.* **A small keyboard** with the notes it plays lit and a ring on the key you play; a click adds a note or takes it out, which makes what is lit a chord of your own, with Inversion back at 0; Shape list; Inversion stepper | picture |
 | Scale | picture | *Built.* **A small keyboard** (the Chord's, `KeyboardFace`) with the scale's notes lit and a ring on its home note; a click on a key makes it the home note; Key and Scale lists; Transpose stepper | picture |

@@ -38,7 +38,8 @@ juce::String pictureOf (const juce::String& choice)
     static const std::map<juce::String, juce::String> pictures {
         { "Sine", "sine" }, { "Triangle", "triangle" }, { "Saw", "saw" }, { "Square", "square" }, { "Random", "random" },
         { "Low pass", "lowPass" }, { "Low 12", "lowPass" }, { "Low 24", "lowPassSteep" }, { "Band pass", "bandPass" }, { "Band", "bandPass" },
-        { "High pass", "highPass" }, { "High", "highPass" }, { "Notch", "notch" }, { "Off", "flat" } };
+        { "High pass", "highPass" }, { "High", "highPass" }, { "Notch", "notch" }, { "Off", "flat" },
+        { "Piano", "piano" }, { "Electric", "electricPiano" }, { "Organ", "organ" }, { "Clav", "clav" }, { "Mallets", "mallets" } };
     const auto found = pictures.find (choice);
     return found != pictures.end() ? found->second : juce::String();
 }

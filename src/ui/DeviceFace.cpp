@@ -841,6 +841,23 @@ private:
     bool looping() const { return sampler.loop->getCurrentValue() >= 0.5f; }
     float xOf (const te::AutomatableParameter::Ptr& p, juce::Rectangle<float> a) const { return a.getX() + a.getWidth() * baseValue (*p) / 100.0f; }
 
+    // Attack: the line the sound fades in along, from where it starts (at End and leftwards with Reverse), its dot near the top,
+    // clear of the wave.
+    static constexpr float dotAt = 0.875f;
+    bool backwards() const { return sampler.reverse->getCurrentValue() >= 0.5f; }
+    float fadeFrom (juce::Rectangle<float> a) const { return xOf (backwards() ? sampler.end : sampler.start, a); }
+    /** How far across the picture a second is, towards where the sound goes. */
+    float acrossASecond (juce::Rectangle<float> a) const
+    {
+        const auto seconds = (float) sampler.getSecondsTuned();
+        return seconds > 0.0f ? (backwards() ? -1.0f : 1.0f) * a.getWidth() / seconds : 0.0f;
+    }
+    juce::Point<float> fadeDot (juce::Rectangle<float> a) const
+    {
+        const auto x = fadeFrom (a) + acrossASecond (a) * baseValue (*sampler.attack) * dotAt;
+        return { juce::jlimit (a.getX(), a.getRight(), x), a.getBottom() - a.getHeight() * dotAt };
+    }
+
     void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
@@ -859,12 +876,15 @@ private:
             g.fillRect (juce::Rectangle<float>::leftTopRightBottom (loopFrom, a.getY(), std::max (loopFrom, to), a.getBottom()));
         }
         const auto step = a.getWidth() / (float) wave->size();
+        const auto fade = acrossASecond (a) * baseValue (*sampler.attack);
         for (size_t i = 0; i < wave->size(); ++i)
         {
             const auto x = a.getX() + step * (float) i;
-            const auto top = a.getCentreY() - juce::jlimit (0.0f, 1.0f, (*wave)[i].getEnd()) * a.getHeight() / 2.0f;
-            const auto bottom = a.getCentreY() - juce::jlimit (-1.0f, 0.0f, (*wave)[i].getStart()) * a.getHeight() / 2.0f;
-            g.setColour (x >= from && x < to ? ink : faint);
+            const auto plays = x >= from && x < to;
+            const auto loud = (plays && fade != 0.0f ? juce::jlimit (0.0f, 1.0f, (x - fadeFrom (a)) / fade) : 1.0f) * a.getHeight() / 2.0f;
+            const auto top = a.getCentreY() - juce::jlimit (0.0f, 1.0f, (*wave)[i].getEnd()) * loud;
+            const auto bottom = a.getCentreY() - juce::jlimit (-1.0f, 0.0f, (*wave)[i].getStart()) * loud;
+            g.setColour (plays ? ink : faint);
             g.fillRect (x, top, std::max (step, 1.0f), std::max ((float) t.line, bottom - top));
         }
 
@@ -880,6 +900,14 @@ private:
         handle (to, a.getY() + d / 2.0f);
         if (looping())
             handle (loopFrom, a.getBottom() - d / 2.0f);
+        {
+            juce::Graphics::ScopedSaveState clip (g);
+            g.reduceClipRegion (a.toNearestInt());
+            const auto x = fadeFrom (a);
+            g.setColour (ink);
+            g.drawLine ({ x, a.getBottom(), x + fade, a.getY() }, curveWidth (t));
+            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (fadeDot (a)));
+        }
 
         if (const auto at = sampler.getPlayPosition(); at >= 0.0f)
         {
@@ -894,6 +922,11 @@ private:
         const auto reach = (float) themeOf (*this).size.toggle / 2.0f;
         if (sampler.getWaveform() == nullptr || ! a.expanded (reach).contains (p))
             return nullptr;
+        // The fade's dot may be just under Start's or End's: the nearer one.
+        const auto dotOf = [&] (const te::AutomatableParameter::Ptr& edge) { return juce::Point<float> (xOf (edge, a), a.getY() + (float) themeOf (*this).space.m / 2.0f); };
+        const auto toFade = p.getDistanceFrom (fadeDot (a)), toEdge = std::min (p.getDistanceFrom (dotOf (sampler.start)), p.getDistanceFrom (dotOf (sampler.end)));
+        if (sampler.getSecondsTuned() > 0.0 && toFade <= reach && toFade < toEdge)
+            return sampler.attack.get();
         const auto fromStart = std::abs (p.x - xOf (sampler.start, a)), fromEnd = std::abs (p.x - xOf (sampler.end, a));
         const auto fromLoop = std::abs (p.x - xOf (sampler.loopStart, a));
         if (looping() && fromLoop <= reach && (p.y > a.getCentreY() || std::min (fromStart, fromEnd) > reach))
@@ -922,6 +955,12 @@ private:
         if (dragged == nullptr)
             return;
         const auto a = screenArea();
+        if (dragged == sampler.attack.get())
+        {
+            const auto& range = dragged->valueRange;
+            const auto seconds = (e.position.x - fadeFrom (a)) / acrossASecond (a) / dotAt;
+            return move->set (range.convertTo0to1 (juce::jlimit (range.start, range.end, seconds)));
+        }
         auto value = juce::jlimit (0.0f, 1.0f, (e.position.x - a.getX()) / a.getWidth());
         constexpr auto least = 0.002f;   // Start stays before End
         if (dragged == sampler.start.get())
@@ -943,6 +982,12 @@ private:
     {
         if (auto* p = handleAt (e.position))
             ParameterGesture (*p).set (p == sampler.end.get() ? 1.0f : 0.0f);
+    }
+
+    juce::String getTooltip() override
+    {
+        const auto* p = handleAt (getMouseXYRelative().toFloat());
+        return p != nullptr ? "Drag for " + p->getParameterName() + ". Double-click to put it back." : juce::String();
     }
 
     void mouseMove (const juce::MouseEvent& e) override

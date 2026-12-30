@@ -3,6 +3,9 @@
 #include "engine/Sampler.h"
 #include "engine/Song.h"
 #include "engine/WholeFile.h"
+#include "ui/DeviceFace.h"
+#include "ui/theme/ThemeLookAndFeel.h"
+#include "ui/theme/ThemeManager.h"
 #include "TestEngine.h"
 
 namespace
@@ -101,6 +104,47 @@ public:
             auto plugin = sampler ("noise.wav");
             const auto out = render (*plugin, 6000, { { 0, on (72) } });
             expectWithinAbsoluteError (lastSound (out), 2399, 2);
+        }
+
+        beginTest ("The fade on its picture is Attack, as long as it lasts there, whatever Tune makes of the sample");
+        {
+            wwd::ThemeLookAndFeel lookAndFeel;
+            lookAndFeel.apply (wwd::ThemeManager::graphite());
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+            auto plugin = sampler ("dc.wav");   // a second long
+            auto& s = dynamic_cast<wwd::SamplerPlugin&> (*plugin);
+            auto face = wwd::DeviceFace::forPlugin (s);
+            face->setSize (400, 200);
+            const auto dragFade = [&] (float fromX, float toX, float y = 32.0f)   // near the top, under Start's dot; across half the picture
+            {
+                const auto mouse = [&] (float x)
+                {
+                    const auto now = juce::Time::getCurrentTime();
+                    return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { x, y }, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                             face.get(), face.get(), now, { fromX, y }, now, 1, true);
+                };
+                juce::Component& c = *face;
+                c.mouseDown (mouse (fromX));
+                c.mouseDrag (mouse (toX));
+                c.mouseUp (mouse (toX));
+                return s.attack->getCurrentValue();
+            };
+            expectWithinAbsoluteError (dragFade (10.0f, 200.0f), 0.5f / 0.875f, 0.03f);
+            s.attack->setParameter (0.0f, juce::sendNotification);
+            s.tune->setParameter (12.0f, juce::sendNotification);
+            expectWithinAbsoluteError (s.getSecondsTuned(), 0.5, 0.001);
+            expectWithinAbsoluteError (dragFade (10.0f, 200.0f), 0.25f / 0.875f, 0.03f);
+            s.attack->setParameter (2.0f, juce::sendNotification);   // longer than the sound: its dot waits under End's
+            expectEquals (dragFade (390.0f, 200.0f, 12.0f), 2.0f, "End's dot is still End's");
+            expectLessThan (s.end->getCurrentValue(), 60.0f);
+            s.end->setParameter (100.0f, juce::sendNotification);
+            s.attack->setParameter (0.0f, juce::sendNotification);
+            s.reverse->setParameter (1.0f, juce::sendNotification);
+            expectWithinAbsoluteError (dragFade (390.0f, 200.0f), 0.25f / 0.875f, 0.03f, "backwards it starts at End");
+            expectEquals (s.start->getCurrentValue(), 0.0f);
+            expectEquals (s.end->getCurrentValue(), 100.0f);
+            face.reset();
+            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
         }
 
         beginTest ("A beat row answers only its note, plays it at a C4's pitch, and takes a Pitch sent just before it");

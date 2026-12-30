@@ -32,7 +32,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
 | 8 | Devices 1: the kit of controls and pictures, and the first devices on it | Opus | done 2026-12-29, to playtest: the kit and EQ, then Compressor, Filter, Delay, Saturator, Tremolo, Synth, Chord ("8 and 9. Devices"; "For Stephen") |
-| 9 | Devices 2: every other stock device | Opus | half done 2026-12-29: Limiter, Gate, Reverb, Chorus, Phaser, Crusher, Pitch, Utility, Arpeggiator, Scale, Randomiser, Note echo. Left: Vocoder, Sampler, Wavetable, Keys |
+| 9 | Devices 2: every other stock device | Opus | done 2026-12-29, to playtest: every stock device has its look ("8 and 9. Devices"; "For Stephen"). Left: the synths' own windows |
 | 10 | One piece of song, and the major windows revisited | Opus | **done** 2026-12-29, items 1 to 7 (section 10, "How it went") |
 | 11 | Workspaces and their presets | Sonnet | **done** 2026-12-29, the four steps (section 11, "How it went"). Porcelain at 1,280 by 720 shows 2 whole tracks, not 3 |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
@@ -255,7 +255,8 @@ Roadmap 14.1 and 14.2, no longer on hold (his ask 5). Direction already chosen: 
 - **One device of each kind** (29 December, second half): dynamics (Compressor), filter (Filter), time (Delay), colour (Saturator, the one with a main dial), movement (Tremolo), synth (Synth), MIDI effect (Chord). Every card now goes through one layout, `BlockLayout`; a device's look is a short table (`arrange` in DeviceLayout.cpp) and, where the plan says so, handles on its picture in DeviceFace.cpp. The Sampler's *Whole sample* reads at full size: long words take two cells.
 - **First half of section 9 built** (29 December): Limiter, Gate, Reverb, Chorus, Phaser, Crusher, Pitch, Utility. Pitch's large stepper is wider, its number no bigger.
 - **The MIDI effects built** (29 December): Arpeggiator, Scale, Randomiser, Note echo. `KeyboardFace` is the Chord's keyboard, shared with Scale.
-- **Left for section 9:** Vocoder, Sampler, Wavetable, Keys. For each: a table, its picture from device-kit.md, and `levelOut.write` in the device if it gets a fader with a meter (every effect and synth has it; the Limiter, Utility and Sampler don't).
+- **The rest built** (29 December): Vocoder, Sampler, Wavetable, Keys. The Sampler's picture has its fade in as a handle. Every stock device now has a look.
+- **Left for later:** the Synth's and the Wavetable's own windows (planned in device-kit.md, filed in 14-look.md). For a new device: a table, its picture from device-kit.md, and `levelOut.write` in the device if it gets a fader with a meter (every stock effect and instrument has it).
 - **Not tried with a real mouse:** the handles, folding and the keyboard are tested with made-up mouse events and looked at in the three themes (`--screens=device-kinds*`).
 - **Not built, specified:** condensed and minimised cards, A/B, a stock device's own window. **Not touched:** "+ Macro" and "+ Chain" over a low rack's values (14-look.md).
 - **Not tried by hand:** handles, steppers and switches are tested in code and looked at (`--screens=device-kit`), not worked with a mouse in the running app.
@@ -443,6 +444,9 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   10. **Utility has no Mono switch:** Width at 0% is mono. Its Width dial fills from 0, not from the middle. Want a switch?
   11. **Pitch's semitones** is a wide - / + field, not a bigger number. Bigger type for it?
   12. **The MIDI effects** (DRAFT): the Arpeggiator draws its pattern as if you held three keys; should it show the keys you really hold? A click on Scale's keyboard sets its home note. Drag Note echo's picture up for pitch, sideways for fade.
+  13. **The Sampler's fade in** is drawn on the sound, and the wave grows along it. Release isn't there, as it depends on when you let go. Miss it?
+  14. **Keys' five pictures** (grand, electric, organ, clav, mallets): can you tell them apart? Nothing names them until you point at the row and read the one in use.
+  15. **The Wavetable** is still wide when the panel is low, as the Synth is.
 - **Workspaces (29 December).** DRAFT calls, say if any is wrong:
   - *Sounds* has a place at the left of Arrange, Beatmaking and Session, but still shows itself only for sample work (your rule of 2 December). Should those three show it always?
   - On a small screen Arrange starts with the Notes panel's velocity lane folded and its tools down the side; the Beat view's pads get smaller before fewer than 8 rows show; a narrow mixer shows Main alone.

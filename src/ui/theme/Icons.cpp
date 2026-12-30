@@ -240,6 +240,50 @@ Icon bandPass()     { return hump (0.86f, 0.2f); }
 Icon bell()         { return hump (0.66f, 0.2f); }
 Icon notch()        { return hump (0.24f, 0.86f); }
 
+/** The keyboards Keys can be: a grand from above, an electric piano on its legs, an organ's pipes, a clav's string and
+    the hammer that strikes it, and a mallet over its bars. */
+Icon piano()
+{
+    Icon icon;
+    line (icon.line, { { 0.12f, 0.9f }, { 0.12f, 0.1f }, { 0.36f, 0.1f } });
+    icon.line.cubicTo (0.62f, 0.1f, 0.5f, 0.46f, 0.72f, 0.5f);
+    icon.line.cubicTo (0.88f, 0.54f, 0.88f, 0.64f, 0.88f, 0.9f);
+    icon.line.closeSubPath();
+    line (icon.line, { { 0.12f, 0.7f }, { 0.88f, 0.7f } });
+    return icon;
+}
+Icon electricPiano()
+{
+    auto icon = drawn ({ { 0.04f, 0.24f }, { 0.96f, 0.24f }, { 0.96f, 0.54f }, { 0.04f, 0.54f } });
+    icon.line.closeSubPath();
+    line (icon.line, { { 0.24f, 0.54f }, { 0.14f, 0.92f } });
+    line (icon.line, { { 0.76f, 0.54f }, { 0.86f, 0.92f } });
+    return icon;
+}
+Icon organPipes()
+{
+    Icon icon;
+    for (const auto& [x, top] : { std::pair (0.1f, 0.4f), std::pair (0.32f, 0.22f), std::pair (0.54f, 0.08f), std::pair (0.76f, 0.3f) })
+        icon.solid.addRectangle (x, top, 0.14f, 0.92f - top);
+    return icon;
+}
+Icon clav()
+{
+    auto icon = drawn ({ { 0.04f, 0.26f }, { 0.96f, 0.26f } });
+    line (icon.line, { { 0.5f, 0.42f }, { 0.5f, 0.88f } });
+    line (icon.line, { { 0.24f, 0.88f }, { 0.76f, 0.88f } });
+    icon.solid.addRectangle (0.38f, 0.38f, 0.24f, 0.16f);
+    return icon;
+}
+Icon mallets()
+{
+    auto icon = drawn ({ { 0.5f, 0.3f }, { 0.94f, 0.08f } });
+    icon.solid.addEllipse (0.28f, 0.22f, 0.24f, 0.24f);
+    for (const auto& [x, top] : { std::pair (0.06f, 0.6f), std::pair (0.3f, 0.64f), std::pair (0.54f, 0.68f), std::pair (0.78f, 0.72f) })
+        icon.solid.addRectangle (x, top, 0.15f, 0.92f - top);
+    return icon;
+}
+
 /** One level, then another. */
 Icon shelf (float left, float right)
 {
@@ -260,7 +304,8 @@ const std::pair<const char*, Icon (*)()> stock[] = { { "record", record }, { "mu
                                                      { "capture", capture }, { "metronome", metronome },
                                                      { "sine", sine }, { "triangle", triangle }, { "saw", saw }, { "square", square }, { "random", randomSteps },
                                                      { "lowPass", lowPass }, { "lowPassSteep", lowPassSteep }, { "highPass", highPass }, { "bandPass", bandPass },
-                                                     { "notch", notch }, { "flat", flat }, { "bell", bell }, { "lowShelf", lowShelf }, { "highShelf", highShelf } };
+                                                     { "notch", notch }, { "flat", flat }, { "bell", bell }, { "lowShelf", lowShelf }, { "highShelf", highShelf },
+                                                     { "piano", piano }, { "electricPiano", electricPiano }, { "organ", organPipes }, { "clav", clav }, { "mallets", mallets } };
 } // namespace
 
 const juce::StringArray& iconNames()

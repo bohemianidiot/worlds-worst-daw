@@ -87,6 +87,8 @@ public:
 
     /** Where the newest note is in the sample, 0..1, or -1 with none playing: for the card's waveform. */
     float getPlayPosition() const { return playPosition.load(); }
+    /** How long the sample is as it plays now, faster or slower for Tune and Fine tune (0 with none). */
+    double getSecondsTuned() const;
 
     /** Points at a sample already in the song folder and names it (joins the caller's undo step). */
     void setSample (const juce::String& relativePath, const juce::String& name);

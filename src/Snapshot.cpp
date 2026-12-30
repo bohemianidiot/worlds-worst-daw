@@ -249,7 +249,10 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
                                        std::pair ("device-kinds-colour", juce::StringArray ("wwdPhaser", "wwdCrusher")),
                                        std::pair ("device-kinds-tools", juce::StringArray ("wwdPitch", "utility")),
                                        std::pair ("device-kinds-notes", juce::StringArray ("wwdArp", "wwdNoteEcho")),
-                                       std::pair ("device-kinds-keys", juce::StringArray ("wwdScale", "wwdRandomiser")) })
+                                       std::pair ("device-kinds-keys", juce::StringArray ("wwdScale", "wwdRandomiser")),
+                                       std::pair ("device-kinds-sampler", juce::StringArray ("wwdSampler", "wwdKeys")),
+                                       std::pair ("device-kinds-wavetable", juce::StringArray ("wwdWavetable")),
+                                       std::pair ("device-kinds-voice", juce::StringArray ("wwdVocoder")) })
     {
         group = name;
         add ([this, editFirst, types]
@@ -268,6 +271,14 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
                                                  std::pair ("octaves", 2.0f), std::pair ("swing", 40.0f), std::pair ("accent", 60.0f), std::pair ("pitch", 5.0f), std::pair ("root", 2.0f) })
                     if (auto param = plugin->getAutomatableParameterByID (id))
                         wwd::setValue (*param, value);
+                if (auto* sampler = dynamic_cast<wwd::SamplerPlugin*> (plugin.get()))   // a drum's sound, faded in and looped
+                    for (auto* other : wwd::te::getAudioTracks (track->edit))
+                        if (const auto rows = wwd::rowsOf (*other); ! rows.isEmpty())
+                        {
+                            sampler->setSample (rows.getLast()->getSamplePath(), rows.getLast()->getSampleName());
+                            for (const auto& [param, value] : { std::pair (sampler->start, 8.0f), std::pair (sampler->end, 80.0f), std::pair (sampler->loop, 1.0f), std::pair (sampler->loopStart, 45.0f), std::pair (sampler->attack, 0.05f) })
+                                wwd::setValue (*param, value);
+                        }
             }
             wwd::setShownSource (*track, {});
             dockHost.showPanel ("devices");

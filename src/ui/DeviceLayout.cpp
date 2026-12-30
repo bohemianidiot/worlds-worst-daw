@@ -3,7 +3,10 @@
 #include "engine/Instruments.h"
 #include "engine/MidiEffects.h"
 #include "engine/MixDevices.h"
+#include "engine/Sampler.h"
 #include "engine/UtilityPlugin.h"
+#include "engine/Vocoder.h"
+#include "engine/Wavetable.h"
 #include "theme/ThemeText.h"
 
 namespace wwd
@@ -569,6 +572,48 @@ Arrangement arrange (NoteEchoPlugin& e)
     return { nullptr, { { {}, 2, { { e.sync }, { e.note }, { e.time, number }, { e.repeats }, { e.pitch }, { e.fade, number }, { e.gate, number } } } } };
 }
 
+Arrangement arrange (VocoderPlugin& v)
+{
+    return { nullptr, { { {}, 2, { { v.formant }, { v.mix }, { v.bands }, { v.consonants, number }, { v.attack, number }, { v.release, number } } },
+                        { "Own sound", 1, { { v.note, number }, { v.chord }, { v.noise, number } } } }, v.output, 4 };
+}
+
+/** The part of the sound that plays, its pitch, then its shape over time. */
+Arrangement arrange (SamplerPlugin& s)
+{
+    return { nullptr, { { {}, 3, { { s.noteLength, {}, {}, 3 }, { s.start, number }, { s.end, number }, { s.loopStart, number }, { s.loop }, { s.reverse }, { s.choke } } },
+                        { {}, 1, { { s.tune }, { s.fineTune, number }, { s.rootKey, number } } },
+                        { {}, 2, { { s.attack, number }, { s.decay, number }, { s.sustain, number }, { s.release, number }, { s.velocity, number }, { s.pan, number } } } }, s.volume, 5 };
+}
+
+/** The oscillators beside their picture, then as the sound goes. The links follow as the device groups them. */
+Arrangement arrange (WavetablePlugin& w)
+{
+    Arrangement a { nullptr, {}, w.volume, 4 };
+    for (const auto* id : { "A", "B" })
+    {
+        const auto& osc = w.oscillators[a.blocks.size()];
+        a.blocks.push_back ({ juce::String ("Oscillator ") + id, 3, { { osc.table, {}, {}, 2 }, { osc.place, number }, { osc.warp, {}, {}, 2 }, { osc.amount, number },
+                                                                     { osc.semitones, ControlForm::stepper }, { osc.fine, number }, { osc.level, number } } });
+    }
+    a.blocks.push_back ({ "Thickness", 2, { { w.unison }, { w.detune, number }, { w.spread, number }, { w.sub, number }, { w.noise, number } } });
+    a.blocks.push_back ({ "Filter", 3, { { w.filterType, {}, {}, 2 }, { w.drive, number }, { w.cutoff }, { w.resonance }, { w.filterKeys } } });
+    a.blocks.push_back ({ "Volume", 2, { { w.attack, number }, { w.decay, number }, { w.sustain, number }, { w.release, number }, { w.velocity, number } } });
+    a.blocks.push_back ({ "Playing", 1, { { w.mono }, { w.glide, number } } });
+    a.blocks.push_back ({ "Envelope 2", 2, { { w.attack2, number }, { w.decay2, number }, { w.sustain2, number }, { w.release2, number } } });
+    for (size_t i = 0; i < w.lfos.size(); ++i)
+        a.blocks.push_back ({ "LFO " + juce::String (i + 1), 2, { { w.lfos[i].wave, {}, {}, 2 }, { w.lfos[i].sync }, { w.lfos[i].note }, { w.lfos[i].speed, number },
+                                                                 { w.lfos[i].restart, {}, {}, 2 }, { w.lfos[i].rise, number } } });
+    return a;
+}
+
+/** Tone large, then which keyboard it is and how it's struck, and what moves it. */
+Arrangement arrange (KeysPlugin& k)
+{
+    return { k.tone, { { {}, 3, { { k.kind, {}, {}, 3 }, { k.hammer, number }, { k.length, number }, { k.release, number }, { k.velocity, number }, { k.tune, number } } },
+                       { "Movement", 1, { { k.tremolo, number }, { k.tremoloSpeed, number }, { k.width, number } } } }, k.volume };
+}
+
 /** The table of the device, if it's one of these. */
 template <typename... Types>
 Arrangement arrangementOf (te::Plugin& plugin)
@@ -588,6 +633,6 @@ std::unique_ptr<DeviceLayout> DeviceLayout::forPlugin (te::Plugin& plugin, Devic
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin); eq != nullptr && face != nullptr)
         return std::make_unique<EqLayout> (*eq, *face);
-    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, PhaserPlugin, CrusherPlugin, PitchPlugin, UtilityPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin, ScalePlugin, ArpPlugin, RandomiserPlugin, NoteEchoPlugin> (plugin));
+    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, PhaserPlugin, CrusherPlugin, PitchPlugin, UtilityPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin, ScalePlugin, ArpPlugin, RandomiserPlugin, NoteEchoPlugin, VocoderPlugin, SamplerPlugin, WavetablePlugin, KeysPlugin> (plugin));
 }
 } // namespace wwd
