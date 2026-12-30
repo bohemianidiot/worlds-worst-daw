@@ -27,7 +27,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 3 | Graphics, designed: research, spec, a page to click through (no app code) | Opus | done 2026-12-26: [graphics.md](../systems/graphics.md), [the page](../../prototypes/graphics-page/index.html) with screenshots beside it |
 | 4 | The three big files in parts | Sonnet | done 2026-12-27 (section 4, "How it went") |
 | 5 | Graphics, built 1: containers and corners, drawing cost, the theme format | Opus | done 2026-12-26, 5.1 to 5.5: section 5, "How it went" |
-| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **6.1, 6.2, 6.3 and 6.5 done** 2026-12-29, with Stephen's five notes and the transport in a narrow window. Next, in a fresh chat: 6.4; section 6, "Start 6.4 here" |
+| 6 | Graphics, built 2: the settings page, the code side, packs, presets retuned | Opus | **done** 2026-12-29, 6.1 to 6.5, with Stephen's five notes and the transport in a narrow window; packs (6.4) to playtest ("For Stephen") |
 | P1 | Playtest fixes: the crash and lost or wrong recordings (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Recording) |
 | P2 | Playtest fixes: the small ones (section P) | Opus | done 2026-12-29, to playtest: section P, "For Stephen" (Small fixes). The Beat panel's flicker has a likely fix nobody has seen on a Mac |
 | 7 | Tools for every window that needs them | Opus | **done** 2026-12-29 (the shared tool row; Range, Split and Erase in the Arrangement; Mute and Join; Draw, and Erase in lanes; Slip and Stretch; the Audio panel's row) |
@@ -37,7 +37,7 @@ He expects to have more to say on the look once he can playtest: build so that i
 | 11 | Workspaces and their presets | Sonnet | **done** 2026-12-29, the four steps (section 11, "How it went"). Porcelain at 1,280 by 720 shows 2 whole tracks, not 3 |
 | 12 | Close: simplify, full review, guide, one playtest list | Opus | not started |
 
-**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 8, 11, 9, 6.4, 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
+**Order (session 2, 2026-12-26; 1b before 4, the conductor, the same day): 1b, 4, 5, 6, 7, 10, 8, 11, 9, 12.** Row numbers stay. **What's left (29 December): 12.** **From 29 December: P1, P2, then 6 and on** (Stephen's playtest of 2026-12-27). Why:
 - **1b is new and early** because it's the only filed work that stops a song being lost, and no session had it. It belongs to session 1, which knows the saving code; if that chat is too full, the conductor opens a fresh one.
 - **10 before 8 and 9:** devices on the mixer's strips and room in the windows matter to every song; a prettier device doesn't stop one.
 - **9 last before the close:** if the week runs out, "every other device" is what can wait. 11 follows 10, because the layouts are measured on the revisited windows.
@@ -176,7 +176,11 @@ Build steps 6.1 to 6.5 of [graphics.md](../systems/graphics.md). The page in `pr
   - A theme file in the settings folder that says `from "Graphite"` rests on the Graphite inside the app, so a change to Graphite needs a build before a picture shows it.
   - **Not tried:** a Mac's screen, and the retuned Session, Beat, Settings and Browser views (the tests cover their readability, nobody looked).
 
-**Start 6.4 here** (the first to leave for later)
+- **6.4** (29 December): packs, as graphics.md "Packs" now says, checked by `tests/PackTest.cpp`; pictures in group `packs`.
+  - **Not tried:** the file choosers and dropping a file on the window by hand, a font from a real pack on screen, and all of it on a Mac.
+  - **`fromOld` still reads `graphite.json` and the presets** from inside the app: themes from before `.look` files rest on them. Not part of packs, so left.
+
+**What 6.4 started from**
 - **Packs:** graphics.md, "Packs". A theme with its fonts and corner marks in one file, and *Install a theme…* in *Themes*. A pack can't run anything (decisions.md, 26 December).
 - **Work in the app, not in files:** run it with `--settings=<temp folder>`, open *Look* and *Code*; *Save as…* writes a `.look` to copy from. `ThemeTest` and `--check-themes` hold readability and drawing cost.
 - `fromOld` still needs `graphite.json` and the presets as data (section 5).
@@ -453,3 +457,10 @@ Questions and DRAFT taste calls, newest last. Nobody waits for these.
   - In Porcelain at your screen's size Arrange shows 2 whole tracks, not 3. A shorter transport in that theme would give the third.
   - Editors follow what you pick is on; Show editor is Shift+Tab.
   - *Playtest:* a day on each workspace: which tab is never used?
+- **Theme packs (6.4, 29 December).** *Look, Themes*: *Install a theme...*, and *Share...* on a theme of yours. All wording is DRAFT.
+  1. **The ending `.lookpack`** for the file: a better name?
+  2. **A theme from a pack is read-only:** your changes lie over it, and *Save as...* makes one of yours. So a newer version can't overwrite your work. Right, or should *Save* write into it?
+  3. **A single `.look` file from someone** installs the same way, as a pack of one.
+  4. **What a theme of yours is made from goes along when you share it,** as a theme of its own that the other person also sees in their list.
+  5. ***Open the folder*** left the Look panel to make room; it's in the command palette as *Open the themes folder*. Miss it?
+  6. **To try:** share a theme with a font you loaded, send it to the Mac, drop it on the window there, try it, cancel, then install.

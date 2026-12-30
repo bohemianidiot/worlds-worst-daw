@@ -3,6 +3,7 @@
 #include "Material.h"
 #include "Icons.h"
 #include "Elements.h"
+#include "Pack.h"
 #include "BinaryData.h"
 
 namespace wwd
@@ -2232,8 +2233,11 @@ void loadDecalFiles (juce::var& v, const juce::File& folder, juce::StringArray& 
             const auto childPath = path.isEmpty() ? p.name.toString() : path + "/" + p.name.toString();
             if (p.name.toString() == "path" && p.value.toString().startsWith ("file:"))
             {
-                const auto file = folder.getChildFile (p.value.toString().substring (5).trim());
-                auto drawable = file.existsAsFile() ? juce::Drawable::createFromSVGFile (file) : nullptr;
+                // Only in the themes folder: a theme can come from anyone, and a path can name another computer.
+                const auto place = p.value.toString().substring (5).trim().replaceCharacter ('\\', '/');
+                const auto isInside = ! place.startsWithChar ('/') && ! place.containsChar (':') && ! juce::StringArray::fromTokens (place, "/", {}).contains ("..");
+                const auto file = isInside ? folder.getChildFile (place) : juce::File();
+                auto drawable = file.existsAsFile() && file.getSize() < 1024 * 1024 ? pack::shapesOf (file.loadFileAsString()) : nullptr;
                 if (drawable == nullptr)
                 {
                     problems.add (displayPath (childPath) + " " + quoted (p.value) + " isn't an SVG file beside the theme");

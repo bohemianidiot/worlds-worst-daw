@@ -2,6 +2,7 @@
 #include "AskForName.h"
 #include "LookCode.h"
 #include "LookEverything.h"
+#include "engine/WholeFile.h"
 
 namespace wwd
 {
@@ -97,7 +98,7 @@ void paintPicture (juce::Graphics& g, juce::Rectangle<float> r, float radius, co
 class LookPage::ThemeCard final : public juce::Button
 {
 public:
-    ThemeCard (LookPage& p, const juce::String& theme) : Button (theme), page (p), note (noteFor (theme)) { setTooltip (note); }
+    ThemeCard (LookPage& p, const juce::String& theme, const juce::String& words) : Button (theme), page (p), note (words) { setTooltip (note); }
 
     int heightFor (int width) const
     {
@@ -147,6 +148,110 @@ private:
     }
 };
 
+/** What's in a pack, before anything of it is kept (graphics.md "Packs"): who by, a card for each theme with what it costs
+    and what won't work here, its fonts and marks, and what was left out. The foot has its buttons. */
+class LookPage::OfferSheet final : public juce::Component
+{
+public:
+    explicit OfferSheet (LookPage& p) : page (p)
+    {
+        // DRAFT wording
+        const auto& offer = *page.themes.offered();
+        const auto& about = offer.pack.about;
+        title = about.name;
+        juce::StringArray lines { about.credit().isNotEmpty() ? about.credit().substring (0, 1).toUpperCase() + about.credit().substring (1) + "."
+                                                              : juce::String ("It doesn't say who made it, or its licence.") };
+        if (about.line.isNotEmpty())
+            lines.add (about.line);
+        if (offer.replaces.has_value())
+            lines.add ("You have this pack already" + (offer.replaces->credit().isNotEmpty() ? " (" + offer.replaces->credit() + ")" : juce::String())
+                       + ". Installing replaces it; your changes to its themes stay.");
+        top = lines.joinIntoString ("\n\n");
+
+        juce::StringArray holds;
+        const auto count = [&holds] (size_t n, const juce::String& what)
+        {
+            if (n > 0)
+                holds.add (juce::String (n) + " " + what + (n == 1 ? "" : "s"));
+        };
+        count (offer.pack.looks.size(), "theme");
+        count (offer.pack.fonts.size(), "font file");
+        count (offer.pack.marks.size(), "corner mark");
+        const auto listed = [] (const juce::StringArray& files)
+        { return files.joinIntoString (", ", 0, 6) + (files.size() > 6 ? " and " + juce::String (files.size() - 6) + " more" : juce::String()); };
+        lines = { "In it: " + holds.joinIntoString (", ") + "." };
+        juce::StringArray fontFiles;
+        for (const auto& f : offer.pack.fonts)
+            fontFiles.add (f.name);
+        if (! fontFiles.isEmpty())
+            lines.add ("Fonts are read by your computer itself, so only install ones from someone you trust: " + listed (fontFiles) + ".");
+        if (const auto& out = offer.pack.leftOut; ! out.isEmpty())
+            lines.add ((out.size() == 1 ? juce::String ("1 file that isn't part of a theme was left out: ")
+                                        : juce::String (out.size()) + " files that aren't part of a theme were left out: ") + listed (out) + ".");
+        if (const auto& out = offer.pack.broken; ! out.isEmpty())
+            lines.add ("Can't be read, so left out: " + listed (out) + ".");
+        lines.add ("A theme only changes how the app looks. It can't run anything.");
+        bottom = lines.joinIntoString ("\n\n");
+
+        for (const auto& name : offer.themes)
+        {
+            auto* card = cards.add (new ThemeCard (page, name, page.themes.notesOn (name).joinIntoString ("\n")));
+            card->setTooltip ("Click to try it");
+            card->onClick = [this, name] { page.themes.tryOffered (name); };
+            addAndMakeVisible (card);
+        }
+    }
+
+    void refresh()
+    {
+        for (auto* c : cards)
+        {
+            c->setToggleState (c->getName() == page.themes.getSelectedTheme(), juce::dontSendNotification);
+            c->repaint();
+        }
+        layout (getWidth());
+    }
+
+    void layout (int width)
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        const auto each = std::min (width, t.size.caption * 3);
+        int y = t.size.row + t.space.s + heightOf (top, width) + t.space.m;
+        for (auto* c : cards)
+        {
+            c->setBounds (0, y, each, c->heightFor (each));
+            y += c->getHeight() + t.space.s;
+        }
+        bottomAt = y + t.space.s;
+        setSize (width, bottomAt + heightOf (bottom, width) + t.space.m);
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        auto area = getLocalBounds();
+        g.setColour (t.roles.textPrimary);
+        ThemeText::draw (g, t, TextStyle::strong, title, area.removeFromTop (t.size.row).toFloat(), juce::Justification::centredLeft);
+        area.removeFromTop (t.space.s);
+        words (top, getWidth()).draw (g, area.toFloat());
+        words (bottom, getWidth()).draw (g, getLocalBounds().withTop (bottomAt).toFloat());
+    }
+
+private:
+    LookPage& page;
+    juce::String title, top, bottom;
+    juce::OwnedArray<ThemeCard> cards;
+    int bottomAt = 0;
+
+    juce::TextLayout words (const juce::String& text, int width) const
+    {
+        const auto& t = ThemeLookAndFeel::theme (*this);
+        return ThemeText::wrapped (t, TextStyle::body, text, (float) std::max (1, width), t.roles.textMuted);
+    }
+    int heightOf (const juce::String& text, int width) const { return (int) std::ceil (words (text, width).getHeight()); }
+};
+
 class LookPage::Gallery final : public juce::Component
 {
 public:
@@ -161,17 +266,22 @@ public:
                     safe->say (safe->themes.newTheme (name));
             });
         };
-        openFolder.setTooltip ("Theme files put there show up here");
-        openFolder.onClick = [this]
-        {
-            page.themes.getThemesFolder().createDirectory();
-            page.themes.getThemesFolder().startAsProcess();
-        };
+        install.setTooltip ("A theme pack or a theme file someone gave you. You can also drop it on the window");
+        install.onClick = [this] { page.installTheme(); };
+        share.setTooltip ("Writes this theme, with its fonts and corner marks, as one file to give away");
+        share.onClick = [this] { page.share(); };
         remove.onClick = [this]
         {
             const auto name = page.themes.getSelectedTheme();
+            const auto beside = page.themes.themesBeside (name);
+            const auto* pack = page.themes.packOf (name);
+            const auto made = pack != nullptr ? page.themes.madeFrom (beside) : juce::StringArray();
             juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "Delete theme",
-                                                "Delete your theme \"" + name + "\"? Its file goes to the bin.", "Delete", "Cancel", nullptr,
+                                                pack == nullptr ? "Delete your theme \"" + name + "\"? Its file goes to the bin."
+                                                                : "Delete the pack \"" + pack->name + "\"? It goes to the bin, and your changes to it are dropped"
+                                                                      + (beside.size() > 1 ? ". These go with it: " + beside.joinIntoString (", ") : juce::String()) + "."
+                                                                      + (made.isEmpty() ? juce::String() : "\n\nMade from it, so they will lose what they have from it: " + made.joinIntoString (", ") + "."),
+                                                "Delete", "Cancel", nullptr,
                                                 juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer (&page), name] (int result)
             {
                 if (safe != nullptr && result == 1 && safe->themes.getSelectedTheme() == name)
@@ -179,10 +289,10 @@ public:
             }));
         };
         addAndMakeVisible (mode);
-        for (auto* b : { &startNew, &openFolder, &remove })
+        for (auto* b : { &startNew, &install, &share, &remove })
             addChildComponent (b);
         startNew.setVisible (true);
-        openFolder.setVisible (true);
+        install.setVisible (true);
     }
 
     void refresh()
@@ -195,7 +305,8 @@ public:
             cards.clear();
             for (const auto& n : names)
             {
-                auto* c = cards.add (new ThemeCard (page, n));
+                const auto* pack = page.themes.packOf (n);
+                auto* c = cards.add (new ThemeCard (page, n, pack == nullptr ? noteFor (n) : pack->by.isNotEmpty() ? "By " + pack->by + "." : juce::String ("From a pack.")));
                 c->onClick = [this, n]
                 {
                     if (n != page.themes.getSelectedTheme())
@@ -209,7 +320,9 @@ public:
             c->setToggleState (c->getName() == page.themes.getSelectedTheme(), juce::dontSendNotification);
             c->repaint();
         }
-        remove.setVisible (page.themes.isOwn (page.themes.getSelectedTheme()));
+        const auto isOwn = page.themes.isOwn (page.themes.getSelectedTheme());
+        share.setVisible (isOwn);
+        remove.setVisible (isOwn);
         remove.setButtonText ("Delete " + page.themes.getSelectedTheme());
         layout (getWidth());
     }
@@ -233,7 +346,7 @@ public:
         }
         y += t.space.s;
         int x = 0;
-        for (auto* b : { &startNew, &openFolder, &remove })
+        for (auto* b : { &startNew, &install, &share, &remove })
             if (b->isVisible())
             {
                 const auto w = std::min (width, ThemeText::fitWidth (t, TextStyle::button, b->getButtonText()));
@@ -253,7 +366,7 @@ private:
     LookRow mode;
     juce::StringArray shown;
     juce::OwnedArray<ThemeCard> cards;
-    juce::TextButton startNew { "Start a new one" }, openFolder { "Open the folder" }, remove;
+    juce::TextButton startNew { "Start a new one" }, install { "Install a theme" + ellipsis }, share { "Share" + ellipsis }, remove;
 };
 
 //==============================================================================
@@ -459,6 +572,12 @@ LookPage::LookPage (ThemeManager& tm, bool onItsOwn)
     save.onClick = [this] { say (themes.save()); };
     saveNew.setTooltip ("A theme of your own, from this one and your changes");
     saveNew.onClick = [this] { saveAs(); };
+    keep.onClick = [this] { say (themes.installOffered()); };
+    tryIt.setTooltip ("Wears it for now. Cancel brings back what you had");
+    tryIt.onClick = [this] { themes.tryOffered (themes.offered()->themes[0]); };
+    decline.onClick = [this] { themes.declineOffered(); };
+    for (auto* b : { &keep, &tryIt, &decline })
+        addChildComponent (b);
     for (auto* c : std::initializer_list<juce::Component*> { tabs.get(), &search, &view, &undo, &drop, &save, &saveNew, &codeButton, code.get(), &codeEdge })
         addAndMakeVisible (c);
     addChildComponent (codeDock);
@@ -476,14 +595,25 @@ LookPage::~LookPage()
     setLookAndFeel (nullptr);
 }
 
-void LookPage::show (Tab tab)
+void LookPage::show (Tab to)
 {
+    tab = to;
     tabs->set ((int) tab);
     themes.getStorage().setPortalState (lastTab, tab == Tab::themes ? juce::String() : tabNames[(int) tab]);
-    juce::Component* const pages[] { gallery.get(), adjust.get(), everything.get() };
+    juce::Component* const pages[] { sheet != nullptr ? (juce::Component*) sheet.get() : gallery.get(), adjust.get(), everything.get() };
     view.setViewedComponent (pages[(int) tab], false);
     search.setVisible (tab == Tab::everything);
+    showFoot();
     resized();
+}
+
+void LookPage::showFoot()
+{
+    for (auto* b : { &undo, &drop, &saveNew })
+        b->setVisible (! isOffering());
+    save.setVisible (! isOffering() && themes.isOwn (themes.getSelectedTheme()) && themes.packOf (themes.getSelectedTheme()) == nullptr);
+    for (auto* b : { &keep, &tryIt, &decline })
+        b->setVisible (isOffering());
 }
 
 void LookPage::unfold (const juce::String& key, bool open) { adjust->unfold (key, open); }
@@ -556,6 +686,68 @@ void LookPage::saveAs()
     });
 }
 
+void LookPage::installTheme()
+{
+    chooser = std::make_shared<juce::FileChooser> ("Install a theme", juce::File(), pack::filePattern);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe = juce::Component::SafePointer (this), kept = chooser] (const juce::FileChooser& fc)
+    {
+        if (safe != nullptr && fc.getResult().existsAsFile())
+            safe->offerPack (fc.getResult());
+    });
+}
+
+void LookPage::offerPack (const juce::File& file)
+{
+    if (const auto problem = themes.offerPack (file); problem.isNotEmpty())
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Install a theme", problem);
+    else
+        show (Tab::themes);
+}
+
+void LookPage::share()
+{
+    auto pack = std::make_shared<pack::Pack>();
+    juce::StringArray notes;
+    if (const auto problem = themes.packSelected (*pack, notes); problem.isNotEmpty())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Share a theme", problem);
+        return;
+    }
+    // DRAFT wording
+    notes.insert (0, "One file with the theme" + juce::String (pack->fonts.empty() ? "" : ", its fonts") + (pack->marks.empty() ? "" : ", its corner marks")
+                         + ". Nothing about you or this computer goes in it but what you type here.");
+    auto* w = new juce::AlertWindow ("Share \"" + pack->about.name + "\"", notes.joinIntoString ("\n"), juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("by", pack->about.by, "By");
+    w->addTextEditor ("version", pack->about.version.isNotEmpty() ? pack->about.version : "1", "Version");
+    w->addTextEditor ("licence", pack->about.licence, "Licence, if you give it one");
+    w->addTextEditor ("about", {}, "A line about it");
+    w->addButton ("Share" + ellipsis, 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([w, pack, safe = juce::Component::SafePointer (this)] (int result)
+    {
+        if (result != 1 || safe == nullptr)
+            return;
+        auto& a = pack->about;
+        a.by = w->getTextEditorContents ("by").trim();
+        a.version = w->getTextEditorContents ("version").trim();
+        a.licence = w->getTextEditorContents ("licence").trim();
+        a.line = w->getTextEditorContents ("about").trim();
+        const auto start = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (portableName (a.name) + "." + pack::extension);
+        safe->chooser = std::make_shared<juce::FileChooser> ("Share a theme", start, juce::String ("*.") + pack::extension);
+        safe->chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                                    [pack, safe, kept = safe->chooser] (const juce::FileChooser& fc)
+        {
+            const auto file = fc.getResult();
+            if (safe == nullptr || file == juce::File())
+                return;
+            const auto written = pack::writeFile (*pack, file.withFileExtension (pack::extension));
+            safe->say (written ? "\"" + pack->about.name + "\" is in " + file.withFileExtension (pack::extension).getFileName() + "."
+                               : juce::String ("The theme couldn't be written there: is the disk full, or the folder locked?"));
+        });
+    }), true);
+}
+
 void LookPage::say (const juce::String& problem)
 {
     if (problem.isNotEmpty() && themes.onNotice != nullptr)
@@ -569,6 +761,17 @@ void LookPage::refresh()
         named = themes.themeNames();
         pictures.clear();
     }
+    if (const auto& offer = themes.offered(); (offer.has_value() ? offer->number : 0) != offerShown)
+    {
+        view.setViewedComponent (nullptr, false);
+        sheet = offer.has_value() ? std::make_unique<OfferSheet> (*this) : nullptr;
+        offerShown = offer.has_value() ? offer->number : 0;
+        keep.setButtonText (offer.has_value() && offer->replaces.has_value() ? "Replace" : "Install");
+        pictures.clear();
+        show (tab);
+    }
+    if (sheet != nullptr)
+        sheet->refresh();
     pictures.insert_or_assign (themes.getSelectedTheme(), themes.getResolved().theme);
     gallery->refresh();
     adjust->refresh();
@@ -580,7 +783,7 @@ void LookPage::refresh()
     const auto changed = themes.hasChanges (themes.getSelectedTheme());
     for (auto* b : { &drop, &save })
         b->setEnabled (changed);
-    save.setVisible (themes.isOwn (themes.getSelectedTheme()));
+    showFoot();
     measured = false;
     stopTimer();   // painting asks again: a drag is measured when it rests
     resized();
@@ -640,7 +843,7 @@ juce::Rectangle<int> LookPage::inside() const
 std::vector<juce::TextButton*> LookPage::footButtons()
 {
     std::vector<juce::TextButton*> shown;
-    for (auto* b : { &undo, &drop, &save, &saveNew })
+    for (auto* b : { &undo, &drop, &save, &saveNew, &keep, &tryIt, &decline })
         if (b->isVisible())
             shown.push_back (b);
     return shown;
@@ -724,13 +927,15 @@ void LookPage::resized()
     }
     area.removeFromBottom (t.space.s);
     footText = {};
-    if (! codeOpen || sideOfCode() == DockSide::right)   // under the controls, the code needs its room
+    if (! isOffering() && (! codeOpen || sideOfCode() == DockSide::right))   // under the controls, the code needs its room
         footText = area.removeFromBottom (2 * (t.size.row - t.space.xs));
     area.removeFromBottom (2 * t.space.s);
 
     view.setBounds (area);
     const auto width = area.getWidth() - view.getScrollBarThickness() - t.space.xs;
     gallery->layout (width);
+    if (sheet != nullptr)
+        sheet->layout (width);
     adjust->layout (width);
     everything->layout (width);
 }

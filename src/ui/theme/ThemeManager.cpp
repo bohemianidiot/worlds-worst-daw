@@ -13,6 +13,14 @@ ThemeManager::ThemeManager (AppPropertyStorage& s)
     juce::Desktop::getInstance().setGlobalScaleFactor (getUiScale());
     for (const auto& file : getFontsFolder().findChildFiles (juce::File::findFiles, false, "*.ttf;*.otf;*.woff;*.woff2"))
         fonts::registerFile (file);
+    putBackReplaced();
+    for (const auto& pack : packsFolder().findChildFiles (juce::File::findDirectories, false))
+        registerFontsOf (pack);
+    // A pack that was only being tried when the app went away: back to what you wore.
+    const auto before = beforeFile().loadFileAsString().trim();
+    offerFolder().deleteRecursively();
+    if (before.isNotEmpty())
+        storage.setThemeName (before);
     loadColourLibrary();
     migrateFontChoice();
     if (const auto marker = trialMarker(); marker.existsAsFile() && trialLock.enter (0))
@@ -20,9 +28,12 @@ ThemeManager::ThemeManager (AppPropertyStorage& s)
         trialLock.exit();
         closedInTheme = marker.loadFileAsString().trim();
         marker.deleteFile();
-        storage.setThemeName (shippedName);
+        if (before.isEmpty())
+            storage.setThemeName (shippedName);
         // DRAFT wording
-        notice ("The app closed just after \"" + closedInTheme + "\" was picked, so " + shippedName + " is on.");
+        notice ("The app closed just after \"" + closedInTheme + "\" was picked, so " + getSelectedTheme() + " is on.");
+        if (before.isNotEmpty())   // it was only being tried, and is gone
+            closedInTheme.clear();
     }
     reload();
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
@@ -34,6 +45,7 @@ ThemeManager::~ThemeManager()
 {
     juce::Desktop::getInstance().removeDarkModeSettingListener (this);
     wearTyped();
+    declineOffered();
     writeChanges();
     endTrial();   // closed as it should be
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
@@ -90,6 +102,15 @@ std::vector<ThemeManager::UserTheme> ThemeManager::scanUserThemes() const
     for (const auto& s : look::shipped())
         taken.add (s.name);
     std::vector<UserTheme> themes;
+    const auto add = [&] (const juce::File& file, const juce::String& said, const juce::File& pack)
+    {
+        const auto base = said.isNotEmpty() ? said : file.getFileNameWithoutExtension();
+        auto name = base;
+        for (int n = 2; taken.contains (name); ++n)
+            name = base + " (" + juce::String (n) + ")";
+        taken.add (name);
+        themes.push_back ({ name, file, base, pack });
+    };
 
     for (const auto& file : files)
     {
@@ -97,15 +118,25 @@ std::vector<ThemeManager::UserTheme> ThemeManager::scanUserThemes() const
         if (isOld && file.withFileExtension ("look").existsAsFile())
             continue;   // saved since as a .look, and kept
         const auto text = file.loadFileAsString();
-        const auto named = isOld ? juce::JSON::parse (text).getProperty ("name", {}).toString() : look::read (text).name;
-        const auto base = named.isNotEmpty() ? named : file.getFileNameWithoutExtension();
+        add (file, isOld ? juce::JSON::parse (text).getProperty ("name", {}).toString() : look::read (text).name, {});
+    }
 
-        auto name = base;
-        for (int n = 2; taken.contains (name); ++n)
-            name = base + " (" + juce::String (n) + ")";
-
-        taken.add (name);
-        themes.push_back ({ name, file });
+    // Then what came in packs; one on offer stands where the one it would replace does.
+    juce::Array<juce::File> folders;
+    const auto waiting = offerFolder().findChildFiles (juce::File::findDirectories, false);
+    for (const auto& pack : packsFolder().findChildFiles (juce::File::findDirectories, false))
+        if (std::none_of (waiting.begin(), waiting.end(), [&] (const juce::File& o) { return o.getFileName().equalsIgnoreCase (pack.getFileName()); }))
+            folders.add (pack);
+    std::sort (folders.begin(), folders.end(), [] (const juce::File& a, const juce::File& b)
+               { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
+    folders.addArray (waiting);   // last, so it's the newcomer whose name gives way
+    for (const auto& pack : folders)
+    {
+        auto looks = pack.findChildFiles (juce::File::findFiles, false, "*.look");
+        std::sort (looks.begin(), looks.end(), [] (const juce::File& a, const juce::File& b)
+                   { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
+        for (const auto& file : looks)
+            add (file, look::read (file.loadFileAsString()).name, pack);
     }
 
     return themes;
@@ -116,8 +147,13 @@ void ThemeManager::rescan()
     juce::StringArray now;
     for (const auto& s : look::shipped())
         now.add (s.name);
+    packs.clear();
     for (const auto& theme : scanUserThemes())
+    {
         now.add (theme.displayName);
+        if (theme.pack != juce::File())
+            packs[theme.displayName] = { theme.pack, pack::readAbout (theme.pack) };
+    }
     if (std::exchange (names, now) != now)
         sendChangeMessage();
 }
@@ -241,9 +277,28 @@ ThemeManager::Chain ThemeManager::chainFor (const juce::String& selected) const
                 break;
             }
             sheet = look::read (text);
+            if (user->pack != juce::File())
+                sheet.marksIn = user->pack.getRelativePathFrom (folder).replaceCharacter ('\\', '/') + "/marks/";
         }
         sheet.name = name;
-        const auto parent = sheet.from.isNotEmpty() ? sheet.from : juce::String (shippedName);
+        auto parent = sheet.from.isNotEmpty() ? sheet.from : juce::String (shippedName);
+        if (ours == look::shipped().end())
+        {
+            out.yours.push_back (*user);
+            // One from a pack rests on another in it or on one of the app's, never on whatever of yours has that name.
+            if (user->pack != juce::File())
+            {
+                const auto beside = std::find_if (users.begin(), users.end(), [&] (const UserTheme& u)
+                                                  { return u.pack == user->pack && u.said == parent && u.file != user->file; });
+                if (beside != users.end())
+                    parent = beside->displayName;
+                else if (isOwn (parent))
+                {
+                    out.problems.add ("it is from \"" + parent + "\", which isn't in its pack, so it is from " + shippedName);
+                    parent = shippedName;
+                }
+            }
+        }
         links.push_back (std::move (sheet));
         seen.add (name);
         if (seen.contains (parent))
@@ -375,21 +430,31 @@ void ThemeManager::notice (const juce::String& message)
 //==============================================================================
 void ThemeManager::selectTheme (const juce::String& name)
 {
+    if (offer.has_value())
+    {
+        if (offer->themes.contains (name))
+            return tryOffered (name);
+        offer->trying = false;
+        beforeFile().deleteFile();
+    }
     wearTyped();
     closedInTheme.clear();   // another was picked: that answers it
     if (name != getSelectedTheme())
-    {
-        endTrial();
-        keepingUp.startAgain();
-        if (name != shippedName)   // a theme can crash the app once, never every time
-        {
-            trialLock.enter (0);
-            writeWhole (trialMarker(), name);
-            onTrialUntil = juce::Time::getMillisecondCounterHiRes() + 20000.0;
-        }
-    }
+        beginTrial (name);
     storage.setThemeName (name);
     reload();
+}
+
+void ThemeManager::beginTrial (const juce::String& theme)
+{
+    endTrial();
+    keepingUp.startAgain();
+    if (theme != shippedName)   // a theme can crash the app once, never every time
+    {
+        trialLock.enter (0);
+        writeWhole (trialMarker(), theme);
+        onTrialUntil = juce::Time::getMillisecondCounterHiRes() + 20000.0;
+    }
 }
 
 void ThemeManager::endTrial()
@@ -488,7 +553,7 @@ ThemeManager::Changes& ThemeManager::changesTo (const juce::String& theme) const
 void ThemeManager::writeChanges()
 {
     for (auto& [theme, c] : changes)
-        if (c.unsaved)
+        if (c.unsaved && ! (offer.has_value() && offer->themes.contains (theme)))   // those wait for your yes
         {
             const auto file = changesFile (theme);
             const auto ok = c.text.trim().isEmpty() ? ! file.existsAsFile() || file.deleteFile()
@@ -557,7 +622,7 @@ juce::String ThemeManager::textOf (Source source) const
 bool ThemeManager::canWriteTheme() const
 {
     const auto user = findUser (getSelectedTheme());
-    return user.has_value() && user->file.hasFileExtension ("look") && sheets.back().name == getSelectedTheme();
+    return user.has_value() && user->pack == juce::File() && user->file.hasFileExtension ("look") && sheets.back().name == getSelectedTheme();
 }
 
 void ThemeManager::writeText (Source source, const juce::String& text)
@@ -664,6 +729,8 @@ juce::String ThemeManager::save()
     const auto user = findUser (name);
     if (! user.has_value())
         return name + " comes with the app: use Save as to keep your changes.";
+    if (user->pack != juce::File())
+        return name + " came in a pack: use Save as to keep your changes in a theme of your own.";
     const auto c = chainFor (name);
     if (c.failure.isNotEmpty())
         return c.failure + " It isn't changed. Use Save as.";
@@ -689,8 +756,10 @@ juce::String ThemeManager::saveAs (const juce::String& raw)
     const auto c = chainFor (from);
     if (c.failure.isNotEmpty())
         return c.failure;
-    // One of the app's themes is what the new one is from; one of yours is copied, so it can be deleted.
-    const auto own = isOwn (from);
+    if (offer.has_value() && offer->themes.contains (from))
+        return "You're only trying " + from + ". Install it first.";
+    // One of the app's themes, or of a pack's, is what the new one is from; one of yours is copied, so it can be deleted.
+    const auto own = isOwn (from) && packOf (from) == nullptr;
     const std::vector<look::Sheet> under (c.sheets.begin(), c.sheets.end() - (own ? 1 : 0));
     const auto start = own ? look::titled (c.sheets.back().text, name, {}) : look::titled ({}, name, from);
     if (! folder.createDirectory().wasOk() || ! writeWhole (themeFile (name), look::withChanges (under, start, look::read (changesTo (from).text))))
@@ -710,7 +779,25 @@ void ThemeManager::deleteSelected()
 {
     wearTyped();
     const auto name = getSelectedTheme();
-    if (const auto user = findUser (name); user.has_value())
+    if (offer.has_value() && offer->themes.contains (name))
+        return declineOffered();
+    const auto user = findUser (name);
+    if (user.has_value() && user->pack != juce::File())
+    {
+        const auto beside = themesBeside (name);
+        fonts::forgetFilesIn (user->pack);
+        if (! user->pack.moveToTrash())
+        {
+            registerFontsOf (user->pack);
+            return notice ("\"" + name + "\" couldn't be removed.");   // DRAFT wording
+        }
+        for (const auto& theme : beside)
+        {
+            changes[theme] = { {}, true };
+            forgetSteps (theme);
+        }
+    }
+    else if (user.has_value())
         for (const auto* ending : { "look", "json" })   // both, or the old one would come back
             if (const auto file = user->file.withFileExtension (ending); file.existsAsFile())
                 file.moveToTrash();
@@ -748,6 +835,341 @@ juce::Colour ThemeManager::colourOf (const juce::String& text) const
         return juce::Colour ((juce::uint32) text.substring (1, 7).getHexValue32()).withAlpha ((juce::uint8) text.substring (7).getHexValue32());
     const auto v = worn->trial ("accent", text, {});
     return v.has_value() ? v->colour : juce::Colours::transparentBlack;
+}
+
+//==============================================================================
+// Packs. All wording is DRAFT.
+
+namespace
+{
+/** A theme's text with a first line that says what it's called here, and what it rests on here. */
+juce::String headed (const juce::String& text, const juce::String& name, const juce::String& from)
+{
+    auto lines = juce::StringArray::fromLines (text);
+    for (auto& l : lines)
+        if ((l.trim() + " ").startsWith ("theme "))   // in its place, so the lines keep their numbers
+        {
+            l = look::titled ({}, name, from).trim();
+            return lines.joinIntoString ("\n");
+        }
+    return look::titled (text, name, from);
+}
+} // namespace
+
+void ThemeManager::registerFontsOf (const juce::File& pack)
+{
+    auto files = pack.getChildFile ("fonts").findChildFiles (juce::File::findFiles, false, "*.ttf;*.otf");
+    files.sort();
+    for (const auto& file : files)
+    {
+        // This computer's own font of that name stays the one everything uses.
+        juce::MemoryBlock data;
+        if (file.loadFileAsData (data) && ! fonts::installedNames().contains (fonts::nameIn (data)))
+            fonts::registerFile (file);
+    }
+}
+
+juce::String ThemeManager::offerPack (const juce::File& file)
+{
+    wearTyped();
+    pack::Pack pack;
+    if (const auto problem = pack::open (file, pack); problem.isNotEmpty())
+        return "\"" + file.getFileName() + "\" can't be installed. " + problem;
+    declineOffered();
+
+    writeChanges();
+    const auto name = portableName (pack.about.name);
+    auto written = pack::writeFolder (pack, offerFolder().getChildFile (name));
+    // What each is called here goes in its file: a name that was free or taken today is the same theme tomorrow.
+    std::vector<UserTheme> found;
+    for (const auto& theme : scanUserThemes())
+        if (theme.pack.isAChildOf (offerFolder()))
+            found.push_back (theme);
+    for (const auto& theme : found)
+    {
+        const auto text = theme.file.loadFileAsString();
+        auto from = look::read (text).from;
+        const auto parent = std::find_if (found.begin(), found.end(), [&] (const UserTheme& u) { return u.said == from && u.file != theme.file; });
+        if (parent != found.end())
+            from = parent->displayName;
+        written = written && writeWhole (theme.file, headed (text, theme.displayName, from));
+    }
+    if (! written)
+    {
+        offerFolder().deleteRecursively();
+        return "\"" + file.getFileName() + "\" couldn't be unpacked: is the disk full?";
+    }
+    registerFontsOf (offerFolder().getChildFile (name));
+    Offer o { ++offers, std::move (pack), {}, std::nullopt, {}, false };
+    if (const auto old = packsFolder().getChildFile (name); old.isDirectory())
+        o.replaces = pack::readAbout (old);
+    for (const auto& theme : found)   // the one it's named after first: others may only be what that rests on
+        o.themes.insert (theme.said == o.pack.about.name ? 0 : -1, theme.displayName);
+    offer = std::move (o);
+    rescan();
+    sendChangeMessage();
+    return {};
+}
+
+namespace
+{
+/** The files and fonts a theme's lines name. */
+struct Named { juce::StringArray marks, fonts; };
+
+Named namedIn (const look::Sheet& sheet)
+{
+    Named out;
+    const auto look = [&out] (juce::String rest, bool isFont)
+    {
+        while (rest.containsChar ('"'))
+        {
+            const auto isMark = rest.upToFirstOccurrenceOf ("\"", false, false).removeCharacters (" ").endsWith ("mark(");
+            rest = rest.fromFirstOccurrenceOf ("\"", false, false);
+            const auto said = rest.upToFirstOccurrenceOf ("\"", false, false).trim();
+            rest = rest.fromFirstOccurrenceOf ("\"", false, false);
+            if (isMark)
+                out.marks.addIfNotAlreadyThere (said);
+            else if (isFont)
+                for (const auto& f : juce::StringArray::fromTokens (said, ",", "'"))
+                    if (const auto font = f.trim().unquoted(); font.isNotEmpty())
+                        out.fonts.addIfNotAlreadyThere (font);
+        }
+    };
+    for (const auto& l : sheet.lines)
+        if (const auto* row = look::findRow (l.key))
+            look (l.value, row->setting->type == look::Type::font);
+    for (const auto& n : sheet.names)
+        look (n.value, true);
+    return out;
+}
+
+/** The name of a mark's file, without where it is. */
+juce::String markName (const juce::String& said) { return portableName (said.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false)); }
+} // namespace
+
+juce::StringArray ThemeManager::notesOn (const juce::String& theme) const
+{
+    const auto c = chainFor (theme);
+    auto all = c.sheets;
+    all.push_back (look::read (changesTo (theme).text));
+    all.back().mine = true;
+    const look::Look look (std::move (all), juce::Desktop::getInstance().isDarkModeActive());
+    const auto painted = look::paint (look);
+    const auto shown = resolveMerged (painted.window, painted.zones, folder);
+
+    juce::StringArray out;
+    const auto drawing = renderingCost (shown);
+    out.add ("Drawing cost: " + drawing.level + (drawing.drivers.isEmpty() ? juce::String() : " (" + drawing.drivers.joinIntoString (", ") + ")") + ".");
+    const auto text = readability (shown);
+    out.add (text.passes() ? juce::String ("Text is readable everywhere.") : "Some text is hard to read in " + juce::String (zoneLabel (text.zone)) + ".");
+    for (const auto& p : c.problems)
+        out.add (p.substring (0, 1).toUpperCase() + p.substring (1) + ".");
+    const auto found = look.problems();
+    const auto list = [&out] (const juce::String& what, const std::vector<look::Problem>& problems)
+    {
+        for (size_t i = 0; i < std::min (problems.size(), (size_t) 5); ++i)
+            out.add (what + problems[i].shown().substring (0, 160));
+        if (problems.size() > 5)
+            out.add ("And " + juce::String (problems.size() - 5) + " more lines that won't work.");
+    };
+    list ("Won't work here: ", found[found.size() - 2]);
+    list ("Your change that no longer fits: ", found.back());
+    for (const auto& sheet : c.sheets)
+        if (sheet.marksIn.isNotEmpty())
+        {
+            const auto named = namedIn (sheet);
+            for (const auto& mark : named.marks)
+                if (pack::shapesOf (folder.getChildFile (sheet.marksIn + markName (mark)).loadFileAsString()) == nullptr)
+                    out.addIfNotAlreadyThere ("The corner mark \"" + markName (mark).substring (0, 60) + "\" isn't in the pack, so there is none.");
+            for (const auto& font : named.fonts)
+                if (! fonts::find (font).has_value())
+                    out.addIfNotAlreadyThere ("The font \"" + font.substring (0, 60) + "\" isn't here, so the main font stands in.");
+        }
+    return out;
+}
+
+void ThemeManager::tryOffered (const juce::String& theme)
+{
+    if (! offer.has_value() || ! offer->themes.contains (theme))
+        return;
+    wearTyped();
+    closedInTheme.clear();
+    if (! std::exchange (offer->trying, true))
+    {
+        offer->before = getSelectedTheme();
+        writeWhole (beforeFile(), offer->before);
+    }
+    beginTrial (theme);   // also when it has the name of the one you're wearing
+    storage.setThemeName (theme);
+    reload();
+}
+
+/** A pack an install moved aside: back where it was if nothing took its place, else to the bin. */
+void ThemeManager::putBackReplaced()
+{
+    for (const auto& old : replacedFolder().findChildFiles (juce::File::findDirectories, false))
+        if (const auto place = packsFolder().getChildFile (old.getFileName()); place.isDirectory())
+            old.moveToTrash();
+        else
+            old.moveFileTo (place);
+}
+
+juce::String ThemeManager::installOffered()
+{
+    if (! offer.has_value())
+        return {};
+    const auto from = offerFolder().getChildFile (portableName (offer->pack.about.name));
+    const auto to = packsFolder().getChildFile (from.getFileName()), old = replacedFolder().getChildFile (from.getFileName());
+    // The old one steps aside, and comes back if the new one can't take its place, at the next start if need be.
+    wearTyped();
+    putBackReplaced();
+    if (! packsFolder().createDirectory().wasOk() || ! replacedFolder().createDirectory().wasOk() || (to.isDirectory() && ! to.moveFileTo (old)))
+        return "The pack couldn't be installed: another program may be using its folder.";
+    if (! from.moveFileTo (to))
+    {
+        old.moveFileTo (to);
+        return "The pack couldn't be installed: is the disk full?";
+    }
+    fonts::forgetFilesIn (to);
+    fonts::forgetFilesIn (offerFolder());
+    registerFontsOf (to);
+    putBackReplaced();
+    offerFolder().deleteRecursively();
+    const auto theme = offer->themes.contains (getSelectedTheme()) ? getSelectedTheme() : offer->themes[0];
+    offer.reset();
+    beginTrial (theme);
+    storage.setThemeName (theme);
+    reload();
+    sendChangeMessage();
+    return {};
+}
+
+void ThemeManager::declineOffered()
+{
+    if (! offer.has_value())
+        return;
+    wearTyped();
+    const auto gone = *std::exchange (offer, std::nullopt);
+    fonts::forgetFilesIn (offerFolder());
+    offerFolder().deleteRecursively();
+    rescan();
+    for (const auto& theme : gone.themes)   // what you changed while trying it goes with it: the file has what was there before
+    {
+        changes.erase (theme);
+        forgetSteps (theme);
+    }
+    if (gone.trying)
+    {
+        endTrial();
+        storage.setThemeName (gone.before);
+        reload();
+    }
+    sendChangeMessage();
+}
+
+const pack::About* ThemeManager::packOf (const juce::String& theme) const
+{
+    const auto found = packs.find (theme);
+    return found != packs.end() ? &found->second.about : nullptr;
+}
+
+juce::StringArray ThemeManager::madeFrom (const juce::StringArray& themes) const
+{
+    juce::StringArray out;
+    for (const auto& user : scanUserThemes())
+        if (user.pack == juce::File() && user.file.hasFileExtension ("look") && themes.contains (look::read (user.file.loadFileAsString()).from))
+            out.add (user.displayName);
+    return out;
+}
+
+juce::StringArray ThemeManager::themesBeside (const juce::String& theme) const
+{
+    juce::StringArray out;
+    if (const auto found = packs.find (theme); found != packs.end())
+        for (const auto& [name, in] : packs)
+            if (in.folder == found->second.folder)
+                out.add (name);
+    return out;
+}
+
+juce::String ThemeManager::packSelected (pack::Pack& out, juce::StringArray& notes) const
+{
+    const auto name = getSelectedTheme();
+    if (! isOwn (name))
+        return name + " comes with the app, so everyone has it. Save as makes one of your own to share.";
+    const auto c = chainFor (name);
+    if (c.failure.isNotEmpty())
+        return c.failure;
+    out = {};
+    out.about.name = name;
+    const auto bytes = [] (const juce::String& text) { return juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8()); };
+    juce::StringArray fontsDone;
+    const auto mine = c.sheets.size() - 1;
+    for (size_t i = c.sheets.size(); i-- > 0;)
+    {
+        const auto& sheet = c.sheets[i];
+        if (! isOwn (sheet.name))
+            break;   // the app's: everyone has it, and it rests on no one else's
+        auto text = headed (sheet.text, sheet.name, c.sheets[i - 1].name);
+        const auto& changed = changesTo (name).text;
+        if (i == mine && hasChanges (name))
+            text = look::withChanges ({ c.sheets.begin(), c.sheets.end() - 1 }, text, look::read (changed));
+        out.looks.push_back ({ portableName (sheet.name) + ".look", bytes (text) });
+        if (i != mine)
+            notes.add ("\"" + sheet.name + "\" goes with it, because yours is made from it" + (packOf (sheet.name) != nullptr ? ". It isn't yours: check its licence" : "") + ".");
+
+        // The files its lines name. A mark in your changes is beside your themes, like your own.
+        const auto now = namedIn (look::read (text));
+        for (const auto& said : now.marks)
+        {
+            const auto fileName = markName (said);
+            auto file = folder.getChildFile (sheet.marksIn + fileName);
+            if (sheet.marksIn.isEmpty() || ! file.existsAsFile())
+                file = folder.getChildFile (said);
+            const auto shapes = file.isAChildOf (folder) ? file.loadFileAsString() : juce::String();
+            const auto known = std::find_if (out.marks.begin(), out.marks.end(), [&] (const pack::Part& p) { return p.name.equalsIgnoreCase (fileName); });
+            if (pack::shapesOf (shapes) == nullptr)
+                notes.addIfNotAlreadyThere ("The corner mark \"" + fileName + "\" can't be read, so it's left out.");
+            else if (known == out.marks.end())
+                out.marks.push_back ({ fileName, bytes (shapes) });
+            else if (known->data != bytes (shapes))
+                return "Two corner marks are both called \"" + fileName + "\". Give one another name first.";
+        }
+        for (const auto& font : now.fonts)
+        {
+            if (fontsDone.contains (font))
+                continue;
+            fontsDone.add (font);
+            const auto files = fonts::filesOf (font);
+            if (files.empty() && fonts::choices().installed.contains (font))
+                notes.add ("The font \"" + font + "\" is only on this computer. Whoever doesn't have it sees the main font.");
+            for (const auto& file : files)
+            {
+                juce::MemoryBlock data;
+                if (! file.hasFileExtension ("ttf;otf") || ! file.loadFileAsData (data))
+                    notes.addIfNotAlreadyThere ("The font \"" + font + "\" is a kind a pack can't hold (it takes .ttf and .otf), so it's left out.");
+                else
+                {
+                    if (pack::isRestricted (data))
+                        notes.addIfNotAlreadyThere ("The font \"" + font + "\" says it may not be passed on.");
+                    // Numbered: two families may both have a Regular.ttf.
+                    out.fonts.push_back ({ juce::String (out.fonts.size() + 1) + " " + file.getFileName(), data });
+                }
+            }
+        }
+    }
+    // What came with the themes of others stays with them.
+    for (const auto& user : c.yours)
+        if (user.pack != juce::File())
+            for (const auto& file : user.pack.findChildFiles (juce::File::findFiles, false, "*"))
+                if (juce::MemoryBlock data; pack::isLicence (file.getFileName()) && std::none_of (out.licences.begin(), out.licences.end(), [&] (const pack::Part& p) { return p.name == file.getFileName(); })
+                                            && file.loadFileAsData (data))
+                    out.licences.push_back ({ file.getFileName(), data });
+    const auto& own = c.sheets.back();
+    out.about.by = own.by;
+    out.about.version = own.version;
+    out.about.licence = own.licence;
+    return {};
 }
 
 //==============================================================================

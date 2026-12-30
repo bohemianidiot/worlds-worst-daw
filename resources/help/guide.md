@@ -204,7 +204,10 @@ One strip per track, and Main (everything together) on the right.
 - "Undo" steps back through the look, one step for a whole drag. {edit.undo} does the same while you're in this panel, and never touches your song there. (In Settings, use the button: there {edit.undo} is the song's.)
 - "Code" beside the tabs shows the same look as text. Each control writes a line there, and a line you type moves the control. A line that doesn't work turns red and is skipped; the reason is underneath, and a click on it takes you there. Rest the mouse on a word to read what it does. The second tab is the theme itself: yours can be changed there, the app's own can be read. Every word there is, is listed under "Writing a look" at the end of this guide.
 - The bottom of the panel says how hard the look is to draw, and whether any text is hard to read.
-- Themes are files: "Open the folder" shows yours. Put one there and it appears in the list. Themes you made before this version open as they were.
+- "Install a theme..." opens a theme someone gave you: a pack (.lookpack, with its fonts and corner marks) or a single .look file. You can also drop it on the window. You first see who made it, what's in it, how hard it is to draw and anything that won't work here. "Try it" wears it for now, and "Cancel" brings back what you had. A theme only changes how the app looks: it can't run anything.
+- A theme from a pack stays as its maker left it. Your changes lie over it as with any theme, and "Save as..." makes one of your own from it. "Delete" takes the whole pack.
+- "Share..." writes a theme of yours as one file, with the fonts and corner marks it uses. It tells you if a font may not be passed on.
+- Themes are files, in a folder of their own: {look.folder} opens it. Put one there and it appears in the list. Themes you made before this version open as they were.
 
 ## Routing {routing}
 {view.routing} shows tracks down the side and destinations across the top. Click a cell to change where a track goes.

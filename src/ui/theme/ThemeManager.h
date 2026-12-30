@@ -2,6 +2,7 @@
 
 #include "KeepingUp.h"
 #include "Look.h"
+#include "Pack.h"
 #include "ThemeLookAndFeel.h"
 #include "engine/AppSettings.h"
 
@@ -132,10 +133,45 @@ public:
     juce::String save();
     /** Writes the theme with your changes as a new theme of yours, and selects it. "" or a problem to show. */
     juce::String saveAs (const juce::String& name);
-    /** Moves your own theme's file to the recycle bin and selects Graphite. */
+    /** Moves your own theme's file, or the whole pack it came in, to the recycle bin and selects Graphite. */
     void deleteSelected();
     /** A theme of yours that is Graphite so far, selected. "" or a problem. */
     juce::String newTheme (const juce::String& name);
+
+    //==============================================================================
+    // Packs (graphics.md "Packs"): themes with their fonts and corner marks in one file. One you've opened waits in a
+    // folder of its own, where its themes can be looked at and worn, until you install it or let it go.
+
+    /** Opens a pack, or a `.look` file, and offers it (a change message). "" or a problem to show, and nothing has changed. */
+    juce::String offerPack (const juce::File&);
+    struct Offer
+    {
+        int number = 0;                           // a new one each time
+        pack::Pack pack;
+        juce::StringArray themes;                 // as they're called here
+        std::optional<pack::About> replaces;      // the pack of this name you have
+        juce::String before;                      // the theme you wore, while you're
+        bool trying = false;
+    };
+    const std::optional<Offer>& offered() const { return offer; }
+    /** What installing this theme of the pack would mean, a line each: its cost, whether it reads, what won't work here. */
+    juce::StringArray notesOn (const juce::String& offeredTheme) const;
+    /** Wears one of its themes for now. */
+    void tryOffered (const juce::String& theme);
+    /** Keeps the pack, in place of the one of its name, and wears it. "" or a problem to show, and nothing has changed. */
+    juce::String installOffered();
+    /** Lets it go: back to what you wore. */
+    void declineOffered();
+    /** The pack an installed theme came in. */
+    const pack::About* packOf (const juce::String& theme) const;
+    /** The themes that came in the same one. */
+    juce::StringArray themesBeside (const juce::String& theme) const;
+    /** Themes of yours that rest on one of these. */
+    juce::StringArray madeFrom (const juce::StringArray& themes) const;
+
+    /** The selected theme as you see it, ready to pass on, with the themes of others it rests on. `notes`: what the
+        person getting it won't have, or you should know. "" or a problem to show. */
+    juce::String packSelected (pack::Pack& out, juce::StringArray& notes) const;
 
     /** A colour as the language or an old file writes it ("#3FC1C980", "accent", a theme's name), in the selected theme. */
     juce::Colour colourOf (const juce::String& text) const;
@@ -150,7 +186,20 @@ private:
     {
         juce::String displayName;
         juce::File file;
+        juce::String said;     // the name in the file: another may have taken it
+        juce::File pack;       // the folder of the pack it came in
     };
+    juce::File packsFolder() const { return folder.getChildFile ("packs"); }
+    juce::File offerFolder() const { return folder.getChildFile ("trying"); }
+    juce::File beforeFile() const  { return offerFolder().getChildFile ("before.txt"); }
+    juce::File replacedFolder() const { return folder.getChildFile ("replaced"); }
+    void putBackReplaced();
+    void registerFontsOf (const juce::File& pack);
+    void beginTrial (const juce::String& theme);
+    std::optional<Offer> offer;
+    int offers = 0;
+    struct CameIn { juce::File folder; pack::About about; };
+    std::map<juce::String, CameIn> packs;   // by theme, as of the last rescan
 
     struct Stamp
     {
@@ -164,6 +213,7 @@ private:
     struct Chain
     {
         std::vector<look::Sheet> sheets;
+        std::vector<UserTheme> yours;       // the files of those that aren't the app's, the theme's own first
         std::vector<juce::File> watched;
         juce::StringArray problems;
         juce::String failure;

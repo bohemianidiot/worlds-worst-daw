@@ -69,6 +69,7 @@ class MainComponent final : public juce::Component,
                             public juce::MenuBarModel,
                             public juce::ApplicationCommandTarget,
                             public juce::DragAndDropContainer,   // the browser's sound drags
+                            public juce::FileDragAndDropTarget,  // a theme, anywhere no panel wants the file
                             private juce::ChangeListener,
                             private juce::Timer
 {
@@ -505,6 +506,13 @@ public:
                 cuts = wwd::findOnsets (*reader, stop);
             juce::MessageManager::callAsync ([cuts = std::move (cuts), cutAt] { cutAt (cuts); });
         });
+    }
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override { return files.size() == 1 && wwd::pack::isPack (files[0]); }
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        dockHost.showPanel ("look", wwd::DockSide::right);
+        look.offerPack (files[0]);
     }
 
     void resized() override
@@ -1152,6 +1160,13 @@ private:
             look.showCode (show);
         }, nullptr, [this] { return look.isCodeShown() && dockHost.isOpen ("look"); });
         a.handle ("look.saveAs", [this] { look.saveAs(); });
+        a.handle ("look.install", [this] { look.installTheme(); });
+        a.handle ("look.share", [this] { look.share(); }, [this] { return themeManager.isOwn (themeManager.getSelectedTheme()); });
+        a.handle ("look.folder", [this]
+        {
+            themeManager.getThemesFolder().createDirectory();
+            themeManager.getThemesFolder().startAsProcess();
+        });
         a.handle ("view.editor", [this]
         {
             if (const auto folded = wwd::toggleEditorArea (dockHost.getLayout()))

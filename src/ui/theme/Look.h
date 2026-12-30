@@ -35,6 +35,7 @@ struct Sheet
 {
     juce::String text;
     juce::String name, from, by, version, licence;
+    juce::String marksIn;  // where its corner marks are in the themes folder, ending in "/": a pack's own place. "": beside it
     std::vector<Line> lines;
     std::vector<Name> names;
     std::vector<Problem> problems;

@@ -34,6 +34,11 @@ public:
 
     void show (Tab);
     void saveAs();
+    /** Asks for a pack or a theme file, then shows what's in it, to try and to install. */
+    void installTheme();
+    void offerPack (const juce::File&);
+    /** Asks who it's by and where to, then writes the theme you see as a pack. */
+    void share();
     /** Opens or folds a row of Adjust that has more behind it, by its key ("corners"). */
     void unfold (const juce::String& key, bool open);
     /** Everything, at this part. */
@@ -56,6 +61,7 @@ private:
     class Gallery;
     class Adjust;
     class ThemeCard;
+    class OfferSheet;
 
     ThemeManager& themes;
     const bool framed;
@@ -63,6 +69,7 @@ private:
     SearchField search { "Find any setting" };
     juce::Viewport view;
     std::unique_ptr<Gallery> gallery;
+    std::unique_ptr<OfferSheet> sheet;           // a pack on offer, in the place of the themes
     std::unique_ptr<Adjust> adjust;
     std::unique_ptr<LookEverything> everything;
     std::unique_ptr<LookCode> code;
@@ -76,16 +83,22 @@ private:
     juce::Rectangle<int> codeArea (DockSide) const;
     void keepCode();
     juce::TextButton undo { "Undo" }, drop { "Drop changes" }, save { "Save" }, saveNew;
+    juce::TextButton keep, tryIt { "Try it" }, decline { "Cancel" };   // the foot while a pack is on offer
+    std::shared_ptr<juce::FileChooser> chooser;
+    bool isOffering() const { return sheet != nullptr && tab == Tab::themes; }
+    Tab tab = Tab::themes;
     juce::String cost, readable;
     bool measured = false;                       // cost and readable are the look's as it is now
     juce::Rectangle<int> footText;
 
     std::map<juce::String, Theme> pictures;      // each theme's window, for its picture
+    int offerShown = 0;                          // the offer `sheet` is of
     juce::StringArray named, wanted;             // the list they're for; those still to make
     const Theme* pictureOf (const juce::String& theme);   // nullptr: it's being made
 
     juce::Rectangle<int> inside() const;
     std::vector<juce::TextButton*> footButtons();
+    void showFoot();
     void say (const juce::String& problem);
     void refresh();
     void measure();

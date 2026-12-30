@@ -1,6 +1,6 @@
 # Graphics: themes, the Look panel, containers and drawing cost
 
-Status: **designed 2026-12-26; built but for packs (6.4)** (away week, [away-week.md](../handoffs/away-week.md)). [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) are history. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
+Status: **designed 2026-12-26; built 2026-12-29** (away week, [away-week.md](../handoffs/away-week.md)). [theme.md](theme.md), [theme-engine.md](theme-engine.md) and [theme-adoption.md](theme-adoption.md) are history. Try it: [prototypes/graphics-page/index.html](../../prototypes/graphics-page/index.html) (double-click). Every look, name, default and number of pixels is **DRAFT** taste.
 
 ## Purpose
 Today's style system can do almost anything, and that is how it presents itself: 89 rows on one page, 32 more on a second tab for whatever you click, and JSON on disk for the rest. Stephen calls it clunky, overbearing, spread out and confusing. It was built before most of the app, so the app's views also each solve corners, padding and shadows their own way, and it shows, Porcelain most of all.
@@ -63,7 +63,7 @@ A theme is a text file of lines such as `strip.corners: 6`. Your changes to a th
 One panel, **Look**, docked like any other (View ▸ Look; DRAFT: right side, 370 px). Settings ▸ Appearance shows the same component. It sits beside the app so you see what you change.
 
 **As built (6.1):** `src/ui/LookPage`, Themes and Adjust; `ThemeManager` opens `.look` files and keeps your changes. Where it differs, or waits:
-- ***Start a new one* and *Open the folder*** stand under the pictures; *Install a theme…* takes the folder's place with 6.4. *Delete* shows for a theme of your own. *Load a font file…* is at the foot of the font list (*Fonts*).
+- ***Start a new one*** stands under the pictures; *Install a theme…* took the folder's place with 6.4. *Delete* shows for a theme of your own. *Load a font file…* is at the foot of the font list (*Fonts*).
 - **The mode belongs to each theme's changes,** but isn't one: it doesn't count as "changed", stays when you drop changes, and isn't written into a theme you save.
 - **The drawing cost is worked out from what the theme asks for** (a moving background, glass, effects, shadows, glow), not measured: a measured word would jump about as you play.
 - **Readability is said, not fixed:** the old *Fix* wrote JSON over the theme. The foot names the panel and the ratio.
@@ -306,23 +306,28 @@ A check that can't be fooled by looking: *Tests*, "corners".
 **The word at the foot** (Light, Medium, Heavy) comes from the register's costs before anything has been drawn, then from the measured frame: under 40 % of the limit, under 100 %, over.
 
 ### Packs
-A **pack** is a zip, `.lookpack` (DRAFT name): one or more `.look` files, `fonts/` (`.ttf`, `.otf`), `marks/` (`.svg`), `pack.txt` (name, by, version, licence, a line about it) and any licence files. No pictures, no code. Dropping a `.look` or a pack on the window opens the same sheet.
+A **pack** is a zip, `.lookpack` (DRAFT name; `.zip` opens too): one or more `.look` files, `fonts/` (`.ttf`, `.otf`), `marks/` (`.svg`), `pack.txt` (name, by, version, licence, about: a line about it) and any licence files. No pictures, no code. A `.look` by itself is read as a pack of one. `src/ui/theme/Pack` reads and writes them; `ThemeManager` offers and installs.
 
-- **Share…** (on a theme of yours) writes one. It folds in any parent that doesn't come with the app, takes the fonts and marks it uses, and warns when a font's file says it may not be passed on. Nothing about you or this computer is put in; *by* is what you type.
-- **Installing** shows, before anything is kept: the theme's picture, who by, version, licence, what's in it, its cost, whether text reads everywhere, and each line that won't work here. *Try it* wears it until you pick another; *Install* keeps it in `themes/<pack>/`; *Cancel*.
-- **A newer version** of a pack replaces the old one after asking. Your changes to it are kept, and lines that no longer fit are listed.
-- **Removing** one you're wearing goes back to Graphite.
+- **Three ways in:** *Install a theme…* in *Themes* (action `look.install`), or dropping a pack or a `.look` on the main window where no panel takes the file. *Open the folder* made room for it and is an action (`look.folder`).
+- **The sheet** takes the place of the pictures in *Themes*, so the app stays usable beside it. It shows who by, version, licence; a card for each theme with its picture, cost, whether text reads everywhere, and each line that won't work here (five, then how many more); its fonts by name, and what was left out. *Install* (or *Replace*), *Try it* and *Cancel* stand in the foot; a click on a card tries that theme.
+- **While it's on offer** the pack is unpacked in `themes/trying/`, where its themes can be worn like any other. *Cancel*, or closing the app, brings back what you wore and deletes it, with whatever you changed while trying. A theme being tried can't be saved as one of yours. If the app crashes meanwhile, the next start tidies up and wears what you had.
+- ***Install*** moves it to `themes/packs/<pack>/`.
+- **Its names are its own:** a theme in a pack rests on another in that pack or on one of the app's, never on one of yours with the same name; one whose name is taken is *Deep (2)* from then on. A font this computer already has stays the computer's.
+- **A newer version** (the same pack name) says which one you have; the button is *Replace*, which is the asking. The old one goes to the bin. Your changes stay, and lines of yours that no longer fit are listed.
+- **A pack's theme is read-only:** *Save as…* makes one of yours that rests on it. *Delete* takes the whole pack, after naming what goes with it.
+- **Share…** (on any theme but the app's, with your changes in it; action `look.share`) writes one. Themes of others it rests on go along as files of their own, so nothing is lost in folding them together; it says so, and to check their licence. It takes the fonts and marks it uses, and warns when a font's file says it may not be passed on, is only on this computer, or is a kind a pack can't hold. No dates and nothing about you or this computer go in; *By* is what you type.
 
 | When | What happens |
 | --- | --- |
 | Some lines don't work (a typo, or a newer app's setting) | Installs. They're listed by theme and line, and skipped |
 | A theme's parent isn't there | It uses Graphite as its parent, and says so |
-| A font won't load | The main font stands in, and says so |
+| A font or a mark can't be read | It's left out and named; the main font, or no mark, stands in |
 | Not a zip, no `.look` in it, or a file cut short | Nothing is installed, and it says which of these |
 | Anything else in it | Not unpacked, and named: *3 files that aren't part of a theme were left out* |
-| Paths that climb out of the folder, over 50 MB unpacked, over 500 files, a `.look` over 1 MB | Refused |
+| Any path that climbs out of the folder or names a drive, over 50 MB unpacked, over 500 files, over 24 themes, a `.look` over 1 MB | Refused, before anything is written |
+| It says it's smaller than it is | Only as much as it says is ever unpacked |
 
-A theme from a stranger is read by our parser and nothing else. SVG marks give their path shapes only: links, scripts, styles and pictures in them are ignored. Fonts are the one part another program reads (the system's font code), so the sheet names them.
+A theme from a stranger is read by our parser and nothing else. SVG marks give their shapes only: links, scripts, style sheets and pictures in them are ignored, and one with over 1,000 tags is refused. A mark's path stays inside the themes folder, for every theme. Fonts are the one part another program reads (the system's font code), so the sheet names them.
 
 ### Files that exist already
 - **Old themes open unchanged.** `.json` themes (formats 1 and 2) are read by today's resolver, then written out as lines: each material property, part key, zone and variant becomes its key above. Saving writes a `.look` beside the `.json`, which stays.
@@ -352,7 +357,7 @@ A theme from a stranger is read by our parser and nothing else. SVG marks give t
 ## Connections
 | Shared system | Answer |
 | --- | --- |
-| Named actions | Built: `view.look`, `look.undo`, `look.drop`, `look.saveAs`, `look.next`, `look.previous`, `look.pick`, `look.code`. With their steps: `look.share`, `look.install`. `look.use:<name>` for each theme, so a theme can sit on a key, waits: the action list is fixed when the app starts, and themes aren't. *Style…* stays one item in the right-click menu |
+| Named actions | Built: `view.look`, `look.undo`, `look.drop`, `look.saveAs`, `look.next`, `look.previous`, `look.pick`, `look.code`, `look.install`, `look.share`, `look.folder`. `look.use:<name>` for each theme, so a theme can sit on a key, waits: the action list is fixed when the app starts, and themes aren't. *Style…* stays one item in the right-click menu |
 | App settings | `graphics.theme`, `graphics.effects` (Auto, Full, Still, Plain glass, Flat). The mode is the theme's line, except *System*, which reads the OS |
 | Styles | This is that system. A new visual adds a part or a register row in the same commit; the reviewer checks |
 | Held keys | Ctrl on a slider is fine, as everywhere |
@@ -410,5 +415,5 @@ Each is a commit that leaves the app working.
 - [x] 6.1 **The Look panel** (built 2026-12-27)**:** the app opens `.look` themes (`ThemeManager`), *Notes*, *Audio*, *Session* and *Guide* take their own zones (AppSession.h, Main.cpp), and components ask for the surfaces that are now their own (headers, ruler, the open tab: `material (role, "arrangement/header")`); Themes and Adjust, themes' own controls, the foot, changes kept across restarts. Stephen's five notes on it, 2026-12-29: rows that unfold, fonts, drawn as the page is, the button in Settings, roomier card headers.
 - [x] 6.2 **Everything** (built 2026-12-29)**:** search, *Pick a part*, the inspector, and *Style…* back in right-click menus.
 - [x] 6.3 **Code** (built 2026-12-29)**:** live editor, problems, completion, the reference.
-- [ ] 6.4 **Packs.**
+- [x] 6.4 **Packs** (built 2026-12-29)**:** `tests/PackTest.cpp`; pictures in group `packs`.
 - [x] 6.5 **Themes retuned** (built 2026-12-29, "The shipped themes")**,** Porcelain with colour (decided 2026-12-23). The retune adds no drawing cost, but Lava and Terminal still miss 4 ms while playing (5.4 and 5.5), and Lava and Orbit in Notes (6.0 and 4.1): 14-look.md, "After 6.5". `docs/systems/README.md`'s Styles row points here and the three old specs are marked as history. So does CLAUDE.md's "Every new visual is a style".

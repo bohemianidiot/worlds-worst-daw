@@ -40,10 +40,20 @@ std::vector<FontFamily>& registered()
     return families;
 }
 
-juce::StringArray& loadedFiles()
+struct Loaded { juce::String name; juce::File file; };
+
+std::vector<Loaded>& loadedFiles()
 {
-    static juce::StringArray names;
-    return names;
+    static std::vector<Loaded> files;
+    return files;
+}
+
+juce::Typeface::Ptr typefaceIn (const juce::MemoryBlock& data)
+{
+    if (data.getSize() < 12)
+        return nullptr;
+    auto typeface = juce::Typeface::createSystemTypefaceFor (data.getData(), data.getSize());
+    return typeface != nullptr && typeface->getName().isNotEmpty() ? typeface : nullptr;
 }
 
 juce::Typeface::Ptr load (const char* resourceName)
@@ -87,18 +97,53 @@ void clear()
 juce::String registerFile (const juce::File& file)
 {
     juce::MemoryBlock data;
-    if (! file.loadFileAsData (data) || data.isEmpty())
+    if (! file.loadFileAsData (data))
         return {};
-    const auto typeface = juce::Typeface::createSystemTypefaceFor (data.getData(), data.getSize());
-    if (typeface == nullptr || typeface->getName().isEmpty())
+    const auto typeface = typefaceIn (data);
+    if (typeface == nullptr)
         return {};
     const auto name = typeface->getName();
     if (std::any_of (std::begin (bundled), std::end (bundled), [&] (const auto& b) { return name == b.name; }))
         return name;   // the app's own has both weights
-    if (! std::any_of (registered().begin(), registered().end(), [&] (const auto& f) { return f.name == name; }))
+    // A family's files come in any order: the regular one is for text, another weight for headings.
+    const auto isRegular = typeface->getStyle().equalsIgnoreCase ("Regular");
+    if (const auto known = std::find_if (registered().begin(), registered().end(), [&] (const auto& f) { return f.name == name; }); known == registered().end())
         registered().push_back ({ name, typeface, typeface });
-    loadedFiles().addIfNotAlreadyThere (name);
+    else if (known->regular == known->strong)
+        (isRegular ? known->regular : known->strong) = typeface;
+    loadedFiles().push_back ({ name, file });
     return name;
+}
+
+juce::String nameIn (const juce::MemoryBlock& data)
+{
+    const auto typeface = typefaceIn (data);
+    return typeface != nullptr ? typeface->getName() : juce::String();
+}
+
+std::vector<juce::File> filesOf (const juce::String& name)
+{
+    std::vector<juce::File> out;
+    for (const auto& f : loadedFiles())
+        if (f.name == name)
+            out.push_back (f.file);
+    return out;
+}
+
+void forgetFilesIn (const juce::File& folder)
+{
+    std::vector<juce::File> left;
+    juce::StringArray gone;
+    for (const auto& f : loadedFiles())
+        if (f.file.isAChildOf (folder))
+            gone.addIfNotAlreadyThere (f.name);
+    for (const auto& f : loadedFiles())   // another folder may have the same font
+        if (gone.contains (f.name) && ! f.file.isAChildOf (folder))
+            left.push_back (f.file);
+    std::erase_if (loadedFiles(), [&] (const auto& f) { return gone.contains (f.name); });
+    std::erase_if (registered(), [&] (const auto& f) { return gone.contains (f.name); });
+    for (const auto& file : left)
+        registerFile (file);
 }
 
 Choices choices()
@@ -106,7 +151,8 @@ Choices choices()
     Choices c;
     for (const auto& b : bundled)
         c.bundled.add (b.name);
-    c.loaded = loadedFiles();
+    for (const auto& f : loadedFiles())
+        c.loaded.addIfNotAlreadyThere (f.name);
     for (const auto& name : installedNames())
         if (! name.startsWithChar ('@') && ! c.bundled.contains (name) && ! c.loaded.contains (name))   // @: turned for vertical text
             c.installed.add (name);

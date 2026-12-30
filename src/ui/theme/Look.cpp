@@ -1,4 +1,5 @@
 #include "Look.h"
+#include "engine/WholeFile.h"
 
 namespace wwd::look
 {
@@ -445,7 +446,8 @@ class Evaluator
 {
 public:
     Evaluator (const juce::String& s, const Look& l, const juce::String& p, int sheetIndex)
-        : source (s), look (l), panel (p), turning (sheetIndex >= 0 && l.turned[(size_t) sheetIndex]) {}
+        : source (s), look (l), panel (p), turning (sheetIndex >= 0 && l.turned[(size_t) sheetIndex]),
+          marksIn (sheetIndex >= 0 ? l.sheets[(size_t) sheetIndex].marksIn : juce::String()) {}
 
     Value run()
     {
@@ -474,6 +476,7 @@ private:
     const juce::String source;
     const Look& look;
     const juce::String panel;
+    const juce::String marksIn;
     int at = 0;
 
     juce::juce_wchar peek()
@@ -741,7 +744,7 @@ private:
             if (args[0].kind != K::text)
                 throw Wrong { "mark is written mark(\"corner.svg\")" };
             v.kind = K::mark;
-            v.text = args[0].text;
+            v.text = marksIn.isEmpty() ? args[0].text : marksIn + portableName (args[0].text.replaceCharacter ('\\', '/').fromLastOccurrenceOf ("/", false, false));
             return v;
         }
         throw Wrong { "There is no \"" + f + "()\"" + hint (f, functions()) };

@@ -9,6 +9,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     AudioEngineTest.cpp
     SettingsTest.cpp
     TransportTest.cpp
+    PackTest.cpp
     ThemeTest.cpp
     SongTest.cpp
     RecoveryTest.cpp
@@ -145,6 +146,7 @@ target_sources(WorldsWorstDAWTests PRIVATE
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Icons.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Fonts.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/Material.cpp
+    ${PROJECT_SOURCE_DIR}/src/ui/theme/Pack.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/PostEffect.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/TrackMark.cpp
     ${PROJECT_SOURCE_DIR}/src/ui/theme/RenderCaches.cpp

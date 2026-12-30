@@ -991,6 +991,42 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
         dockHost.closePanel ("look");
         dockHost.showPanel ("routing");
     });
+    group = "packs";   // a theme shared, one from somebody else on offer, tried, and installed among the others; a bad one
+    const auto packFile = folder.getChildFile ("Night Bus.lookpack");
+    add ([this, packFile]
+    {
+        const auto bytes = [] (const juce::String& text) { return juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8()); };
+        wwd::pack::Pack pack;
+        pack.about = { "Night Bus", "A stranger", "2", "CC0", "Late and blue, for small rooms." };
+        pack.looks = { { "Night Bus.look", bytes ("theme \"Night Bus\" from \"Lava\"\naccent: #5CC8FF\nclip.wave: magent\ncard.marks: mark(\"corner.svg\")\n") } };
+        pack.fonts = { { "Broken.ttf", bytes ("not a font") } };
+        pack.marks = { { "corner.svg", bytes ("<svg viewBox=\"0 0 16 16\"><path d=\"M0 0H8V2H2V8H0Z\"/></svg>") } };
+        wwd::pack::writeFile (pack, packFile);
+        dockHost.showPanel ("look", wwd::DockSide::right);
+        look.offerPack (packFile);
+    });
+    add ([] {});
+    add ([this, shoot] { shoot ("pack-offered", *getTopLevelComponent()); });
+    add ([press] { press ("Try it"); });
+    add ([this, shoot] { shoot ("pack-tried", *getTopLevelComponent()); });
+    add ([press] { press ("Install"); });
+    for (int i = 0; i < 10; ++i)
+        add ([] {});
+    add ([this, shoot] { shoot ("pack-installed", *getTopLevelComponent()); });
+    add ([this, press, shoot]
+    {
+        press (juce::String (juce::CharPointer_UTF8 ("Share\xe2\x80\xa6")));
+        if (auto* open = juce::ModalComponentManager::getInstance()->getModalComponent (0))
+        {
+            shoot ("pack-share", *open);
+            open->exitModalState (0);
+        }
+    });
+    add ([this]
+    {
+        themes.selectTheme (wwd::ThemeManager::shippedName);
+        dockHost.closePanel ("look");
+    });
     group = "routing";
     add ([this, shoot]
     {
