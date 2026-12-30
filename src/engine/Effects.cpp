@@ -1024,6 +1024,7 @@ void GatePlugin::process (float* left, float* right, int samples)
     const auto shut = dsp::dbToGain (range->getCurrentValue());
     const auto holds = (int) (holdTime->getCurrentValue() * 0.001 * rate);
     float lowest = 1.0f;
+    detected.write (left, right, samples);
     for (int i = 0; i < samples; ++i)
     {
         level = std::max ({ std::abs (left[i]), std::abs (right[i]), level * fall });

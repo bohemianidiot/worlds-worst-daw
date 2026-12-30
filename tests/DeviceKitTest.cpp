@@ -406,6 +406,11 @@ private:
         };
         auto compressor = create (wwd::CompressorPlugin::xmlTypeName), filter = create (wwd::FilterPlugin::xmlTypeName), delayPlugin = create (wwd::DelayPlugin::xmlTypeName),
              tremolo = create (wwd::TremoloPlugin::xmlTypeName), synth = create (wwd::SynthPlugin::xmlTypeName), chordPlugin = create (wwd::ChordPlugin::xmlTypeName);
+        auto limiter = create (wwd::LimiterPlugin::xmlTypeName), gate = create (wwd::GatePlugin::xmlTypeName), reverb = create (wwd::ReverbPlugin::xmlTypeName);
+        pull (*limiter, 0, { 10.0f, 20.0f }, false, true);
+        pull (*gate, 0, { 10.0f, 30.0f }, false, true);
+        pull (*gate, 1, { 0.0f, -30.0f }, false, true);
+        pull (*reverb, 0, { 30.0f, -10.0f }, true, true);
         pull (*compressor, 0, { 10.0f, 30.0f }, false, true);
         pull (*filter, 0, { 40.0f, -10.0f }, true, true);
         pull (*tremolo, 0, { 20.0f, 20.0f }, true, true);

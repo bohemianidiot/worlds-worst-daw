@@ -115,10 +115,68 @@ private:
 };
 
 //==============================================================================
-/** What it listens to over the last four seconds, -60 to 0 dB up the screen, newest at the right: what's left of it, and
-    over that, brighter, what's taken away. The threshold is a line across, with a handle: up and down for it, the wheel
-    for the ratio. The curve of level in (across) against out (up) lies over it, on the same scale: it's what shows while
-    nothing plays. */
+/** A level over the last four seconds, up a screen from `floor` to 0 dB, newest at the right: what's left of it, and over
+    that, brighter, what a device takes away. */
+class LevelHistory
+{
+public:
+    explicit LevelHistory (float lowest) : floor (lowest) { moments.fill ({ lowest, 0.0f }); }
+
+    /** Adds the newest moment. Returns a number that moves on while there's anything to see, as the picture scrolls. */
+    double add (LevelTap& heard, float taken)
+    {
+        const auto peak = std::max (heard.takePeak (0), heard.takePeak (1));
+        moments[next] = { std::max (floor, dsp::gainToDb (peak)), taken };
+        next = (next + 1) % moments.size();
+        const auto showing = std::any_of (moments.begin(), moments.end(), [this] (auto& m) { return m.level > floor; });
+        return showing ? (double) next + 1.0 : 0.0;
+    }
+
+    float y (juce::Rectangle<float> a, float dB) const { return a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (dB - floor) / -floor); }
+
+    void paint (juce::Graphics& g, juce::Rectangle<float> a, const Theme& t, juce::Colour ink, juce::Colour faint) const
+    {
+        if (t.parts.screenGuides)
+        {
+            g.setColour (faint);
+            for (const auto part : { 0.8f, 0.6f, 0.4f, 0.2f })
+                g.fillRect (a.getX(), y (a, floor * part), a.getWidth(), (float) t.line);
+        }
+
+        const auto step = a.getWidth() / (float) (moments.size() - 1);
+        const auto between = [&] (auto top, auto low)   // two heights over time
+        {
+            juce::Path shape;
+            for (size_t i = 0; i < moments.size(); ++i)
+            {
+                const juce::Point<float> p (a.getX() + step * (float) i, y (a, top (moments[(next + i) % moments.size()])));
+                if (i == 0)
+                    shape.startNewSubPath (p);
+                else
+                    shape.lineTo (p);
+            }
+            for (size_t i = moments.size(); i-- > 0;)
+                shape.lineTo (a.getX() + step * (float) i, y (a, low (moments[(next + i) % moments.size()])));
+            shape.closeSubPath();
+            return shape;
+        };
+        const auto left = [] (const Moment& m) { return m.level - m.taken; };
+        g.setColour (ink.withMultipliedAlpha (0.25f));
+        g.fillPath (between (left, [this] (const Moment&) { return floor; }));
+        g.setColour (ink.withMultipliedAlpha (0.7f));
+        g.fillPath (between ([] (const Moment& m) { return m.level; }, left));
+    }
+
+private:
+    struct Moment { float level, taken; };
+    const float floor;
+    std::array<Moment, 120> moments {};   // 30 a second
+    size_t next = 0;
+};
+
+/** The level it listens to and what's taken away (LevelHistory, -60 to 0 dB). The threshold is a line across, with a
+    handle: up and down for it, the wheel for the ratio. The curve of level in (across) against out (up) lies over it, on
+    the same scale: it's what shows while nothing plays. */
 class CompressorFace final : public DeviceFace
 {
 public:
@@ -131,18 +189,12 @@ private:
     static constexpr float floor = -60.0f;
     CompressorPlugin& compressor;
     LevelTap::Watch listening;
-    struct Moment { float level = floor, taken = 0.0f; };
-    std::array<Moment, 120> history {};   // 30 a second
-    size_t next = 0;
+    LevelHistory history { floor };
 
     double state() override
     {
-        const auto peak = std::max (compressor.detected.takePeak (0), compressor.detected.takePeak (1));
-        history[next] = { std::max (floor, dsp::gainToDb (peak)), compressor.getGainReduction() };
-        next = (next + 1) % history.size();
-        // It scrolls while there's anything to see.
-        const auto showing = std::any_of (history.begin(), history.end(), [] (auto& m) { return m.level > floor; });
-        return parametersState (compressor) + (showing ? (double) next + 1.0 : 0.0);
+        const auto scrolled = history.add (compressor.detected, compressor.getGainReduction());
+        return parametersState (compressor) + scrolled;
     }
     Drag dragFor (juce::Point<float>) override { return { { compressor.ratio.get(), {}, {} }, handles.front().up }; }
 
@@ -150,45 +202,56 @@ private:
     {
         const auto& t = themeOf (*this);
         const auto a = plotArea();
-        const auto y = [&] (float dB) { return a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (dB - floor) / -floor); };
-        if (t.parts.screenGuides)
-        {
-            g.setColour (faint);
-            for (const auto dB : { -48.0f, -36.0f, -24.0f, -12.0f })
-                g.fillRect (a.getX(), y (dB), a.getWidth(), (float) t.line);
-        }
-
-        const auto step = a.getWidth() / (float) (history.size() - 1);
-        const auto between = [&] (auto top, auto low)   // two heights over time
-        {
-            juce::Path shape;
-            for (size_t i = 0; i < history.size(); ++i)
-            {
-                const juce::Point<float> p (a.getX() + step * (float) i, y (top (history[(next + i) % history.size()])));
-                if (i == 0)
-                    shape.startNewSubPath (p);
-                else
-                    shape.lineTo (p);
-            }
-            for (size_t i = history.size(); i-- > 0;)
-                shape.lineTo (a.getX() + step * (float) i, y (low (history[(next + i) % history.size()])));
-            shape.closeSubPath();
-            return shape;
-        };
-        const auto left = [] (const Moment& m) { return m.level - m.taken; };
-        g.setColour (ink.withMultipliedAlpha (0.25f));
-        g.fillPath (between (left, [] (const Moment&) { return floor; }));
-        g.setColour (ink.withMultipliedAlpha (0.7f));
-        g.fillPath (between ([] (const Moment& m) { return m.level; }, left));
+        history.paint (g, a, t, ink, faint);
 
         ScreenLine curve;
         for (float x = 0.0f; x <= a.getWidth(); x += (float) t.space.xxs)
-            curve.add ({ a.getX() + x, y (compressor.outputDb (floor - floor * x / a.getWidth())) });
+            curve.add ({ a.getX() + x, history.y (a, compressor.outputDb (floor - floor * x / a.getWidth())) });
         g.setColour (ink.withMultipliedAlpha (0.45f));
         g.strokePath (curve.get(), juce::PathStrokeType (curveWidth (t), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
         g.setColour (ink);
-        g.fillRect (a.getX(), y (compressor.threshold->getCurrentValue()) - (float) t.line / 2.0f, a.getWidth(), (float) t.line);
+        g.fillRect (a.getX(), history.y (a, compressor.threshold->getCurrentValue()) - (float) t.line / 2.0f, a.getWidth(), (float) t.line);
+        paintHandles (g, ink);
+    }
+};
+
+/** The level coming in and what the gate shuts out (LevelHistory, -80 to 0 dB). Two lines, each with a handle: Threshold
+    at the left, and Range, fainter, at the right. */
+class GateFace final : public DeviceFace
+{
+public:
+    explicit GateFace (GatePlugin& p) : gate (p), listening (p.detected)
+    {
+        handles.push_back ({ {}, scale (p.threshold, floor, 0.0f), nullptr, nullptr, { 0.04f, 0.0f } });
+        handles.push_back ({ {}, scale (p.range, floor, 0.0f), nullptr, nullptr, { 0.96f, 0.0f } });
+    }
+
+private:
+    static constexpr float floor = -80.0f;
+    GatePlugin& gate;
+    LevelTap::Watch listening;
+    LevelHistory history { floor };
+
+    double state() override
+    {
+        const auto scrolled = history.add (gate.detected, gate.getGainReduction());
+        return parametersState (gate) + scrolled;
+    }
+    Drag dragFor (juce::Point<float>) override { return { {}, handles.front().up }; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
+    {
+        const auto& t = themeOf (*this);
+        const auto a = plotArea();
+        history.paint (g, a, t, ink, faint);
+        const auto line = [&] (const te::AutomatableParameter::Ptr& p, float strength)
+        {
+            g.setColour (ink.withMultipliedAlpha (strength));
+            g.fillRect (a.getX(), history.y (a, p->getCurrentValue()) - (float) t.line / 2.0f, a.getWidth(), (float) t.line);
+        };
+        line (gate.range, 0.45f);
+        line (gate.threshold, 1.0f);
         paintHandles (g, ink);
     }
 };
@@ -558,11 +621,16 @@ float envelopeAt (float x, float attack, float decay, float sustain, float relea
 }
 
 //==============================================================================
-/** The gain reduction over the last three seconds, hanging from the top (0–12 dB), newest at the right. */
+/** The gain reduction over the last three seconds, hanging from the top (0–12 dB), newest at the right. The Ceiling is a
+    line on the same scale, with a handle. */
 class LimiterFace final : public DeviceFace
 {
 public:
-    explicit LimiterFace (LimiterPlugin& p) : limiter (p) { history.fill (0.0f); }
+    explicit LimiterFace (LimiterPlugin& p) : limiter (p)
+    {
+        history.fill (0.0f);
+        handles.push_back ({ {}, scale (p.ceiling, -reductionRange, 0.0f), nullptr, nullptr, { 0.04f, 0.0f } });
+    }
 
 private:
     static constexpr float reductionRange = 12.0f;
@@ -579,9 +647,12 @@ private:
         return parametersState (limiter) + (showing ? (double) next + 1.0 : 0.0);
     }
 
-    void paintScreen (juce::Graphics& g, juce::Rectangle<float> a, juce::Colour ink, juce::Colour faint) override
+    Drag dragFor (juce::Point<float>) override { return { { limiter.release.get(), {}, {} }, handles.front().up }; }
+
+    void paintScreen (juce::Graphics& g, juce::Rectangle<float>, juce::Colour ink, juce::Colour faint) override
     {
         const auto& t = themeOf (*this);
+        const auto a = plotArea();
         if (t.parts.screenGuides)
         {
             g.setColour (faint);
@@ -603,6 +674,8 @@ private:
         g.fillPath (reduction);
         g.setColour (ink);
         g.strokePath (reduction, juce::PathStrokeType (curveWidth (t)));
+        g.fillRect (a.getX(), a.getY() - a.getHeight() * limiter.ceiling->getCurrentValue() / reductionRange - (float) t.line / 2.0f, a.getWidth(), (float) t.line);
+        paintHandles (g, ink);
     }
 };
 
@@ -832,12 +905,23 @@ std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
             const auto across = std::max (2.0f, 128.0f * value (crusher->sampleRate) / 48000.0f), up = std::pow (2.0f, value (crusher->bits) - 1.0f);
             return 0.5f + 0.45f * std::round (std::sin (juce::MathConstants<float>::twoPi * std::floor (x * across) / across) * up) / up;
         }, [] (float x) { return 0.5f + 0.45f * std::sin (juce::MathConstants<float>::twoPi * x); } }, PlotFace::both (PlotFace::along (crusher->sampleRate), PlotFace::along (crusher->bits)));
-    if (auto* reverb = dynamic_cast<ReverbPlugin*> (&plugin))   // six seconds, 0 to -60 dB
+    if (auto* reverb = dynamic_cast<ReverbPlugin*> (&plugin))   // the tail: twenty seconds, stretched so a short one has room; taller the bigger the space
+    {
+        constexpr float longest = 20.0f;
+        const auto pre = [=] { return baseValue (*reverb->preDelay) / 1000.0f; };
+        const auto tall = [] (float size) { return 0.5f + 0.5f * (size - 20.0f) / 180.0f; };
+        // The handle is halfway down the tail.
+        const DeviceFace::Axis length { reverb->decay.get(), [=] (float s) { return std::sqrt ((pre() + s / 2.0f) / longest); },
+                                        [=] (float place) { return 2.0f * (longest * juce::square (std::max (0.0f, place)) - pre()); } };
+        const DeviceFace::Axis room { reverb->size.get(), [=] (float size) { return tall (size) / 2.0f; },
+                                      [] (float place) { return 20.0f + 360.0f * (2.0f * place - 0.5f); } };
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
         {
-            const auto after = x * 6.0f - value (reverb->preDelay) / 1000.0f;
-            return after < 0.0f ? 0.0f : value (reverb->hold) >= 0.5f ? 1.0f : 1.0f - after / value (reverb->decay);
-        } }, PlotFace::both (PlotFace::scale (reverb->decay, 0.0f, 6.0f), PlotFace::along (reverb->size)));
+            const auto after = x * x * longest - value (reverb->preDelay) / 1000.0f;
+            const auto left = value (reverb->hold) >= 0.5f ? 1.0f : std::max (0.0f, 1.0f - after / value (reverb->decay));
+            return after < 0.0f ? 0.0f : tall (value (reverb->size)) * left;
+        } }, PlotFace::both (length, room), false, std::vector<DeviceFace::Handle> { { length, room } });
+    }
     if (auto* tremolo = dynamic_cast<TremoloPlugin*> (&plugin))   // two pulses, left over right
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 0); },
                                                                                [=] (float x) { return tremolo->level (std::fmod (x * 2.0f, 1.0f), 1); } },
@@ -855,12 +939,6 @@ std::unique_ptr<DeviceFace> plotFor (te::Plugin& plugin)
     if (auto* phaser = dynamic_cast<PhaserPlugin*> (&plugin))
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { sweep (phaser->depth, phaser->width, 0.0f), sweep (phaser->depth, phaser->width, 0.5f) },
                                            PlotFace::both (PlotFace::along (phaser->centre), PlotFace::along (phaser->depth)));
-    if (auto* gate = dynamic_cast<GatePlugin*> (&plugin))   // level in across, out up, -80 to 0 dB
-        return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> { [=] (float x)
-        {
-            const auto in = -80.0f + 80.0f * x;
-            return x + (in < value (gate->threshold) ? value (gate->range) / 80.0f : 0.0f);
-        } }, PlotFace::both (PlotFace::scale (gate->threshold, -80.0f, 0.0f), PlotFace::scale (gate->range, -80.0f, 0.0f)), true);
     if (auto* synth = dynamic_cast<SynthPlugin*> (&plugin))   // the volume's envelope, with its handles, over the filter's
         return std::make_unique<PlotFace> (plugin, std::vector<PlotFace::Line> {
             [=] (float x) { return envelopeAt (x, value (synth->attack), value (synth->decay), percent (synth->sustain), value (synth->release)); },
@@ -879,6 +957,8 @@ std::unique_ptr<DeviceFace> DeviceFace::forPlugin (te::Plugin& plugin)
         return std::make_unique<CompressorFace> (*compressor);
     if (auto* limiter = dynamic_cast<LimiterPlugin*> (&plugin))
         return std::make_unique<LimiterFace> (*limiter);
+    if (auto* gate = dynamic_cast<GatePlugin*> (&plugin))
+        return std::make_unique<GateFace> (*gate);
     if (auto* vocoder = dynamic_cast<VocoderPlugin*> (&plugin))
         return std::make_unique<VocoderFace> (*vocoder);
     if (auto* sampler = dynamic_cast<SamplerPlugin*> (&plugin))

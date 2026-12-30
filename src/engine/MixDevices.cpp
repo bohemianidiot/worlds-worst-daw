@@ -501,5 +501,6 @@ void LimiterPlugin::applyToBuffer (const te::PluginRenderContext& fc)
     }
 
     gainReduction = -dsp::gainToDb (smallestGain);
+    levelOut.write (left, right, fc.bufferNumSamples);
 }
 } // namespace wwd

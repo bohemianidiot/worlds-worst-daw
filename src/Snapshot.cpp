@@ -243,7 +243,9 @@ void Snapshot::run (const juce::File& folder, const juce::StringArray& screens)
     // One of each kind of device on it, two or three to a picture: playing, low and tall.
     for (const auto& [name, types] : { std::pair ("device-kinds-synth", juce::StringArray ("wwdChord", "wwdSynth")),
                                        std::pair ("device-kinds-effects", juce::StringArray ("wwdCompressor", "wwdSaturator", "wwdDelay")),
-                                       std::pair ("device-kinds-moving", juce::StringArray ("wwdFilter", "wwdTremolo", "wwdSampler")) })
+                                       std::pair ("device-kinds-moving", juce::StringArray ("wwdFilter", "wwdTremolo", "wwdSampler")),
+                                       std::pair ("device-kinds-dynamics", juce::StringArray ("wwdLimiter", "wwdGate")),
+                                       std::pair ("device-kinds-space", juce::StringArray ("wwdReverb", "wwdChorus")) })
     {
         group = "device-kinds";
         add ([this, editFirst, types]

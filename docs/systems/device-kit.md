@@ -70,11 +70,11 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 | **EQ** | picture | *Built with the kit.* **Curve with six handles**, analyser behind; band buttons drawn as their shapes; numbers for Freq, Gain, Q; Output as a fader with a meter | picture, picked band |
 | Filter | picture | *Built.* **Response, one handle** that rides the curve of a low or high pass (a band pass and a notch stay as high however sharp, so there it only shows how much Resonance); fainter, the curve where the LFO and Follow have it; type as pictures; Drive dial; Follow and LFO together | picture, type, Mix |
 | Compressor | picture | *Built.* **Level over time with what's taken away** (four seconds; the sidechain's when it listens to one), Threshold a line across it, the wheel its Ratio; the curve of in against out faintly over it, for when nothing plays; the rest as numbers; Makeup fader with meter | picture, Ratio, Makeup |
-| Limiter | picture | **Reduction over time**, Ceiling a line; Gain fader | picture, Gain |
-| Gate | picture | **Level over time**, Threshold and Range as two lines; times as numbers | picture |
+| Limiter | picture | *Built.* **Reduction over time**, Ceiling a line with a handle; Boost as a fader with a meter | picture, Gain |
+| Gate | picture | *Built.* **Level over time**, Threshold and Range as two lines with a handle each; times as numbers | picture |
 | Delay | picture | *Built.* **Repeats in time**: the first is dragged for time and Mix, the second for Feedback; Timing two-way; note list; ping-pong switch | picture, Mix |
-| Reverb | picture | **The tail**, dragged for size and decay; Space as a list; Hold switch | picture, Mix |
-| Chorus | dial | **Depth**; type list; sweep beside it; Voices stepper | Depth, Mix |
+| Reverb | picture | *Built.* **The tail** over twenty seconds, stretched so a short one has room, with one handle halfway down it: across for decay, up for size; Space as a list; Hold switch | picture, Mix |
+| Chorus | dial | *Built.* **Depth**; type list; sweep beside it; Voices stepper | Depth, Mix |
 | Phaser | dial | **Depth**; the sweep beside it; Stages stepper | Depth, Mix |
 | Tremolo | picture | *Built.* **The wave**, a handle for shape and depth; Timing two-way; Stereo and Mix dials | picture |
 | Saturator | dial | *Built.* **Drive**; its curve beside it; type list; Output fader | Drive, Mix |

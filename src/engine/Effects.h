@@ -387,9 +387,12 @@ public:
     static const char* getPluginName() { return "Gate"; }
     juce::String getName() const override { return getPluginName(); }
     void reset() override { level = 0.0f; gain = 0.0f; heldFor = 0; open = false; }
-    Readout getReadout() override { return gainReductionReadout (reduction.load()); }
+    Readout getReadout() override { return gainReductionReadout (getGainReduction()); }
+    /** The largest in the last processed block, in dB (positive). */
+    float getGainReduction() const { return reduction.load(); }
 
     te::AutomatableParameter::Ptr threshold, attack, holdTime, release, range;
+    LevelTap detected;   // what comes in, for its picture
 
 private:
     juce::String type() const override { return xmlTypeName; }

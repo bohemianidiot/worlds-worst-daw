@@ -455,6 +455,30 @@ Arrangement arrange (CompressorPlugin& c)
     return { nullptr, { { {}, 2, { { c.threshold, number }, { c.ratio, number }, { c.attack, number }, { c.release, number }, { c.knee, number }, { c.mix, number } } } }, c.makeup, 4 };
 }
 
+Arrangement arrange (LimiterPlugin& l)
+{
+    return { nullptr, { { {}, 1, { { l.ceiling, number }, { l.release, number } } } }, l.boost, 4 };
+}
+
+Arrangement arrange (GatePlugin& g)
+{
+    return { nullptr, { { {}, 2, { { g.threshold, number }, { g.range, number }, { g.attack, number }, { g.holdTime, number }, { g.release, number }, { g.mix } } } }, nullptr, 4 };
+}
+
+Arrangement arrange (ReverbPlugin& r)
+{
+    return { nullptr, { { {}, 2, { { r.space, {}, {}, 2 }, { r.size, number }, { r.decay, number }, { r.preDelay, number }, { r.mix } } },
+                        { {}, 2, { { r.early, number }, { r.width, number }, { r.damping, number }, { r.lowDecay, number }, { r.lowCut, number }, { r.highCut, number } } },
+                        { {}, 2, { { r.movement, number }, { r.duck, number }, { r.shimmer, number }, { r.hold } } } } };
+}
+
+/** Depth first, its sweep beside it. */
+Arrangement arrange (ChorusPlugin& c)
+{
+    return { c.depth, { { {}, 2, { { c.mode, {}, {}, 2 }, { c.voices }, { c.mix } } },
+                        { {}, 2, { { c.sync, {}, {}, 2 }, { c.speed, number }, { c.note }, { c.feedback, number }, { c.width, number }, { c.keepLows, number } } } } };
+}
+
 Arrangement arrange (FilterPlugin& f)
 {
     return { nullptr, { { {}, 2, { { f.mode, {}, {}, 2 }, { f.cutoff, number }, { f.resonance, number }, { f.drive }, { f.mix } } },
@@ -518,6 +542,6 @@ std::unique_ptr<DeviceLayout> DeviceLayout::forPlugin (te::Plugin& plugin, Devic
 {
     if (auto* eq = dynamic_cast<EqPlugin*> (&plugin); eq != nullptr && face != nullptr)
         return std::make_unique<EqLayout> (*eq, *face);
-    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin> (plugin));
+    return std::make_unique<BlockLayout> (plugin, face, arrangementOf<CompressorPlugin, LimiterPlugin, GatePlugin, ReverbPlugin, ChorusPlugin, FilterPlugin, DelayPlugin, SaturatorPlugin, TremoloPlugin, SynthPlugin, ChordPlugin> (plugin));
 }
 } // namespace wwd
