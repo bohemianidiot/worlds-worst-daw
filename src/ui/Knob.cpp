@@ -246,7 +246,7 @@ Knob::Knob (te::AutomatableParameter& p, const juce::String& label, std::optiona
     if (range.getStart() < 0.0f && range.getEnd() > 0.0f)   // the value arc grows from zero (Pan, Gain in dB)
         dial.getProperties().set ("arcOrigin", -range.getStart() / range.getLength());
     if (const auto initial = param->getDefaultValue())
-        dial.setDoubleClickReturnValue (true, range.getLength() > 0.0f ? (*initial - range.getStart()) / range.getLength() : 0.0);
+        dial.setDoubleClickReturnValue (true, param->valueRange.convertTo0to1 (range.clipValue (*initial)));
 
     dial.onDragStart = [this] { gesture.begin(); };
     dial.onValueChange = [this] { gesture.set ((float) dial.getValue()); };

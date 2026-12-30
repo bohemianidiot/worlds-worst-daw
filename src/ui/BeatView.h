@@ -130,6 +130,8 @@ private:
     int selectedIndex() const;
     void addActions();
     /** The clip being edited, or with none a new one at the playhead's bar (joins the undo step); edit it once it's as wanted. */
+    /** With none open: the one picked on this track, or at the playhead's bar. */
+    te::MidiClip* clipToOpen() const;
     te::MidiClip* clipOrNew();
     void showLengthMenu();
     void showStepSizeMenu();

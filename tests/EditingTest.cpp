@@ -81,6 +81,27 @@ public:
             expectWithinAbsoluteError (sound->getPosition().getLength().inSeconds(), 0.5, 1e-6);
         }
 
+        beginTest ("Sounds side by side, pasted where the song is faster, end where the next begins and none is lost");
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile ("Faster").getChildFile ("Faster.wwdsong"));
+            auto& edit = song.getEdit();
+            auto* audio = wwd::addAudioTrack (edit);
+            wwd::addTempoChange (edit, te::TimePosition::fromSeconds (8.0)).setBpm (300.0);   // 120 before
+            auto a = te::insertWaveClip (*audio, "a", tone, at (0.0, 0.5), te::DeleteExistingClips::no);
+            auto b = te::insertWaveClip (*audio, "b", tone, at (0.5, 0.1), te::DeleteExistingClips::no);
+            wwd::SongPiece board;
+            board.copy (juce::Array<te::Clip*> { a.get(), b.get() });
+            const auto pasted = board.paste (edit, *audio, te::TimePosition::fromSeconds (20.0));
+            expectEquals (pasted.size(), 2);
+            expectEquals (audio->getClips().size(), 4);
+            if (pasted.size() == 2)
+            {
+                expectWithinAbsoluteError (pasted[0]->getPosition().getEnd().inSeconds(), 20.2, 1e-4);
+                expectWithinAbsoluteError (pasted[1]->getPosition().getStart().inSeconds(), 20.2, 1e-4);
+                expectWithinAbsoluteError (pasted[1]->getPosition().getLength().inSeconds(), 0.1, 1e-4);
+            }
+        }
+
         beginTest ("Dragging a group left past the start stops the earliest clip at 0 and keeps the spacing");
         {
             auto edit = te::createEmptyEdit (t.engine, {});

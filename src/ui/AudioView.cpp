@@ -105,15 +105,12 @@ void handleTimeAndPitch (ActionScope& scope, std::function<juce::Array<te::Audio
         const auto bpm = clipTaps.tempo.tap (now, playSpeed (first));
         if (! bpm.has_value())
             return;
-        // The taps of one series are one undo step: each takes the last one's back first, if nothing was done since.
-        auto& um = first.edit.getUndoManager();
-        const juce::String step ("Tap its tempo");
-        if (clipTaps.tempo.count (now) > TapTempo::enough && um.getUndoDescription() == step)
-            um.undo();
-        um.beginNewTransaction (step);
-        const auto tempo = settleTapped (*bpm, playedPlaces (first).getLength(), beatsPerBar (first));
-        for (auto* c : all)
-            setSoundTempo (*c, tempo);
+        setTapped (first.edit, clipTaps.tempo, now, "Tap its tempo", [&]
+        {
+            const auto tempo = settleTapped (*bpm, playedPlaces (first).getLength(), beatsPerBar (first));
+            for (auto* c : all)
+                setSoundTempo (*c, tempo);
+        });
     }, any ([] (Clip&) { return true; }));
     const auto reversed = [targets]   // of those that can be
     {
@@ -149,10 +146,16 @@ AudioView::AudioView (te::Edit& e, AppPropertyStorage& storage, Selection& s, So
     tools.onChange = [this] { cutAt = {}; toolRow.refresh(); };
 
     makeProperties (*this, describe(), &storage, actions, *this, false);
-    // On the stretch of the song selected, what they do in the Arrangement; Delete takes off a marker first.
+    // On a stretch of the clip shown, what they do in the Arrangement; Delete takes off a marker first.
     for (const juce::String id : { "edit.delete", "edit.cut", "edit.copy", "edit.duplicate" })
     {
-        const auto theirs = [this, id] { return arrangement != nullptr && arrangement() != nullptr && selection.getRange().has_value() ? arrangement()->handlerFor (id) : nullptr; };
+        const auto theirs = [this, id]() -> const ActionHandler*
+        {
+            const auto range = selection.getRange();
+            const auto* c = clip();
+            const auto isHere = c != nullptr && range.has_value() && ! range->isCursor() && range->tracks.contains (c->getTrack());
+            return isHere && arrangement != nullptr && arrangement() != nullptr ? arrangement()->handlerFor (id) : nullptr;
+        };
         const auto isMarker = [this, deletes = id == "edit.delete"] { return deletes && marker >= 0; };
         handle (id, [this, theirs, isMarker] { isMarker() ? removeMarker (marker) : theirs()->run(); },
                 [theirs, isMarker] { return isMarker() || (theirs() != nullptr && (theirs()->enabled == nullptr || theirs()->enabled())); });
@@ -401,7 +404,8 @@ void AudioView::cut (double at)
     if (! cuts (at))
         return;
     auto* c = clip();
-    const auto both = selection.isSelected (*c) && ! selection.getRange().has_value();
+    const auto range = selection.getRange();
+    const auto both = selection.isSelected (*c) && (! range.has_value() || range->isCursor());
     edit.getUndoManager().beginNewTransaction();
     for (auto* half : splitClips (juce::Array<te::Clip*> { c }, timeOf (at)))
         if (both)   // a selected clip's halves are both selected

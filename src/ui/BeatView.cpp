@@ -234,6 +234,9 @@ public:
             return;
 
         sampler->edit.getUndoManager().beginNewTransaction();   // a drag is one undo step
+        if (clip == nullptr)
+            if (auto* there = view.clipToOpen())   // the steps shown aren't its own: the click opens it
+                return view.selection.editClip (there);
         if (clip == nullptr)   // a beat track with no clip yet: the step clicked makes one at the playhead's bar
         {
             auto* made = view.clipOrNew();
@@ -581,9 +584,26 @@ te::MidiClip* BeatView::clip() const
     return c != nullptr && c->getTrack() != nullptr && isBeatTrack (*c->getTrack()) ? c : nullptr;
 }
 
+te::MidiClip* BeatView::clipToOpen() const
+{
+    auto* owner = dynamic_cast<te::AudioTrack*> (track.get());
+    if (owner == nullptr)
+        return nullptr;
+    for (auto* c : selection.getClips())
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && midi->getTrack() == owner)
+            return midi;
+    const auto bar = newClipRange (edit, edit.getTransport().getPosition());
+    for (auto* c : owner->getClips())
+        if (auto* midi = dynamic_cast<te::MidiClip*> (c); midi != nullptr && midi->getEditTimeRange().overlaps (bar))
+            return midi;
+    return nullptr;
+}
+
 te::MidiClip* BeatView::clipOrNew()
 {
     if (auto* c = clip())
+        return c;
+    if (auto* c = clipToOpen())
         return c;
     auto* audio = dynamic_cast<te::AudioTrack*> (track.get());
     return audio != nullptr ? addClip (*audio, newClipRange (edit, edit.getTransport().getPosition())) : nullptr;

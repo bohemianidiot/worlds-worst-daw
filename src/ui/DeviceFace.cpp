@@ -1357,7 +1357,8 @@ void DeviceFace::mouseDrag (const juce::MouseEvent& e)
     {
         auto& t = turning[i];
         const auto& range = t.axis.param->valueRange;
-        const auto place = t.from + (turns[i] ? (float) e.getDistanceFromDragStartX() / a.getWidth() : (float) -e.getDistanceFromDragStartY() / a.getHeight());
+        // One past the picture's edge (a long note's repeat) still comes all the way back.
+        const auto place = t.from + std::max (1.0f, t.from) * (turns[i] ? (float) e.getDistanceFromDragStartX() / a.getWidth() : (float) -e.getDistanceFromDragStartY() / a.getHeight());
         const auto value = t.axis.toValue != nullptr ? juce::jlimit (range.start, range.end, t.axis.toValue (place)) : range.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, place));
         t.gesture->set (range.convertTo0to1 (range.snapToLegalValue (value)));
     }

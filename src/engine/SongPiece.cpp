@@ -127,7 +127,7 @@ void clearPart (te::AutomatableParameter& param, te::TimeRange range)
 void clearAutomation (const juce::Array<te::Track*>& tracks, te::TimeRange range)
 {
     for (auto* track : tracks)
-        for (auto* param : controlsOf (*track))
+        for (auto* param : isFrozen (*track) ? juce::Array<te::AutomatableParameter*>() : controlsOf (*track))   // unfrozen, it comes back exactly (bounce.md)
             clearPart (*param, range);
 }
 
@@ -352,6 +352,8 @@ void SongPiece::add (te::Clip& clip, int trackOffset, te::TimeRange part, te::Ti
 juce::Array<te::Clip*> SongPiece::paste (te::Edit& edit, te::Track& firstTrack, te::TimePosition time, std::vector<int>* scenes, bool frozenToo) const
 {
     juce::Array<te::Clip*> pasted;
+    struct Placed { te::Clip::Ptr clip; te::TimePosition end; };   // `end`: where it ended in beats, which is where a sound may have to
+    std::vector<Placed> placed;
     const auto tracks = te::getAudioTracks (edit);
     const auto top = tracks.indexOf (dynamic_cast<te::AudioTrack*> (&firstTrack));
     if (top < 0)
@@ -422,7 +424,7 @@ juce::Array<te::Clip*> SongPiece::paste (te::Edit& edit, te::Track& firstTrack, 
                             if (const auto imported = importSample (edit, sound.sample); imported.error.isEmpty())
                                 row->setSample (imported.path, sound.name);
                     }
-            pasted.add (clip);
+            placed.push_back ({ clip, tempo.toTime (start + entry.beats) });
             if (scenes != nullptr)
                 scenes->push_back (entry.scene);
         }
@@ -430,9 +432,24 @@ juce::Array<te::Clip*> SongPiece::paste (te::Edit& edit, te::Track& firstTrack, 
 
     if (scenes == nullptr)   // cells aren't on the timeline: no lanes there
         landing.pasteLines (edit, top, time, frozenToo);
-    for (auto* clip : pasted)
+    if (scenes == nullptr)
     {
-        overwriteUnder (*clip);
+        // A sound keeps its seconds, so where the song is faster it can reach over what followed it: it ends there instead.
+        for (auto& [clip, end] : placed)
+            for (const auto& other : placed)
+                if (const auto from = other.clip->getPosition().getStart(); other.clip->getTrack() == clip->getTrack() && from > clip->getPosition().getStart())
+                    if (const auto last = std::max (end, from); clip->getPosition().getEnd() > last)
+                        clip->setEnd (last, true);
+        for (auto& p : placed)
+            if (p.clip->getTrack() != nullptr)
+                overwriteUnder (*p.clip);
+    }
+    for (auto& p : placed)
+    {
+        auto* clip = p.clip.get();
+        if (clip->getTrack() == nullptr)
+            continue;
+        pasted.add (clip);
         if (isBeatTrack (*clip->getTrack()))
             addRowsForNotes (*clip->getTrack());   // any still missing: a row for each note it plays: none is silent and hidden
     }

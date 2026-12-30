@@ -31,6 +31,9 @@ public:
     /** One take has nothing in it (`wav` is none for notes): others on its track, whose clips may not be on disk yet, stay. */
     void remove (te::EditItemID track, const juce::File& wav);
 
+    /** The song goes on as `songFile`: what was added here goes along, and what was there before (another copy's) stays. */
+    void moveTo (const juce::File& songFile);
+
     /** Deletes the journal. */
     void clear();
 
@@ -45,6 +48,7 @@ public:
 
 private:
     juce::File journalFile, folder;
+    std::vector<Take> added;   // by this one, and not removed since
 
     void removeIf (const std::function<bool (const Take&)>&);
 

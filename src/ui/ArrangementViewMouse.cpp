@@ -734,6 +734,8 @@ void ArrangementView::mouseUp (const juce::MouseEvent& e)
             bringAutomation (movedFrom);
         for (const auto& moved : movedFrom)
         {
+            if (moved.clip->getTrack() == nullptr)   // deleted meanwhile
+                continue;
             overwriteUnder (*moved.clip);
             if (isBeatTrack (*moved.clip->getTrack()))
                 addRowsForNotes (*moved.clip->getTrack());   // as a paste does (SongPiece.cpp)

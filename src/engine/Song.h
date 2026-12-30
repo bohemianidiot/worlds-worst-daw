@@ -56,7 +56,7 @@ public:
     /** Puts the unsaved work beside `song` as a song of its own, "Name (unsaved ...)": what it's called, or {} if it couldn't be moved. */
     static juce::File setAside (const juce::File& song);
 
-    /** The song has gone on as a copy beside itself, because it's open somewhere else too: the message says so. */
+    /** The song has gone on as a copy beside itself, because it's open somewhere else too, or can't be autosaved: the message says so. */
     std::function<void (const juce::String&)> onNotice;
 
     /** Where songs without a name yet live, in the app's own folder: nothing reaches your songs until you save. */
@@ -131,10 +131,12 @@ private:
     std::unique_ptr<ControlLearn> controlLearn;            // touching a control to automate, pin or map it
     juce::String loadError;
     bool recovered = false;    // opened from an autosave left behind
+    bool autosaveFails = false;   // said once, until one works
     juce::String lastAutosave; // what the autosave holds, so an unchanged song isn't rewritten every minute
     std::unique_ptr<juce::InterProcessLock> openLock;   // held while open: its autosave isn't a crash's
 
     juce::StringArray jamTracks;   // the kept jam's, already on disk
+    bool jamKept = false;          // its file is ours
     bool jamEnded = false;         // its clips are in the song: its file goes once they're on disk
     std::map<te::EditItemID, juce::File> recordingTo;   // the file each track's or cell's latest take went to
     juce::Array<te::EditItemID> landed;   // so are these takes' (their tracks or cells): so do their journal entries
@@ -144,6 +146,8 @@ private:
     static juce::Array<juce::File> crashFiles (const juce::File& song);
     juce::File autosaveFile() const { return file.getSiblingFile (file.getFileName() + ".autosave"); }
     juce::File jamFile() const      { return file.getSiblingFile (file.getFileName() + ".jam"); }
+    /** Every song in a song's folder: the one of its name and any copies beside it, also one of which only the crash files are left. */
+    static juce::Array<juce::File> songsIn (const juce::File& folder);
     static juce::File newestUnfinished (const juce::Array<juce::File>& songFolders);
     static void deleteCrashFiles (const juce::File& song);
     void timerCallback() override { autosave(); }

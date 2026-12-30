@@ -54,14 +54,18 @@ void TakeJournal::add (const juce::File& wav, te::EditItemID track, te::TimeRang
 {
     auto takes = read();
     takes.push_back ({ wav, track, {}, keeps });
+    added.push_back (takes.back());
     write (takes);
 }
 
 void TakeJournal::add (const juce::ValueTree& notes, te::EditItemID slot)
 {
     auto takes = read();
-    std::erase_if (takes, [slot] (const Take& t) { return t.track == slot; });
-    takes.push_back ({ {}, slot, notes });
+    for (auto* list : { &takes, &added })
+    {
+        std::erase_if (*list, [slot] (const Take& t) { return t.track == slot; });
+        list->push_back ({ {}, slot, notes });
+    }
     write (takes);
 }
 
@@ -76,6 +80,7 @@ void TakeJournal::remove (te::EditItemID track, const juce::File& wav) { removeI
 
 void TakeJournal::removeIf (const std::function<bool (const Take&)>& gone)
 {
+    std::erase_if (added, gone);
     if (! exists())
         return;
     auto takes = read();
@@ -86,8 +91,20 @@ void TakeJournal::removeIf (const std::function<bool (const Take&)>& gone)
         write (takes);
 }
 
+void TakeJournal::moveTo (const juce::File& songFile)
+{
+    TakeJournal next (songFile);
+    next.added = added;
+    if (! added.empty())
+        next.write (added);
+    for (const auto& take : next.added)
+        remove (take.track, take.file);
+    *this = next;
+}
+
 void TakeJournal::clear()
 {
+    added.clear();
     journalFile.deleteFile();
 }
 

@@ -47,13 +47,17 @@ void Transport::tapTempo (double now)
     const auto bpm = taps.tap (now);
     if (! bpm)
         return;
+    setTapped (edit, taps, now, "Tap tempo", [&] { setTempoAt (edit, edit.getTransport().getPosition(), std::round (*bpm * 10.0) / 10.0); });
+}
+
+void setTapped (te::Edit& edit, TapTempo& taps, double now, const juce::String& step, const std::function<void()>& set)
+{
     auto& um = edit.getUndoManager();
-    const juce::String step ("Tap tempo");
-    // The taps of one run are one undo step: each takes the last one's back first, if nothing was done since.
-    if (taps.count (now) > TapTempo::enough && um.getUndoDescription() == step)
+    if (taps.count (now) > TapTempo::enough && taps.changedSong && um.getUndoDescription() == step)
         um.undo();
     um.beginNewTransaction (step);
-    setTempoAt (edit, edit.getTransport().getPosition(), std::round (*bpm * 10.0) / 10.0);
+    set();
+    taps.changedSong = um.getNumActionsInCurrentTransaction() > 0;
 }
 
 void Transport::toggleRecord()

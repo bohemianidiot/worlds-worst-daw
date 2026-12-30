@@ -490,3 +490,6 @@ Both are Stephen's playtest of 2026-12-27, changes of mind on editing.md 12.4 an
 
 ## 2026-12-29 — One accent a theme, and clips in their track's colour (DRAFT)
 The shipped themes are retuned (graphics.md, "The shipped themes"). Lava and Signal gave each panel an accent of its own, so colour no longer said what was on; now each theme has one, but for orange in Lava's Devices and the phosphor on Terminal's screens. Graphite coloured clips by type; now a clip is its track's colour, as in the other seven. Porcelain gets the colour decided on 2026-12-23, and its dark mode stays the same material instead of turning to glass. Rejected: keeping the old look as extra themes, which would leave two of each to choose between.
+
+## 2026-12-26 — Automation of a device with notes going on after it moves once a block
+Tracktion plays an automated device in small pieces of each block, and puts each piece's notes back as if it began the block, so a beat's next row or an arp's synth played early. Those devices now play whole blocks (`canUseFineGrainAutomation`, `src/engine/Devices.cpp`). The cost: a fast sweep on one, in an old song too, moves in steps of a block (about 10 ms at 512 samples), which can sound very slightly different.

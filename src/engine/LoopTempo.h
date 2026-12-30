@@ -33,6 +33,8 @@ public:
     /** How many so far, or 0 once they've stopped. */
     int count (double now) const;
 
+    bool changedSong = false;   // whether this run's last tempo made an undo step (setTapped, Transport.h)
+
 private:
     double last = 0.0, elapsed = 0.0;
     int taps = 0;

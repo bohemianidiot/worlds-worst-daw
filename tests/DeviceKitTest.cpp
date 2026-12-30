@@ -170,6 +170,12 @@ private:
         if (steps == nullptr)
             return;
         const auto before = steps->getCurrentValue();
+        for (auto* p : plugin->getAutomatableParameters())   // also where the dial's middle isn't the range's
+            if (const auto usual = p->getDefaultValue())
+            {
+                wwd::Knob any (*p);
+                expectWithinAbsoluteError ((float) childOf<wwd::Dial> (any)->getDoubleClickReturnValue(), p->valueRange.convertTo0to1 (*usual), 0.001f, p->getParameterName());
+            }
         wwd::Knob knob (*steps);
         knob.setBounds (0, 0, 80, 68);
         auto& dial = *childOf<wwd::Dial> (knob);

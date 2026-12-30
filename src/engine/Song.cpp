@@ -358,10 +358,11 @@ Song::~Song()
     if (! isElsewhere())
         deleteCrashFiles (file);   // a clean close: the unsaved-changes prompt has already run
 
-    if (isUntitled() && ! openElsewhere)
+    const auto beside = songsIn (file.getParentDirectory());
+    if (neverSaved)
+        file.deleteFile();   // a copy made to be safe, and then not wanted; the folder is the other's
+    else if (isUntitled() && ! openElsewhere && std::none_of (beside.begin(), beside.end(), [this] (const auto& song) { return song != file && isOpenElsewhere (song); }))
         dropUntitled (file.getParentDirectory());
-    else if (neverSaved)
-        file.deleteFile();   // a copy made to be safe, and then not wanted
     openLock.reset();
 }
 
@@ -642,14 +643,19 @@ bool Song::goOnAsCopy()
         return false;
     if (! openElsewhere)
         autosaveFile().deleteFile();   // what it held is in the copy
+    const auto jam = jamFile();
     file = own;
+    if (std::exchange (jamEnded, false))
+        jam.deleteFile();   // so are its clips
+    else if (jamKept)
+        jam.moveFileTo (jamFile());
     edit->editFileRetriever = [own] { return own; };   // in the same folder, so its sounds are where they were
     saveMark = mark;
     olderFormat = false;   // the file as it was stays
     lastAutosave = {};
     neverSaved = true;
     otherVersion = juce::File();
-    journal = TakeJournal (file);
+    journal.moveTo (file);   // a take still recording comes back in the copy
     openLock = lockFor (file);
     openElsewhere = ! openLock->enter (0);
     return true;
@@ -709,15 +715,22 @@ bool Song::autosave()
     if (edit->isRendering())
         return false;
 
-    if (! keepApart())   // the autosave beside the song is the other's
+    const auto failed = [this]
+    {
+        if (! std::exchange (autosaveFails, true) && onNotice != nullptr)   // DRAFT wording
+            onNotice ("Autosave isn't working: is the disk full? Save somewhere else, or a crash would lose your latest changes.");
         return false;
+    };
+    if (! keepApart())   // the autosave beside the song is the other's
+        return failed();
     const auto text = collect (saveMark, true);
     if (text != lastAutosave)   // else nothing new since the last one
     {
         if (! writeWhole (autosaveFile(), text))
-            return false;
+            return failed();
         lastAutosave = text;
     }
+    autosaveFails = false;
     onDisk();
     return true;
 }
@@ -732,11 +745,11 @@ void Song::onDisk()
 
 void Song::keepJam (const juce::ValueTree& jam)
 {
-    if (openElsewhere)
+    if (openElsewhere && ! keepApart() && jam.isValid())
         return;
-    jamEnded = ! jam.isValid();
-    if (jamEnded)
+    if (! jam.isValid())
     {
+        jamEnded = std::exchange (jamKept, false) || jamEnded;
         jamTracks.clear();
         edit->markAsChanged();   // Tracktion flags it later; the autosave must see the clips now
         autosave();
@@ -749,6 +762,7 @@ void Song::keepJam (const juce::ValueTree& jam)
         if (autosave())   // so the tracks its cells play on are on disk too; if not, again the next time
             jamTracks = tracks;
     }
+    jamKept = true;
     writeWhole (jamFile(), jam.toXmlString());
 }
 
@@ -798,19 +812,22 @@ juce::File Song::firstFree (const juce::StringArray& songs)
     return {};
 }
 
+juce::Array<juce::File> Song::songsIn (const juce::File& folder)
+{
+    juce::Array<juce::File> songs;
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, juce::String ("*") + extension + "*"))
+        songs.addIfNotAlreadyThere (folder.getChildFile (f.getFileName().upToLastOccurrenceOf (extension, true, false)));
+    return songs;
+}
+
 juce::File Song::newestUnfinished (const juce::Array<juce::File>& songFolders)
 {
     juce::File newest;
     juce::Time newestTime;
     for (const auto& folder : songFolders)
     {
-        // The song of the folder's name, and any copies beside it.
-        juce::StringArray songs;
-        for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, juce::String ("*") + extension + "*"))
-            songs.addIfNotAlreadyThere (f.getFileName().upToLastOccurrenceOf (extension, true, false));
-        for (const auto& name : songs)
+        for (const auto& song : songsIn (folder))
         {
-            const auto song = folder.getChildFile (name);
             juce::Time when;   // the newest thing a crash left
             for (const auto& f : crashFiles (song))
                 if (f.existsAsFile())
@@ -818,7 +835,7 @@ juce::File Song::newestUnfinished (const juce::Array<juce::File>& songFolders)
             if (when <= newestTime)
                 continue;
             // An autosave is enough: the song itself may never have reached a full disk. One another computer wrote is its own to find.
-            const auto autosave = song.getSiblingFile (name + ".autosave");
+            const auto autosave = song.getSiblingFile (song.getFileName() + ".autosave");
             if ((song.existsAsFile() || autosave.existsAsFile()) && ! isForeign (rootOf (autosave).get()) && ! isOpenElsewhere (song))
             {
                 newest = song;
@@ -898,9 +915,14 @@ void Song::tidyUntitled (te::Engine& engine)
     {
         const auto song = dir.getChildFile (dir.getFileName() + extension);
         const auto named = ! song.existsAsFile();   // it was saved under a name, and its audio went along
-        const auto left = crashFiles (song);
-        const auto leftBehind = std::any_of (left.begin(), left.end(), [] (const auto& f) { return f.existsAsFile(); });
-        if (isOpenElsewhere (song))
+        auto leftBehind = false, open = isOpenElsewhere (song);
+        for (const auto& each : songsIn (dir))   // a copy beside it counts too
+        {
+            for (const auto& f : crashFiles (each))
+                leftBehind = leftBehind || f.existsAsFile();
+            open = open || isOpenElsewhere (each);
+        }
+        if (open)
             continue;
         if (dir.getChildFile (unwanted).existsAsFile() && ! leftBehind)
             dir.moveToTrash();   // it may hold a take that can't be played again: if the bin won't have it, it stays

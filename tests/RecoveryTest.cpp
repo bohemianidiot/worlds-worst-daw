@@ -327,6 +327,58 @@ public:
             song.keepJam ({});
             expect (! kept.existsAsFile() && autosaved.existsAsFile());
         }
+
+        beginTest ("A take or a jam still going when the song goes on as a copy goes along; the other's own stays");
+        {
+            const auto folder = t.folder.getChildFile ("Both");
+            const auto one = folder.getChildFile ("Both.wwdsong"), copy = folder.getChildFile ("Both (copy).wwdsong");
+            const auto theirs = te::EditItemID::fromRawID (1001), ours = te::EditItemID::fromRawID (1002);
+            expect (folder.createDirectory() && folder.getChildFile ("a.wav").create() && folder.getChildFile ("b.wav").create());
+            wwd::TakeJournal other (one);
+            other.add (folder.getChildFile ("a.wav"), theirs);
+            wwd::TakeJournal mine (one);
+            mine.add (folder.getChildFile ("b.wav"), ours);
+            mine.moveTo (copy);
+            expect (other.has (theirs) && ! other.has (ours));
+            expect (mine.has (ours) && ! mine.has (theirs));
+            mine.remove (ours);
+            expect (! mine.exists() && other.exists());
+
+            const auto file = t.folder.getChildFile ("Jammed").getChildFile ("Jammed.wwdsong");
+            wwd::Song song (t.engine, file);
+            song.keepJam (juce::ValueTree ("jam"));
+            auto root = juce::XmlDocument::parse (file);
+            root->setAttribute ("wwdSave", "another");
+            expect (file.replaceWithText (root->toString()));   // saved by someone else meanwhile
+            expect (song.save() && song.getFile() != file);
+            expect (! file.getSiblingFile ("Jammed.wwdsong.jam").existsAsFile());
+            expect (song.getFile().getSiblingFile (song.getFile().getFileName() + ".jam").existsAsFile());
+        }
+
+        beginTest ("An autosave that can't be written says so once");
+        {
+            const auto file = t.folder.getChildFile ("Full").getChildFile ("Full.wwdsong");
+            const auto autosaved = file.getSiblingFile ("Full.wwdsong.autosave");
+            wwd::Song song (t.engine, file);
+            int said = 0;
+            song.onNotice = [&] (const juce::String&) { ++said; };
+            expect (autosaved.createDirectory());
+            song.getEdit().markAsChanged();
+            expect (! song.autosave() && ! song.autosave());
+            expectEquals (said, 1);
+            expect (autosaved.deleteRecursively() && song.autosave());
+            expectEquals (said, 1);
+        }
+
+        beginTest ("A copy left by a crash in an untitled song's folder isn't tidied away");
+        {
+            const auto dir = wwd::Song::untitledFolder (t.engine).getChildFile ("Untitled 77");
+            const auto left = dir.getChildFile ("Untitled 77 (copy).wwdsong.autosave");
+            expect (dir.createDirectory() && left.replaceWithText ("x"));
+            wwd::Song::tidyUntitled (t.engine);
+            expect (left.existsAsFile());
+            dir.deleteRecursively();
+        }
     }
 };
 

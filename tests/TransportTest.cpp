@@ -223,6 +223,23 @@ public:
             expectWithinAbsoluteError (wwd::tempoAt (*edit, {}), 150.0, 0.001);
             edit->getUndoManager().undo();
             expectWithinAbsoluteError (wwd::tempoAt (*edit, {}), 120.0, 0.001);
+
+            wwd::TapTempo taps;   // a run whose first tempo changes nothing leaves an earlier run's step alone
+            int value = 0;
+            for (const auto at : { 30.0, 30.5, 31.0, 31.5 })
+                taps.tap (at);
+            const auto name = te::getAudioTracks (*edit)[0]->getName();
+            wwd::setTapped (*edit, taps, 31.5, "Tap", [&] { te::getAudioTracks (*edit)[0]->setName ("Earlier"); });
+            wwd::TapTempo later;
+            for (const auto at : { 40.0, 40.5, 41.0, 41.5 })
+                later.tap (at);
+            wwd::setTapped (*edit, later, 41.5, "Tap", [&] { ++value; });
+            later.tap (42.0);
+            wwd::setTapped (*edit, later, 42.0, "Tap", [&] { ++value; });
+            expectEquals (te::getAudioTracks (*edit)[0]->getName(), juce::String ("Earlier"));
+            expectEquals (value, 2);
+            edit->getUndoManager().undo();
+            expectEquals (te::getAudioTracks (*edit)[0]->getName(), name);
         }
 
         beginTest ("Home goes to the start, stopped or playing; Stop then returns there");

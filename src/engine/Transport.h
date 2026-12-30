@@ -71,6 +71,10 @@ private:
     its sound for one that never began and delete it. */
 void movePlayhead (te::Edit&, te::TimePosition);
 
+/** A tempo from `taps`, `set` as the undo step `step`. The taps of one run are one step: each takes back the last one's first, if
+    that made one and nothing was done since. */
+void setTapped (te::Edit&, TapTempo& taps, double now, const juce::String& step, const std::function<void()>& set);
+
 /** The tempo where the playhead is, in quarter notes a minute as ClipTime counts them. */
 double tempoNow (te::Edit&);
 

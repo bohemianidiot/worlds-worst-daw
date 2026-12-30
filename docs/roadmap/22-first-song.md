@@ -64,6 +64,11 @@ Sources, 2026-12-26 (what each DAW does without a link here is from memory, so c
 - **Export compressed files** (MP3 needs a licence look; FLAC and Ogg come with JUCE). *S.*
 - **Track templates:** a track's devices as a preset exist; add input, sends and colour. *S.*
 - **A big clock** for recording from across the room. *S.*
+From the week's full review (29 December), found by reading, not built:
+- **Insert time and Delete time leave the loop where it was,** so a looped chorus is no longer what loops. editing.md doesn't say; move it with the music, as sections do?
+- **A device moved to another track probably loses its MIDI mapping** (`placeDevices`, SongPiece.cpp, gives it a new id; automation and modulation go along). Check, then carry it or say so in mixer.md.
+- **Tap has no menu home:** `clip.tapTempo` belongs beside Half and Double in the audio clip's *Time and pitch*, `transport.tapTempo` in a menu. A key for either is Stephen's call.
+- **A named song's folder can keep a safety copy's sounds** when the app that made it is the last to close; harmless, only disk space.
 
 ## Open questions
 - The room rule's 60%, and the order things fold in: DRAFT.
