@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "Container.h"
 #include "PanelPicture.h"
 #include "StyleMenu.h"
@@ -18,6 +20,9 @@ public:
     virtual bool hasProperties() const { return false; }
     virtual bool propertiesShown() const { return false; }
     virtual void showProperties (bool) {}
+    /** A content that can stay on what it shows (the Devices panel on a track): its header then has a pin, lit while on. */
+    virtual std::optional<bool> heldOn() const { return std::nullopt; }
+    virtual void setHeld (bool) {}
 };
 
 /** A panel's content that knows the smallest size it still works at (logical px); the docking host never gives it less.
@@ -104,7 +109,7 @@ public:
     struct Listener
     {
         virtual ~Listener() = default;
-        enum class Control { properties, collapse, menu, close };
+        enum class Control { pin, properties, collapse, menu, close };
         virtual void headerControl (Panel&, Control) = 0;
         virtual void tabClicked (Panel&, int tab) = 0;
         virtual void headerDoubleClicked (Panel&) = 0;

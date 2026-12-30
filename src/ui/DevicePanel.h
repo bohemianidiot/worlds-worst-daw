@@ -43,6 +43,12 @@ public:
     bool isEmpty() const { return cards.empty() && racks.empty() && instrumentSlot == nullptr && rail.isEmpty(); }
 
     void addPanelMenu (juce::PopupMenu&) override;
+    /** *Stay on this track* (workspaces.md "Held on Main"): what's picked in the song no longer changes the chain shown.
+        On Main it's part of the layout; on another track it lasts while the song is open. */
+    std::optional<bool> heldOn() const override { return held; }
+    void setHeld (bool) override;
+    /** Lets go if it's held on a track other than this one (a mixer strip's device is being shown). */
+    void showingTrack (te::Track&);
     juce::Point<int> minimumContent() const override;
     /** How wide the modulation sources' column is. */
     juce::String innerLayout() const override;
@@ -148,7 +154,7 @@ private:
     void showSourceMenu (const ModSource&);
     /** The knobs of what's picked get the keys (Knob). */
     std::vector<Knob*> chosenKnobs() const;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { if (! selection.isHoldingClip()) setTrack (selection.getTrack()); }
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { if (! selection.isHoldingClip() && ! held) setTrack (selection.getTrack()); }
     /** Reads the song: rows or cards for what's there, and their values. */
     void refresh();
     void songChanged() override;
@@ -159,6 +165,7 @@ private:
     /** Follows which racks there are, what's in them and which are folded. True if any of that changed. */
     bool refreshRacks();
     juce::StringArray rackShape;
+    bool held = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DevicePanel)
 };

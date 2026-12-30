@@ -1154,6 +1154,8 @@ private:
             else
                 dockHost.showPanel ("devices");
         });
+        a.handle ("view.pinDevices", [this] { session->devicePanel.setHeld (! *session->devicePanel.heldOn()); },
+                  [this] { return session != nullptr; }, [this] { return session != nullptr && *session->devicePanel.heldOn(); });
         a.handle ("view.routing", [this] { dockHost.showPanel ("routing"); }, nullptr, [this] { return dockHost.isOpen ("routing"); });
         a.handle ("view.maximise", [this]
         {
@@ -1446,6 +1448,7 @@ private:
         const auto onDevices = [this] (wwd::te::Track& track)   // the Devices panel, on that track
         {
             session->selection.selectTrack (&track);
+            session->devicePanel.showingTrack (track);
             return &session->devicePanel;
         };
         session->mixer.insertHost = {

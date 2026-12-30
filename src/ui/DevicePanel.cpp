@@ -1430,17 +1430,54 @@ int DevicePanel::widthOfRail() const
     return railWidth > 0 ? juce::jlimit (rail.widthNeeded() * 2 / 3, most, railWidth) : rail.widthNeeded();
 }
 
-juce::String DevicePanel::innerLayout() const { return railWidth > 0 ? "{\"rail\":" + juce::String (railWidth) + "}" : juce::String(); }
+juce::String DevicePanel::innerLayout() const
+{
+    auto* parts = new juce::DynamicObject();
+    const juce::var keep (parts);
+    if (railWidth > 0)
+        parts->setProperty ("rail", railWidth);
+    if (held && track != nullptr && track->isMasterTrack())   // every song has a Main; another track is this song's
+        parts->setProperty ("pin", "main");
+    return parts->getProperties().isEmpty() ? juce::String() : juce::JSON::toString (keep, true);
+}
+
+void DevicePanel::setHeld (bool on)
+{
+    held = on;
+    if (! on)
+        setTrack (selection.getTrack());
+    if (auto* header = getParentComponent())
+        header->repaint();
+    if (onInnerLayoutChanged != nullptr)
+        onInnerLayoutChanged();
+}
+
+void DevicePanel::showingTrack (te::Track& shown)
+{
+    if (held && track.get() != &shown)
+        setHeld (false);
+}
 
 void DevicePanel::setInnerLayout (const juce::String& text)
 {
-    if (const auto width = std::max (0, (int) juce::JSON::parse (text)["rail"]); std::exchange (railWidth, width) != width)
+    const auto parts = juce::JSON::parse (text);
+    if (parts["pin"].toString() == "main")
+    {
+        held = true;
+        setTrack (&mainTrack (selection.getEdit()));
+    }
+    else if (std::exchange (held, false))
+        setTrack (selection.getTrack());
+    if (auto* header = getParentComponent())
+        header->repaint();
+    if (const auto width = std::max (0, (int) parts["rail"]); std::exchange (railWidth, width) != width)
         resized();
 }
 
 void DevicePanel::addPanelMenu (juce::PopupMenu& menu)
 {
     menu.addItem ("Add device...", track != nullptr, false, [this] { showAddMenu(); });
+    menu.addItem ("Stay on this track", held || track != nullptr, held, [this] { setHeld (! held); });
 }
 
 /** One row of knobs under a card's head. */

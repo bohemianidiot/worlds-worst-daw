@@ -731,7 +731,12 @@ void DockHost::syncWindows()
 void DockHost::headerControl (Panel& panel, Control control)
 {
     const auto id = idOf (panel);
-    if (control == Control::properties)
+    if (control == Control::pin)
+    {
+        if (auto* own = dynamic_cast<PanelMenu*> (&panel.getContent()))
+            own->setHeld (! own->heldOn().value_or (false));
+    }
+    else if (control == Control::properties)
     {
         if (auto* own = dynamic_cast<PanelMenu*> (&panel.getContent()))
             own->showProperties (! own->propertiesShown());

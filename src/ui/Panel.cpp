@@ -95,10 +95,12 @@ juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
     if (header.sideways)
         return c == Listener::Control::collapse ? area.removeFromTop (box) : juce::Rectangle<int>();
     const auto* own = dynamic_cast<const PanelMenu*> (&content);
-    for (auto each : { Listener::Control::close, Listener::Control::menu, Listener::Control::collapse, Listener::Control::properties })
+    for (auto each : { Listener::Control::close, Listener::Control::menu, Listener::Control::collapse, Listener::Control::properties,
+                       Listener::Control::pin })
     {
-        if (each == Listener::Control::properties && (own == nullptr || ! own->hasProperties()))
-            return {};
+        if ((each == Listener::Control::properties && (own == nullptr || ! own->hasProperties()))
+            || (each == Listener::Control::pin && (own == nullptr || ! own->heldOn().has_value())))
+            continue;
         const auto r = area.removeFromRight (box);
         if (each == c)
             return r;
@@ -108,7 +110,7 @@ juce::Rectangle<int> Panel::controlArea (Listener::Control c) const
 
 std::optional<Panel::Listener::Control> Panel::controlAt (juce::Point<int> p) const
 {
-    for (auto c : { Listener::Control::properties, Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
+    for (auto c : { Listener::Control::pin, Listener::Control::properties, Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
         if (controlArea (c).contains (p))
             return c;
     return std::nullopt;
@@ -282,7 +284,7 @@ void Panel::paintOnSurface (juce::Graphics& g)
     }
 
     // The controls, as lines (DRAFT icons until the icon system exists).
-    for (auto c : { Listener::Control::properties, Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
+    for (auto c : { Listener::Control::pin, Listener::Control::properties, Listener::Control::collapse, Listener::Control::menu, Listener::Control::close })
     {
         const auto box = controlArea (c).toFloat();
         if (box.isEmpty())
@@ -290,7 +292,19 @@ void Panel::paintOnSurface (juce::Graphics& g)
         g.setColour (hovered == c ? t.roles.textPrimary : t.roles.textMuted);
         const auto r = box.withSizeKeepingCentre (box.getHeight() * 0.36f, box.getHeight() * 0.36f);
         juce::Path p;
-        if (c == Listener::Control::properties)   // a panel with its right-hand column filled; the accent while Properties shows
+        if (c == Listener::Control::pin)   // a pushpin: its head and point, the accent while on (DRAFT)
+        {
+            const auto* own = dynamic_cast<const PanelMenu*> (&content);
+            const auto lit = own != nullptr && own->heldOn().value_or (false);
+            g.setColour (lit ? t.roles.accent : hovered == c ? t.roles.textPrimary : t.roles.textMuted);
+            const auto head = r.expanded (r.getWidth() * 0.15f).withTrimmedBottom (r.getHeight() * 0.65f).reduced (r.getWidth() * 0.1f, 0.0f);
+            g.fillRect (head);
+            g.fillRect (juce::Rectangle<float> (r.getCentreX() - (float) std::max (1, t.line), head.getBottom(), 2.0f * (float) std::max (1, t.line),
+                                                r.getHeight() * 0.8f));
+            g.fillRect (juce::Rectangle<float> (head.getX() - r.getWidth() * 0.15f, head.getBottom(), head.getWidth() + r.getWidth() * 0.3f,
+                                                (float) std::max (1, t.line) * 1.5f));
+        }
+        else if (c == Listener::Control::properties)   // a panel with its right-hand column filled; the accent while Properties shows
         {
             const auto* own = dynamic_cast<const PanelMenu*> (&content);
             const auto lit = own != nullptr && own->propertiesShown();

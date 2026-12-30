@@ -88,6 +88,7 @@ public:
     /** The clip being edited: set by double-clicking a clip, making one, or Edit in piano roll, never by selecting one.
         Not saved; gone when the clip goes. */
     te::Clip* getEditedClip() const;
+    te::Edit& getEdit() const        { return edit; }
     void editClip (te::Clip*);
 
 private:

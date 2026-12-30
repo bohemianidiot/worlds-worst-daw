@@ -8,8 +8,10 @@
 #include "engine/Timeline.h"
 #include "engine/Tracks.h"
 #include "ui/DevicePanel.h"
+#include "ui/Workspace.h"
 #include "ui/ParameterRows.h"
 #include "ui/SessionView.h"
+#include "ui/theme/ThemeLookAndFeel.h"
 #include "ui/theme/ThemeManager.h"
 
 namespace
@@ -316,4 +318,47 @@ private:
 };
 
 SelectedPartsTest selectedPartsTest;
+class PinTest final : public juce::UnitTest
+{
+    struct NoScope final : wwd::ActionScope {};
+public:
+    PinTest() : UnitTest ("Workspaces: the Devices panel held on a track", "WorldsWorstDAW") {}
+
+    void runTest() override
+    {
+        wwd::test::TestEngine t;
+        wwd::ThemeLookAndFeel lookAndFeel;
+        lookAndFeel.apply (wwd::ThemeManager::graphite());
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        const juce::ScopeGuard done { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+        beginTest ("Held on Main it stays on Main, survives saving the layout and another song, and lets go for a mixer strip");
+        wwd::Layout saved;
+        for (const auto* name : { "One", "Two" })
+        {
+            wwd::Song song (t.engine, t.folder.getChildFile (name).getChildFile (juce::String (name) + ".wwdsong"));
+            auto& edit = song.getEdit();
+            auto& track = *tracktion::getAudioTracks (edit)[0];
+            wwd::SongWatcher watcher (edit);
+            wwd::Selection selection (edit, watcher);
+            NoScope app;
+            wwd::Actions actions (app);
+            selection.selectTrack (&track);
+            wwd::SongPiece clipboard;
+            wwd::DevicePanel panel (selection, watcher, song.getControlLearn(), actions, clipboard);
+            if (saved.inner.empty())
+                for (const auto& p : wwd::shippedPresets())
+                    if (p.name == "Mastering")
+                        saved = wwd::layoutFile::fromVar (juce::JSON::parse (juce::JSON::toString (wwd::layoutFile::toVar (p.layout))));
+            panel.setInnerLayout (saved.inner.at ("devices"));
+            expect (*panel.heldOn());
+            expect (panel.innerLayout() == juce::String ("{\"pin\": \"main\"}"), panel.innerLayout());
+            panel.showingTrack (track);
+            expect (! *panel.heldOn() && panel.innerLayout().isEmpty(), "a strip's device is shown");
+            panel.setHeld (true);
+            expect (panel.innerLayout().isEmpty(), "held on a song's own track: not saved");
+        }
+    }
+};
+
+PinTest pinTest;
 } // namespace

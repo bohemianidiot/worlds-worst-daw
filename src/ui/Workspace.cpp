@@ -1155,6 +1155,12 @@ const std::vector<LayoutPreset>& shippedPresets()
             l.inner["notes"] = juce::JSON::toString (juce::JSON::parse (R"({ "lanesFolded": true, "tools": "left" })"), true);
             return l;
         };
+        // Mastering's Devices panel stays on Main.
+        const auto onMain = [] (Layout l)
+        {
+            l.inner["devices"] = juce::JSON::toString (juce::JSON::parse (R"({ "pin": "main" })"), true);
+            return l;
+        };
         const auto column = [&] (std::vector<LayoutNode> children) { return split (K::column, std::move (children)); };
         const auto row = [&] (std::vector<LayoutNode> children, int size = 100, bool grow = true)
         {
@@ -1186,8 +1192,8 @@ const std::vector<LayoutPreset>& shippedPresets()
               "Balance and effects" },
             // Devices held on Main, the arrangement over it, the mixer's Main strip and loudness at the right.
             { "Mastering",
-              layout (column ({ top(), row ({ column ({ tabs ({ "arrangement" }, 100), tabs ({ "devices" }, 150) }), tabs ({ "mixer" }, 150, false) }) })),
-              layout (column ({ top(), row ({ column ({ tabs ({ "arrangement" }, 100), tabs ({ "devices" }, 200) }), tabs ({ "mixer" }, 170, false) }) })),
+              onMain (layout (column ({ top(), row ({ column ({ tabs ({ "arrangement" }, 100), tabs ({ "devices" }, 150) }), tabs ({ "mixer" }, 150, false) }) }))),
+              onMain (layout (column ({ top(), row ({ column ({ tabs ({ "arrangement" }, 100), tabs ({ "devices" }, 200) }), tabs ({ "mixer" }, 170, false) }) }))),
               "Finishing" },
             // Everything in view, for a large screen: in the + list, not a tab of its own.
             { "Everything",
