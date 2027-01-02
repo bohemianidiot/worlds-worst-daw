@@ -16,10 +16,11 @@ using wwd::ControlForm;
 
 namespace
 {
-juce::MouseEvent mouse (juce::Component& c, juce::Point<float> at, juce::Point<float> from, bool dragged, int clicks = 1)
+juce::MouseEvent mouse (juce::Component& c, juce::Point<float> at, juce::Point<float> from, bool dragged, int clicks = 1,
+                        juce::ModifierKeys mods = juce::ModifierKeys::leftButtonModifier)
 {
     const auto now = juce::Time::getCurrentTime();
-    return { juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from, now, clicks, dragged };
+    return { juce::Desktop::getInstance().getMainMouseSource(), at, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from, now, clicks, dragged };
 }
 
 void drag (juce::Component& c, juce::Point<float> from, juce::Point<float> to)
@@ -244,8 +245,30 @@ private:
 
         juce::MouseWheelDetails wheel {};
         wheel.deltaY = 0.2f;
-        c.mouseWheelMove (mouse (c, at, at, false), wheel);
+        const auto turn = [&] (juce::Component& on, juce::Point<float> where)
+        {
+            for (int i = 0; i < 3; ++i)   // as a touchpad sends them
+                on.mouseWheelMove (mouse (on, where, where, false, 1, {}), wheel);   // no button held
+        };
+        turn (c, at);
         expectGreaterThan (bell.q->getCurrentValue(), q);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (bell.q->getCurrentValue(), q, 0.001f, "one undo goes back to before the turn");
+        turn (c, at);
+        const auto once = bell.q->getCurrentValue();
+        c.mouseExit (mouse (c, at, at, false));
+        turn (c, at);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (bell.q->getCurrentValue(), once, 0.001f, "a second visit is a second step");
+
+        wwd::Knob knob (*eq.output);
+        knob.setBounds (0, 0, 68, 90);
+        juce::Component& dial = *childOf<wwd::Dial> (knob);
+        const auto level = eq.output->getCurrentValue();
+        turn (dial, dial.getLocalBounds().toFloat().getCentre());
+        expectGreaterThan (eq.output->getCurrentValue(), level);
+        wwd::undo (edit);
+        expectWithinAbsoluteError (eq.output->getCurrentValue(), level, 0.001f, "a knob's too");
         c.mouseDoubleClick (mouse (c, at, at, false, 2));
         expect (! eq.isOn (2));
         const auto cut = face->centreOf (face->getHandles()[0]);

@@ -1382,15 +1382,20 @@ void DeviceFace::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
     const auto& values = param.valueRange;
     const auto step = values.interval > 0.0f ? std::copysign (values.interval / (values.end - values.start), wheel.deltaY) : wheel.deltaY * 0.25f;
 
-    // One turn of the wheel is one undo step: a notch soon after the last on the same handle joins its step.
-    const auto now = juce::Time::getMillisecondCounter();
+    if (i != wheeled)
+        wheelTurn.end();   // another handle: another step
+    wheelTurn.next (param.getEdit());
     ParameterGesture turn (param);
-    turn.begin (i != wheeled || now - lastWheel > 500);
+    turn.begin (false);
     turn.set (juce::jlimit (0.0f, 1.0f, baseNormalised (param) + step));
     turn.end();
     wheeled = i;
-    lastWheel = now;
     pickHandle (i);
+}
+
+void DeviceFace::mouseExit (const juce::MouseEvent&)
+{
+    wheelTurn.end();
 }
 
 void DeviceFace::mouseDoubleClick (const juce::MouseEvent& e)

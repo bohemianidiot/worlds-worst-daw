@@ -806,6 +806,22 @@ private:
         mixer.setSize (900, 800);
         expectEquals (rowsShown(), 4);
 
+        // The wheel on a fader: all of one visit is one undo step.
+        {
+            auto& fader = *part ("mixer/strip/fader");
+            auto& volume = *track.getVolumePlugin()->volParam;
+            const auto before = volume.getCurrentValue();
+            const juce::Point<float> at (4.0f, 4.0f);
+            juce::MouseWheelDetails wheel {};
+            wheel.deltaY = -0.5f;
+            for (int i = 0; i < 3; ++i)
+                fader.mouseWheelMove (mouse (fader, at, at, false, {}), wheel);   // no button held
+            expectLessThan (volume.getCurrentValue(), before);
+            wwd::undo (track.edit);
+            expectWithinAbsoluteError (volume.getCurrentValue(), before, 0.001f, "one undo goes back to before the turn");
+            watcher.flush();
+        }
+
         te::Plugin* opened = nullptr;
         mixer.insertHost.open = [&] (te::Track&, te::Plugin* device, const wwd::Rack&) { opened = device; };
         auto& list = *part ("mixer/strip/insert");

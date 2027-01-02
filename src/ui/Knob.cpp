@@ -248,7 +248,8 @@ Knob::Knob (te::AutomatableParameter& p, const juce::String& label, std::optiona
     if (const auto initial = param->getDefaultValue())
         dial.setDoubleClickReturnValue (true, param->valueRange.convertTo0to1 (range.clipValue (*initial)));
 
-    dial.onDragStart = [this] { gesture.begin(); };
+    dial.editOf = [this] { return &param->getEdit(); };
+    dial.onDragStart = [this] { gesture.begin (! dial.wheeling()); };
     dial.onValueChange = [this] { gesture.set ((float) dial.getValue()); };
     dial.onDragEnd = [this] { gesture.end(); };
     dial.onAltDown = [this]

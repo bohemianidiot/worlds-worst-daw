@@ -42,6 +42,7 @@ Devices and panels:
 
 Headers, lanes and colours:
 - *Redesigned 2026-12-23, to look at: icons, recording controls apart from mute and solo, automation beside the name, a drop-down mark on a lane's parameter.* **Track and lane header design** (automation playtest #12): R M S I A crowded, A unclear; the lane's parameter button doesn't read as a drop-down; a drop-down plus "+" confuses (he likes both switching a lane and many open); letters as icons aren't acceptable. *Change of mind, M.* → 14.3.
+- **Set a track's level from its arrangement header:** a volume control with the header's meter (on it or beside it), so balancing doesn't mean opening the Mixer; the same value as the mixer's fader, Main's row and group headers too, one undo step a drag or wheel turn (Stephen, 2027-01-02). *Spec gap, S.* → 14.3.
 - *Built 2026-12-23, to playtest: pinned to the bottom, with a meter; View menu to let it scroll.* **Main's row in the arrangement** feels odd and short; maybe a colour, or pinned to the bottom as the Main strip sits at the mixer's edge (#5). *Spec gap, M.* → 14.3.
 - *Built 2026-12-23, to playtest: Style tab, Track, *Automation lines*.* **Lanes take their track's colour** (2026-12-14; overrules the neutral lane tint as default, which he still likes): with a setting to use the highlight colour for monochrome looks. *Taste, S.*
 - *Begun 2026-12-23 (theme-engine.md "Icons"): track, mixer and beat buttons; a theme can redraw them.* **An icon system**, so not everything is spelled out in words. *Spec gap, M.* → 14.3.

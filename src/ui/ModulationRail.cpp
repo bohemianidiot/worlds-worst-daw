@@ -1,5 +1,6 @@
 #include "ModulationRail.h"
 #include "Panel.h"
+#include "SongSlider.h"
 #include "engine/Automation.h"
 #include "engine/Mixer.h"
 #include "engine/NoteDrives.h"
@@ -413,10 +414,15 @@ public:
         amount.setDoubleClickReturnValue (true, (double) firstAmount);
         amount.setWantsKeyboardFocus (false);
         amount.setTooltip ("How far it moves this; left of the middle, the other way");
-        amount.onDragStart = [this] { source.edit().getUndoManager().beginNewTransaction(); };
+        amount.editOf = [this] { return &source.edit(); };
+        amount.onDragStart = [this]
+        {
+            if (! amount.wheeling())
+                source.edit().getUndoManager().beginNewTransaction();
+        };
         amount.onValueChange = [this]
         {
-            if (! amount.isMouseButtonDown())
+            if (! amount.isMouseButtonDown() && ! amount.wheeling())
                 source.edit().getUndoManager().beginNewTransaction();
             moves.set ((float) amount.getValue());
         };
@@ -476,7 +482,7 @@ private:
     ModSource source;
     const Moves moves;
     juce::Label name, value;
-    juce::Slider amount;
+    SongSlider amount;
     juce::TextButton remove { closeMark };
     InlineName typed;
 };

@@ -4,6 +4,7 @@
 #include "engine/Transport.h"
 #include "Actions.h"
 #include "SongWatcher.h"
+#include "SongSlider.h"
 #include "theme/Icons.h"
 
 namespace wwd
@@ -45,7 +46,8 @@ private:
     juce::TextButton tapButton { "Tap" }, countButton;   // beside the tempo, and beside the metronome
     juce::TextButton backButton { "Back" };   // to the arrangement; there while any track plays its cells
     juce::Label position;
-    juce::Slider bpm, clickVolume;
+    SongSlider bpm;
+    juce::Slider clickVolume;
     juce::ComboBox metre;   // item id: the beats in a bar, plus 100 in eighths
     int shownTaps = -1;
 

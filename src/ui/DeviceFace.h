@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SongSlider.h"
 #include "engine/Devices.h"
 
 namespace wwd
@@ -93,10 +94,11 @@ protected:
     void mouseDoubleClick (const juce::MouseEvent&) override;   // puts back what a drag there turns
     void mouseMove (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseExit (const juce::MouseEvent&) override;
 
 private:
     int picked = -1, wheeled = -1;
-    juce::uint32 lastWheel = 0;
+    WheelTurn wheelTurn;
     int handleAt (juce::Point<float>) const;
     Drag dragAt (juce::Point<float>);   // the handle's there, else the picture's
     struct Turning { Axis axis; std::unique_ptr<ParameterGesture> gesture; float from = 0.0f; };

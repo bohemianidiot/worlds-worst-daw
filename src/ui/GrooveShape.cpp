@@ -1,5 +1,6 @@
 #include "GrooveShape.h"
 #include "DeviceFace.h"
+#include "SongSlider.h"
 #include "theme/ThemeLookAndFeel.h"
 #include "theme/ThemeText.h"
 
@@ -99,10 +100,15 @@ public:
         swing.setRange (50.0, 75.0, 0.5);
         swing.setWantsKeyboardFocus (false);
         swing.setTooltip ("Every second step late by this much: 50% is straight, 67% is a triplet. Replaces the timing below");   // DRAFT
-        swing.onDragStart = [this] { begin(); };
+        swing.editOf = [this]() -> te::Edit* { auto* clip = clipOf(); return clip != nullptr ? &clip->edit : nullptr; };
+        swing.onDragStart = [this]
+        {
+            if (! swing.wheeling())
+                begin();
+        };
         swing.onValueChange = [this]
         {
-            if (! swing.isMouseButtonDown())
+            if (! swing.isMouseButtonDown() && ! swing.wheeling())
                 begin();
             change ([v = swing.getValue()] (Groove& g) { setSwing (g, v / 100.0); });
         };
@@ -167,7 +173,7 @@ public:
 
 private:
     std::function<te::MidiClip*()> clipOf;
-    juce::Slider swing { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    SongSlider swing { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
 
     StepBars timing { [this] { return scaled (now().late, 2.0 * now().stepsPerBeat); },
                       [this] (size_t i, double v) { change ([i, v] (Groove& g) { g.late[i] = v / (2.0 * g.stepsPerBeat); }); showSwing(); },

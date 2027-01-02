@@ -4,6 +4,7 @@
 #include "InlineName.h"
 #include "LevelMeter.h"
 #include "MapSpot.h"
+#include "SongSlider.h"
 #include "engine/Modulation.h"
 #include "theme/ThemeLookAndFeel.h"
 
@@ -33,10 +34,10 @@ void paintAutomatedMark (juce::Graphics&, const Theme&, juce::Rectangle<float> c
 
 /** A rotary slider that leaves right-clicks to a menu. It can wear other faces: an upright fader, a field to drag, or
     a field between two arrows that step. */
-class Dial final : public juce::Slider
+class Dial final : public SongSlider
 {
 public:
-    Dial() : juce::Slider (RotaryHorizontalVerticalDrag, NoTextBox) {}
+    Dial() : SongSlider (RotaryHorizontalVerticalDrag, NoTextBox) {}
 
     /** dial, fader, number or stepper. */
     void setForm (ControlForm);

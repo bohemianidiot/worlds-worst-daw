@@ -191,8 +191,9 @@ void GrooveButton::showAmounts()
         return;
     const auto before = grooveOf (*clip);
     clip->edit.getUndoManager().beginNewTransaction();   // every move while it's open is one undo step
+    const auto oneStep = std::make_shared<te::Edit::UndoTransactionInhibitor> (clip->edit);   // or a pause starts another
     juce::Component::SafePointer<GrooveButton> safe (this);
-    const auto set = [safe, before] (const std::vector<double>& v)
+    const auto set = [safe, before, oneStep] (const std::vector<double>& v)
     {
         if (auto* c = safe != nullptr ? safe->clipOf() : nullptr)
         {

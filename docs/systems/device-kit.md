@@ -102,7 +102,7 @@ Full, **condensed** (the picture and the essentials below, about half as wide) a
 
 ## Connections
 - **Parameters, automation, modulation, *Map to…*, MIDI:** every form is a `Knob`, so all as before.
-- **Undo:** one step a drag, click, wheel turn or typed value. **Saving:** nothing new but the EQ's Output, a parameter like the rest, and which of a device's new blocks are folded, kept as its groups' are; which band is picked isn't saved.
+- **Undo:** one step a drag, click, wheel turn or typed value. A wheel turn is everything the wheel or a touchpad does on a control until the mouse leaves it or something else is changed, so Ctrl+Z goes back to where it was before (`WheelTurn`, src/ui/SongSlider.h; the mixer, tempo, groove swing and modulation amount too). **Saving:** nothing new but the EQ's Output, a parameter like the rest, and which of a device's new blocks are folded, kept as its groups' are; which band is picked isn't saved.
 - **Styles:** switches are the zone's switch, fields its field, lit halves and buttons *Buttons that are on*, pictures and icons follow *Icons* (weight), faders *Fader grooves*; new: *Device meters* (`devices/meter`). Screens as before.
 - **Held keys:** Ctrl finely, Alt-drag for how far a source moves it (`DragFeel.h`), as on a dial.
 - **Named actions:** none new: *Work its knobs* reaches every form, and on the EQ's low card Left and Right past the band's ends go on to the band beside. **Guide:** Devices. **Mac:** no OS code.

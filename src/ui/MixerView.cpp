@@ -128,12 +128,21 @@ public:
 
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
-        moveTo (juce::jlimit (0.0f, 1.0f, position + wheel.deltaY * (e.mods.isCommandDown() ? 0.01f : 0.1f)));
+        if (e.mods.isAnyMouseButtonDown())
+            return;
+        wheelTurn.next (param->getEdit());
+        moveTo (juce::jlimit (0.0f, 1.0f, position + wheel.deltaY * (e.mods.isCommandDown() ? 0.01f : 0.1f)), false);
+    }
+
+    void mouseExit (const juce::MouseEvent&) override
+    {
+        wheelTurn.end();
     }
 
 private:
     te::AutomatableParameter::Ptr param;
     ParameterGesture gesture;
+    WheelTurn wheelTurn;
     MapSpot spot;
     float position = 0.0f, lastY = 0.0f;
     bool automated = false;   // shows the automation mark
@@ -142,16 +151,16 @@ private:
     std::vector<Follower> followers;
     float fromDb = 0.0f;
 
-    void begin()
+    void begin (bool newStep = true)
     {
-        gesture.begin();
+        gesture.begin (newStep);
         fromDb = te::volumeFaderPositionToDB (position);
         followers.clear();
         if (others != nullptr)
             for (auto* other : others())
             {
                 followers.push_back ({ std::make_unique<ParameterGesture> (*other), te::volumeFaderPositionToDB (baseNormalised (*other)) });
-                followers.back().gesture->begin();
+                followers.back().gesture->begin (newStep);
             }
     }
 
@@ -173,9 +182,9 @@ private:
 
     static float unity() { return te::decibelsToVolumeFaderPosition (0.0f); }
 
-    void moveTo (float newPosition)
+    void moveTo (float newPosition, bool newStep = true)
     {
-        begin();   // with the other selected tracks', as a drag
+        begin (newStep);   // with the other selected tracks', as a drag
         position = newPosition;
         setAll();
         end();
@@ -211,7 +220,8 @@ public:
         level.setRange (0.0, 1.0);
         level.setDoubleClickReturnValue (true, te::decibelsToVolumeFaderPosition (0.0f));
         level.setWantsKeyboardFocus (false);
-        level.onDragStart = [this] { gesture.begin(); };
+        level.editOf = [this] { return &send->edit; };
+        level.onDragStart = [this] { gesture.begin (! level.wheeling()); };
         level.onValueChange = [this] { gesture.set ((float) level.getValue()); };
         level.onDragEnd = [this] { gesture.end(); };
         level.onMenu = [this] { showMenu(); };
@@ -350,7 +360,8 @@ public:
         slider.setDoubleClickReturnValue (true, 0.5);
         slider.getProperties().set ("arcOrigin", 0.5);
         slider.setWantsKeyboardFocus (false);
-        slider.onDragStart = [this] { gesture.begin(); };
+        slider.editOf = [this] { return &param->getEdit(); };
+        slider.onDragStart = [this] { gesture.begin (! slider.wheeling()); };
         slider.onValueChange = [this] { gesture.set ((float) slider.getValue()); };
         slider.onDragEnd = [this] { gesture.end(); };
         slider.onMenu = [this] { showParameterMenu (*param); };

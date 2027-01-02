@@ -87,10 +87,15 @@ TransportBar::TransportBar (te::Edit& e, Transport& t, SongWatcher& w, Actions& 
     ThemeLookAndFeel::setTextStyle (bpm, TextStyle::readout);
     // The tempo and signature at the playhead (timeline.md): typing or dragging changes the change in effect there.
     bpm.setValue (tempoAt (edit, edit.getTransport().getPosition()), juce::dontSendNotification);
-    bpm.onDragStart = [this] { edit.getUndoManager().beginNewTransaction(); };
+    bpm.editOf = [this] { return &edit; };
+    bpm.onDragStart = [this]
+    {
+        if (! bpm.wheeling())
+            edit.getUndoManager().beginNewTransaction();
+    };
     bpm.onValueChange = [this]
     {
-        if (! bpm.isMouseButtonDown())   // typed: its own undo step (a drag's began on the press)
+        if (! bpm.isMouseButtonDown() && ! bpm.wheeling())   // typed: its own undo step (a drag's began on the press)
             edit.getUndoManager().beginNewTransaction();
         setTempoAt (edit, edit.getTransport().getPosition(), bpm.getValue());
     };
